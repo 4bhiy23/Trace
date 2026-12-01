@@ -4,9 +4,12 @@ import {
   apiPaths,
   canEditProject,
   canvasCollaboration,
+  canvasDragSchema,
+  readCanvasLayout,
+  type CanvasDraft,
   type CanvasParticipant,
 } from "@trace/shared";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import * as Y from "yjs";
 import { z } from "zod";
 import { env } from "../../config/env";
@@ -27,6 +30,7 @@ type Session = {
 export type CanvasRooms = Hocuspocus<Session>;
 
 type SavedDraft = {
+  type: "markdown" | "dbml";
   revision: number;
   source: string;
   snapshot: Y.Snapshot;
@@ -116,7 +120,7 @@ async function hasUnchangedAccess(headers: Headers, context: Session) {
 
 function getSavedDraft(document: Document) {
   const saved = savedDrafts.get(document);
-  if (!saved) throw new Error("Markdown draft is not loaded");
+  if (!saved) throw new Error("Canvas draft is not loaded");
   return saved;
 }
 
@@ -127,19 +131,28 @@ const savedMessage = (snapshot: Y.Snapshot) =>
 async function loadDraft(document: Document) {
   const [item] = await db
     .select({
-      source: sql<string | null>`${canvas.draft}->>'source'`,
+      draft: canvas.draft,
+      type: canvas.type,
       yjsState: canvas.yjsState,
       revision: canvas.revision,
     })
     .from(canvas)
-    .where(and(eq(canvas.id, document.name), eq(canvas.type, "markdown")));
-  if (!item) throw new Error("Markdown canvas not found");
+    .where(eq(canvas.id, document.name));
+  if (!item || (item.type !== "markdown" && item.type !== "dbml"))
+    throw new Error("Collaborative canvas not found");
 
-  const source = item.source ?? "";
+  const storedSource = item.draft.source ?? "";
+  const source =
+    item.type === "dbml" ? storedSource.replace(/\r\n?/g, "\n") : storedSource;
   if (item.yjsState) {
     Y.applyUpdate(document, item.yjsState);
   } else {
     if (source) document.getText(canvasCollaboration.text).insert(0, source);
+    if (item.type === "dbml") {
+      const layout = document.getMap(canvasCollaboration.layout);
+      for (const [id, position] of Object.entries(item.draft.layout ?? {}))
+        layout.set(id, position);
+    }
     // Persist the original Yjs IDs before any client can sync this draft.
     const [seed] = await db
       .update(canvas)
@@ -155,9 +168,10 @@ async function loadDraft(document: Document) {
         ),
       )
       .returning({ id: canvas.id });
-    if (!seed) throw new Error("Markdown draft changed while opening");
+    if (!seed) throw new Error("Canvas draft changed while opening");
   }
   savedDrafts.set(document, {
+    type: item.type,
     revision: item.revision,
     source,
     snapshot: Y.snapshot(document),
@@ -172,11 +186,18 @@ async function storeDraft(document: Document) {
 
   const source = document.getText(canvasCollaboration.text).toString();
   try {
+    const draft = sql`jsonb_set(${canvas.draft}, '{source}', to_jsonb(${source}::text))`;
+    const layout =
+      saved.type === "dbml"
+        ? readCanvasLayout(document.getMap(canvasCollaboration.layout))
+        : undefined;
     const [updated] = await db
       .update(canvas)
       .set({
         yjsState: Buffer.from(Y.encodeStateAsUpdate(document)),
-        draft: sql`jsonb_set(${canvas.draft}, '{source}', to_jsonb(${source}::text))`,
+        draft: layout
+          ? sql`jsonb_set(${draft}, '{layout}', ${JSON.stringify(layout)}::jsonb)`
+          : draft,
         revision: sql`${canvas.revision} + 1`,
       })
       .where(
@@ -189,18 +210,23 @@ async function storeDraft(document: Document) {
         .from(canvas)
         .where(eq(canvas.id, document.name));
       if (!existing) return;
-      throw new Error("Markdown draft changed outside this room");
+      throw new Error("Canvas draft changed outside this room");
     }
-    savedDrafts.set(document, { revision: updated.revision, source, snapshot });
+    savedDrafts.set(document, {
+      ...saved,
+      revision: updated.revision,
+      source,
+      snapshot,
+    });
     document.broadcastStateless(savedMessage(snapshot));
   } catch {
     document.broadcastStateless(canvasCollaboration.saveFailed);
     // Database errors can contain query parameters, including private draft text.
     logger.error(
       { canvasId: document.name },
-      "Markdown draft could not be stored",
+      "Canvas draft could not be stored",
     );
-    throw new Error("Markdown draft could not be stored");
+    throw new Error("Canvas draft could not be stored");
   }
 }
 
@@ -238,7 +264,12 @@ export function createCollaborationServer(handleRequest: RequestListener) {
       const [item] = await db
         .select({ projectId: canvas.projectId })
         .from(canvas)
-        .where(and(eq(canvas.id, documentName), eq(canvas.type, "markdown")));
+        .where(
+          and(
+            eq(canvas.id, documentName),
+            inArray(canvas.type, ["markdown", "dbml"]),
+          ),
+        );
       const access =
         item && (await getRoomAccess(requestHeaders, item.projectId));
       if (!access) throw unauthorized;
@@ -255,9 +286,9 @@ export function createCollaborationServer(handleRequest: RequestListener) {
       } catch {
         logger.error(
           { canvasId: document.name },
-          "Markdown draft could not be loaded",
+          "Canvas draft could not be loaded",
         );
-        throw new Error("Markdown draft could not be loaded");
+        throw new Error("Canvas draft could not be loaded");
       }
     },
     async connected({ connection, context }) {
@@ -295,6 +326,16 @@ export function createCollaborationServer(handleRequest: RequestListener) {
         }
         state.user = participant;
         if (context.readOnly) delete state.cursor;
+        const drag = state[canvasCollaboration.drag];
+        delete state[canvasCollaboration.drag];
+        if (
+          drag &&
+          !context.readOnly &&
+          getSavedDraft(document).type === "dbml"
+        ) {
+          const parsed = canvasDragSchema.safeParse(drag);
+          if (parsed.success) state[canvasCollaboration.drag] = parsed.data;
+        }
       }
       for (const clientId of removedClients) {
         if (active.get(clientId)?.user?.id !== participant.id) {
@@ -354,26 +395,46 @@ export async function replaceCollaborativeDraft(
   canvasId: string,
   revision: number,
   source: string,
+  layout?: CanvasDraft["layout"],
 ) {
   const connection = await rooms.openDirectConnection(canvasId);
   const document = connection.document;
-  if (!document) throw new Error("Markdown draft could not be opened");
+  if (!document) throw new Error("Canvas draft could not be opened");
 
   try {
     await document.saveMutex.runExclusive(async () => {
       await connection.transact(() => {
         const saved = getSavedDraft(document);
         const text = document.getText(canvasCollaboration.text);
-        if (saved.revision !== revision || text.toString() !== saved.source) {
+        const nextSource =
+          saved.type === "dbml" ? source.replace(/\r\n?/g, "\n") : source;
+        if (
+          saved.revision !== revision ||
+          text.toString() !== saved.source ||
+          (saved.type === "dbml" &&
+            !Y.equalSnapshots(saved.snapshot, Y.snapshot(document)))
+        ) {
           throw new HttpError(
             409,
             "CONFLICT",
             "This draft changed in another session. Reopen the canvas before replacing the draft.",
           );
         }
-        if (source === saved.source) return;
-        text.delete(0, text.length);
-        text.insert(0, source);
+        if (nextSource !== saved.source) {
+          text.delete(0, text.length);
+          text.insert(0, nextSource);
+        }
+        if (saved.type === "dbml" && layout) {
+          const positions = document.getMap(canvasCollaboration.layout);
+          for (const id of positions.keys()) {
+            if (!Object.hasOwn(layout, id)) positions.delete(id);
+          }
+          for (const [id, position] of Object.entries(layout)) {
+            const current = positions.get(id) as typeof position | undefined;
+            if (current?.x !== position.x || current?.y !== position.y)
+              positions.set(id, position);
+          }
+        }
       });
       await storeDraft(document);
     });

@@ -334,6 +334,7 @@
 
 /* ── Table nodes ── */
 .table {
+  position: relative;
   width: 240px;
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -344,6 +345,26 @@
 
 .table[data-selected="true"] {
   outline: 2px solid #8a9a46;
+}
+
+.table[data-moving="true"] {
+  outline: 3px solid;
+}
+
+.mover {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  color: white;
+  font-size: 0.72rem;
+  font-weight: 650;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tableHeader {

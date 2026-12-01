@@ -115,8 +115,8 @@ export function registerCanvasRoutes(app: Express, rooms: CanvasRooms) {
         "BAD_REQUEST",
         "Only DBML drafts accept a layout",
       );
-    if (item.type === "markdown") {
-      await replaceCollaborativeDraft(rooms, item.id, revision, source);
+    if (item.type === "markdown" || item.type === "dbml") {
+      await replaceCollaborativeDraft(rooms, item.id, revision, source, layout);
       const { item: updated } = await loadCanvas(request, response, "read");
       response.json({
         ...updated,
@@ -129,7 +129,7 @@ export function registerCanvasRoutes(app: Express, rooms: CanvasRooms) {
     const [updated] = await db
       .update(canvas)
       .set({
-        draft: { ...item.draft, source, layout: layout ?? item.draft.layout },
+        draft: { ...item.draft, source },
         revision: sql`${canvas.revision} + 1`,
       })
       .where(and(eq(canvas.id, item.id), eq(canvas.revision, revision)))

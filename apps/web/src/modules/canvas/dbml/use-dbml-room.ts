@@ -1,0 +1,311 @@
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { HocuspocusProvider } from "@hocuspocus/provider";
+import {
+  canvasCollaboration,
+  canvasDragSchema,
+  canvasParticipantSchema,
+  type CanvasDrag,
+  type CanvasParticipant,
+} from "@trace/shared";
+import * as Y from "yjs";
+import { useAuth } from "@/modules/auth/AuthGuard";
+import { canvasPeople } from "../CanvasParticipants";
+import { canvasSocketUrl } from "../canvas-api";
+import {
+  forgetOfflineDraft,
+  writeOfflineDraft,
+  type OfflineCanvas,
+  type OfflineDraft,
+} from "../offline-drafts";
+
+type Room = {
+  provider: HocuspocusProvider;
+  document: Y.Doc;
+  readOnly: boolean;
+  publishDrag: (drag?: CanvasDrag) => void;
+};
+
+type RemoteDrag = CanvasDrag & { person: CanvasParticipant; clientId: number };
+const dragInterval = 1000 / 15;
+
+type Status =
+  | "Connecting"
+  | "Offline"
+  | "Saved on device"
+  | "Read only"
+  | "Saving draft…"
+  | "Draft saved"
+  | "Draft unsaved"
+  | "Access denied";
+
+export function useDbmlRoom(
+  { id, projectId }: OfflineCanvas,
+  local?: OfflineDraft,
+) {
+  const { user, offlineSessionKey } = useAuth();
+  const accountId = user?.id ?? "";
+  const cacheKey = local ? offlineSessionKey : undefined;
+  const cachedState = local?.state;
+  const cachedPending = local?.pending;
+  const queryClient = useQueryClient();
+  const [room, setRoom] = useState<Room | null>(null);
+  const [status, setStatus] = useState<Status>("Connecting");
+  const [people, setPeople] = useState<CanvasParticipant[]>([]);
+  const [drags, setDrags] = useState(new Map<string, RemoteDrag>());
+  const [selfId, setSelfId] = useState<string>();
+  const unprotected = useRef(false);
+
+  useEffect(() => {
+    const document = new Y.Doc();
+    if (cachedState) Y.applyUpdate(document, cachedState);
+    let pending = Boolean(cachedState && cachedPending);
+    let savedOnDevice = Boolean(cachedState);
+    let writeNumber = 0;
+    let saved: Y.Snapshot | undefined;
+    let connected = false;
+    let synced = false;
+    let opened = false;
+    let readOnly = !cachedState;
+    let denied = false;
+    let saveFailed = false;
+    let disposed = false;
+    let dragTimer: ReturnType<typeof setTimeout> | undefined;
+    let nextDrag: CanvasDrag | undefined;
+    let lastDragAt = -Infinity;
+    let publishedDrag = false;
+
+    function sendDrag() {
+      dragTimer = undefined;
+      if (!nextDrag || !synced || denied || disposed) return;
+      lastDragAt = performance.now();
+      publishedDrag = true;
+      provider.setAwarenessField(canvasCollaboration.drag, nextDrag);
+    }
+
+    function publishDrag(drag?: CanvasDrag) {
+      if (!drag) {
+        clearTimeout(dragTimer);
+        dragTimer = nextDrag = undefined;
+        lastDragAt = -Infinity;
+        if (publishedDrag) {
+          publishedDrag = false;
+          provider.setAwarenessField(canvasCollaboration.drag, null);
+        }
+      } else if (synced && !readOnly) {
+        nextDrag = drag;
+        if (dragTimer !== undefined) return;
+        const delay = dragInterval - (performance.now() - lastDragAt);
+        if (delay <= 0) sendDrag();
+        else dragTimer = setTimeout(sendDrag, delay);
+      }
+    }
+
+    function clearPresence() {
+      setPeople([]);
+      setDrags((previous) => (previous.size ? new Map() : previous));
+      publishDrag();
+    }
+
+    function refreshStatus() {
+      if (disposed || denied) return;
+      const persisted = saved && Y.equalSnapshots(saved, Y.snapshot(document));
+      if (persisted && pending) {
+        pending = false;
+        void queryClient.invalidateQueries({
+          queryKey: ["canvases", projectId],
+        });
+      }
+      unprotected.current = pending && !savedOnDevice;
+      setStatus(
+        !synced && opened
+          ? pending && savedOnDevice
+            ? "Saved on device"
+            : "Offline"
+          : !opened
+            ? "Connecting"
+            : readOnly
+              ? "Read only"
+              : persisted
+                ? "Draft saved"
+                : saveFailed
+                  ? "Draft unsaved"
+                  : "Saving draft…",
+      );
+    }
+
+    function cacheDraft() {
+      if (!cacheKey || denied || readOnly) return;
+      const write = ++writeNumber;
+      savedOnDevice = false;
+      void writeOfflineDraft(
+        cacheKey,
+        accountId,
+        id,
+        Y.encodeStateAsUpdate(document),
+        pending,
+      )
+        .catch(() => false)
+        .then((stored) => {
+          if (disposed || denied || write !== writeNumber) return;
+          savedOnDevice = stored;
+          refreshStatus();
+        });
+    }
+
+    function openEditor() {
+      if (opened) return;
+      opened = true;
+      setRoom({ document, provider, readOnly, publishDrag });
+    }
+
+    function denyAccess() {
+      denied = true;
+      unprotected.current = false;
+      void forgetOfflineDraft(accountId, id).catch(() => {});
+      clearPresence();
+      setRoom(null);
+      setStatus("Access denied");
+      provider.disconnect();
+    }
+
+    const provider = new HocuspocusProvider({
+      url: canvasSocketUrl(),
+      name: id,
+      document,
+      onStatus({ status }) {
+        if (disposed || denied) return;
+        connected = status === "connected";
+        if (!connected) {
+          synced = false;
+          clearPresence();
+        }
+        refreshStatus();
+      },
+      onAuthenticated({ scope }) {
+        if (disposed || denied) return;
+        const nextReadOnly = scope !== "read-write";
+        if (opened && nextReadOnly !== readOnly) {
+          denyAccess();
+          return;
+        }
+        readOnly = nextReadOnly;
+      },
+      onAuthenticationFailed({ reason }) {
+        if (disposed || denied) return;
+        if (reason === canvasCollaboration.accessDenied) denyAccess();
+        else {
+          connected = synced = false;
+          clearPresence();
+          refreshStatus();
+        }
+      },
+      onClose({ event }) {
+        if (disposed || denied) return;
+        if (event.reason === canvasCollaboration.accessDenied) denyAccess();
+        else {
+          connected = synced = false;
+          clearPresence();
+          refreshStatus();
+        }
+      },
+      onSynced({ state }) {
+        if (denied || disposed) return;
+        synced = state;
+        if (synced) {
+          openEditor();
+          cacheDraft();
+        }
+        refreshStatus();
+      },
+      onAwarenessChange({ states }) {
+        if (!connected || denied || disposed) return;
+        setPeople((previous) => canvasPeople(states, previous));
+        const next = new Map<string, RemoteDrag>();
+        for (const state of states) {
+          if (state.clientId === document.clientID) continue;
+          const position = canvasDragSchema.safeParse(
+            state[canvasCollaboration.drag],
+          );
+          if (!position.success) continue;
+          const person = canvasParticipantSchema.safeParse(state.user);
+          if (!person.success || person.data.access !== "editor") continue;
+          const { id } = position.data;
+          const current = next.get(id);
+          if (!current || state.clientId < current.clientId) {
+            next.set(id, {
+              ...position.data,
+              person: person.data,
+              clientId: state.clientId,
+            });
+          }
+        }
+        setDrags((previous) => (previous.size || next.size ? next : previous));
+      },
+      onStateless({ payload }) {
+        if (disposed || denied) return;
+        if (payload.startsWith(canvasCollaboration.participant)) {
+          const participant = canvasParticipantSchema.parse(
+            JSON.parse(payload.slice(canvasCollaboration.participant.length)),
+          );
+          setSelfId(participant.id);
+          provider.setAwarenessField("user", participant);
+          return;
+        }
+        if (payload.startsWith(canvasCollaboration.saved)) {
+          saved = Y.decodeSnapshot(
+            Uint8Array.from(
+              atob(payload.slice(canvasCollaboration.saved.length)),
+              (character) => character.charCodeAt(0),
+            ),
+          );
+          saveFailed = false;
+          if (pending && Y.equalSnapshots(saved, Y.snapshot(document))) {
+            refreshStatus();
+            cacheDraft();
+          }
+        } else if (payload === canvasCollaboration.saveFailed) {
+          saveFailed = true;
+        }
+        refreshStatus();
+      },
+    });
+
+    document.on("update", (_update: Uint8Array, origin: unknown) => {
+      if (opened && !readOnly && origin !== provider) pending = true;
+      cacheDraft();
+      refreshStatus();
+    });
+    if (cachedState) openEditor();
+    refreshStatus();
+
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (unprotected.current) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    const cancelPreview = () => publishDrag();
+    window.addEventListener("blur", cancelPreview);
+    return () => {
+      disposed = true;
+      clearTimeout(dragTimer);
+      unprotected.current = false;
+      window.removeEventListener("beforeunload", beforeUnload);
+      window.removeEventListener("blur", cancelPreview);
+      provider.destroy();
+      document.destroy();
+    };
+  }, [
+    accountId,
+    cacheKey,
+    cachedPending,
+    cachedState,
+    id,
+    projectId,
+    queryClient,
+  ]);
+
+  return { room, status, people, selfId, drags, unprotected };
+}

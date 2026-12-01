@@ -29,17 +29,16 @@ Trace has Markdown and DBML canvases. The application is a pnpm + Turborepo mono
 Each canvas has a current draft state. User edits and collaboration updates change that draft state:
 
 - Markdown content changes update the document state.
-- Markdown collaboration uses Yjs and Hocuspocus over a WebSocket on the Trace API origin. Each canvas has a separate room. Viewers can follow edits live, and only project editors can send draft changes.
-- PostgreSQL stores the Yjs state alongside the Markdown source. Run the Drizzle migrations before starting the upgraded API. Point the web app at the API origin and forward WebSocket upgrades through any reverse proxy.
+- Markdown and DBML use Yjs and Hocuspocus over a WebSocket on the Trace API origin. Each canvas has a separate room. Viewers can follow edits live, and only project editors can send draft changes.
+- PostgreSQL stores the Yjs state alongside canvas source and layout. Run the Drizzle migrations before starting the upgraded API. Point the web app at the API origin and forward WebSocket upgrades through any reverse proxy.
 - Run one collaboration server instance per database. Live rooms are held in that process.
 - Draft persistence may happen automatically or as part of collaboration recovery.
 - Draft persistence does not create a permanent history version.
 
 DBML renders an editable entity-relationship diagram from its source. Diagram
 edits update the source, and table positions are saved in the canvas layout.
-DBML saves drafts in the background through the REST API. A stale revision
-requires reopening the draft before making another write. Live collaboration
-currently applies to Markdown.
+DBML shares source edits and updates table positions when a table is dropped.
+The header shows the active editors and viewers in that canvas.
 
 ## Version history
 

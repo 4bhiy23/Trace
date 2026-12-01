@@ -2,13 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  defaultKeymap,
-  history,
-  historyKeymap,
-  isolateHistory,
-  indentWithTab,
-} from "@codemirror/commands";
+import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import {
   defaultHighlightStyle,
   bracketMatching,
@@ -45,7 +39,6 @@ import {
   lineNumbers,
   placeholder,
 } from "@codemirror/view";
-import { useMutation } from "@tanstack/react-query";
 import {
   Background,
   Controls,
@@ -70,11 +63,19 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
-import type { CanvasDetail } from "@trace/shared";
+import {
+  canvasCollaboration,
+  readCanvasLayout,
+  type CanvasDetail,
+  type CanvasParticipant,
+} from "@trace/shared";
+import * as Y from "yjs";
+import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ApiClientError } from "@/lib/api-client";
-import { canvasApi } from "../canvas-api";
+import { CanvasParticipants } from "../CanvasParticipants";
+import { useDbmlRoom } from "./use-dbml-room";
+import type { OfflineCanvas, OfflineDraft } from "../offline-drafts";
 import {
   dbmlChanges,
   dbmlErrors,
@@ -117,6 +118,7 @@ type TableNode = Node<
     table: DbmlTable;
     column?: string;
     editable: boolean;
+    movedBy?: CanvasParticipant;
     select: (span: Span) => void;
     onColumnDoubleClick?: (
       tableKey: string,
@@ -195,7 +197,20 @@ function DiagramTable({ data, id, selected }: NodeProps<TableNode>) {
   useEffect(() => updateNode(id), [id, handles, updateNode]);
 
   return (
-    <article className={styles.table} data-selected={selected}>
+    <article
+      className={styles.table}
+      data-selected={selected}
+      data-moving={Boolean(data.movedBy)}
+      style={{ outlineColor: data.movedBy?.color }}
+    >
+      {data.movedBy && (
+        <span
+          className={styles.mover}
+          style={{ backgroundColor: data.movedBy.color }}
+        >
+          Moving by {data.movedBy.name}
+        </span>
+      )}
       <header className={styles.tableHeader}>
         <button
           type="button"
@@ -278,6 +293,8 @@ const nodeTypes = {
       previous.data.table === next.data.table &&
       previous.data.column === next.data.column &&
       previous.data.editable === next.data.editable &&
+      previous.data.movedBy?.name === next.data.movedBy?.name &&
+      previous.data.movedBy?.color === next.data.movedBy?.color &&
       previous.data.select === next.data.select &&
       previous.data.inlineEdit === next.data.inlineEdit &&
       previous.data.onColumnDoubleClick === next.data.onColumnDoubleClick &&
@@ -288,16 +305,20 @@ const nodeTypes = {
 };
 const emptyModel: DbmlModel = { tables: [], references: [] };
 
-export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
-  const readOnly = canvas.access !== "editor";
-  const [draft, setDraft] = useState<Draft>(() => ({
-    source: (canvas.draft.source ?? "").replace(/\r\n?/g, "\n"),
-    layout: canvas.draft.layout,
-  }));
-  const [saved, setSaved] = useState(() => ({
-    draft,
-    revision: canvas.revision,
-  }));
+export function DbmlCanvas({
+  canvas,
+  local,
+}: {
+  canvas: OfflineCanvas;
+  local?: OfflineDraft;
+}) {
+  const { room, status, people, selfId, drags, unprotected } = useDbmlRoom(
+    canvas,
+    local,
+  );
+  const self = people.find(({ id }) => id === selfId);
+  const readOnly = room?.readOnly ?? true;
+  const [draft, setDraft] = useState<Draft>({ source: "", layout: {} });
   const [preview, setPreview] = useState<{
     source: string | null;
     model: DbmlModel;
@@ -323,31 +344,7 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
   const completionModel = useRef(emptyModel);
   const parsedSource = useRef<string | null>(null);
   const parsedDoc = useRef<Text | null>(null);
-  const dirty = draft !== saved.draft;
-  const save = useMutation({
-    mutationFn: (snapshot: Draft) =>
-      canvasApi.updateDraft(canvas.id, {
-        ...snapshot,
-        revision: saved.revision,
-      }),
-    onSuccess: (result, snapshot) =>
-      setSaved({ draft: snapshot, revision: result.revision }),
-  });
-  const { mutate, isPending, error } = save;
-  const conflict = error instanceof ApiClientError && error.status === 409;
-
-  useEffect(() => {
-    if (readOnly || !dirty || isPending || error) return;
-    const timer = setTimeout(() => mutate(draft), 450);
-    return () => clearTimeout(timer);
-  }, [readOnly, dirty, isPending, error, mutate, draft]);
-
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  const undoManager = useRef<Y.UndoManager | null>(null);
 
   const publishPreview = useCallback((analysis: DbmlAnalysis) => {
     if (analysis.source !== initialSource.current) return;
@@ -386,7 +383,7 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
   }, [publishPreview]);
 
   useEffect(() => {
-    if (preview.source === draft.source) return;
+    if (!room || preview.source === draft.source) return;
     const timer = setTimeout(
       () => {
         if (worker.current) worker.current.postMessage(draft.source);
@@ -395,7 +392,7 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
       preview.source === null ? 0 : 120,
     );
     return () => clearTimeout(timer);
-  }, [draft.source, preview.source, publishPreview]);
+  }, [draft.source, preview.source, publishPreview, room]);
 
   useEffect(() => {
     const view = editor.current;
@@ -422,7 +419,23 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
   }, [preview]);
 
   useEffect(() => {
-    if (!editorElement.current) return;
+    if (!room || !editorElement.current) return;
+    const text = room.document.getText(canvasCollaboration.text);
+    const positions = room.document.getMap(canvasCollaboration.layout);
+    const undo = new Y.UndoManager(text);
+    undoManager.current = undo;
+    initialSource.current = text.toString();
+    function updateLayout() {
+      setDraft((current) => ({
+        ...current,
+        layout: readCanvasLayout(positions),
+      }));
+    }
+    setDraft({
+      source: initialSource.current,
+      layout: readCanvasLayout(positions),
+    });
+    positions.observe(updateLayout);
     const view = new EditorView({
       parent: editorElement.current,
       state: EditorState.create({
@@ -439,7 +452,8 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
             ...(readOnly ? { tabindex: "0" } : {}),
           }),
           placeholder("Table users {\n  id int [pk]\n}"),
-          history(),
+          EditorState.lineSeparator.of("\n"),
+          yCollab(text, room.provider.awareness, { undoManager: undo }),
           bracketMatching(),
           highlightActiveLine(),
           highlightActiveLineGutter(),
@@ -484,11 +498,11 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
                   { key: "Tab", run: acceptCompletion },
                   ...closeBracketsKeymap,
                   indentWithTab,
+                  ...yUndoManagerKeymap,
                 ]),
             ...searchKeymap,
             ...foldKeymap,
             ...defaultKeymap,
-            ...historyKeymap,
           ]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) {
@@ -512,9 +526,12 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
     editor.current = view;
     return () => {
       editor.current = null;
+      undoManager.current = null;
+      positions.unobserve(updateLayout);
       view.destroy();
+      undo.destroy();
     };
-  }, [readOnly]);
+  }, [readOnly, room]);
 
   const fresh = preview.source === draft.source && preview.errors.length === 0;
   const editable = !readOnly && fresh;
@@ -562,32 +579,25 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
               throw new Error(
                 "Could not rename this table in the DBML source.",
               );
-            setDraft((current) =>
-              current.layout[table.key]
-                ? {
-                    ...current,
-                    layout: {
-                      ...current.layout,
-                      [newKey]: current.layout[table.key],
-                    },
-                  }
-                : current,
+            const layout = room?.document.getMap<Layout[string]>(
+              canvasCollaboration.layout,
             );
+            const position = layout?.get(table.key);
+            if (position) layout?.set(newKey, position);
           }
         }
         let selectionOffset = 0;
         changes.iterChanges((_from, _to, _newFrom, newTo) => {
           selectionOffset = newTo;
         });
+        undoManager.current?.stopCapturing();
         view.dispatch({
           changes,
           selection: { anchor: Math.max(0, selectionOffset - 1) },
-          annotations: [
-            Transaction.userEvent.of("input"),
-            isolateHistory.of("full"),
-          ],
+          annotations: Transaction.userEvent.of("input"),
           scrollIntoView: true,
         });
+        undoManager.current?.stopCapturing();
         setActionError("");
         return true;
       } catch (cause) {
@@ -597,7 +607,7 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
         return false;
       }
     },
-    [editable, preview.source, tables],
+    [editable, preview.source, room, tables],
   );
 
   const connect = useCallback(
@@ -708,21 +718,27 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
         positions[change.id] = change.position;
       }
       const finished = Object.keys(dropped);
-      if (finished.length || Object.keys(moving).length) {
+      const active = Object.entries(moving)[0];
+      if (finished.length || active) {
         setDragLayout((current) => {
           const next = { ...current, ...moving };
           for (const id of finished) delete next[id];
           return next;
         });
       }
-      if (finished.length) {
-        setDraft((current) => ({
-          ...current,
-          layout: { ...current.layout, ...dropped },
-        }));
+      if (finished.length && room) {
+        const layout = room.document.getMap<Layout[string]>(
+          canvasCollaboration.layout,
+        );
+        room.document.transact(() => {
+          for (const [id, position] of Object.entries(dropped))
+            layout.set(id, position);
+        });
+        room.publishDrag();
       }
+      if (active && room) room.publishDrag({ id: active[0], ...active[1] });
     },
-    [readOnly],
+    [readOnly, room],
   );
   const nodes = useMemo<TableNode[]>(() => {
     let rowTop = 30;
@@ -734,12 +750,15 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
       }
       rowHeight = Math.max(rowHeight, 44 + table.columns.length * 30);
       const moving = dragLayout[table.key];
+      const remote = drags.get(table.key);
       return {
         id: table.key,
         type: "dbmlTable",
         position: moving ??
+          remote ??
           draft.layout[table.key] ?? { x: 25 + (index % 3) * 300, y: rowTop },
         dragging: Boolean(moving),
+        draggable: remote && !moving ? false : undefined,
         measured: measurements[table.key],
         dragHandle: `.${styles.tableHeader}`,
         selected: selectedTable === table.key,
@@ -747,6 +766,7 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
           table,
           select: reveal,
           editable,
+          movedBy: moving ? self : remote?.person,
           column: selectedTable === table.key ? selectedColumn : undefined,
           onColumnDoubleClick: handleColumnDoubleClick,
           inlineEdit:
@@ -760,6 +780,8 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
   }, [
     tables,
     dragLayout,
+    drags,
+    self,
     measurements,
     draft.layout,
     selectedTable,
@@ -812,7 +834,10 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
         <Link
           href={`/workspace/${canvas.workspaceId}/project/${canvas.projectId}`}
           onNavigate={(event) => {
-            if (dirty && !window.confirm("Leave with unsaved draft changes?"))
+            if (
+              unprotected.current &&
+              !window.confirm("Leave with unsaved draft changes?")
+            )
               event.preventDefault();
           }}
           className={styles.back}
@@ -825,17 +850,15 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
           <h1>{canvas.name}</h1>
         </div>
         <span className={styles.status} role="status">
-          {readOnly
-            ? "Read only"
-            : error
-              ? "Draft unsaved"
-              : dirty
-                ? "Saving draft…"
-                : "Draft saved"}
+          {status}
         </span>
+        {people.length > 0 && (
+          <CanvasParticipants people={people} selfId={selfId} />
+        )}
         <button
           type="button"
           className={styles.panelToggle}
+          disabled={!room}
           aria-controls="dbml-source-pane"
           aria-expanded={panelOpen}
           onClick={() => setPanelOpen((o) => !o)}
@@ -849,322 +872,336 @@ export function DbmlCanvas({ canvas }: { canvas: CanvasDetail }) {
         </button>
       </header>
 
-      {error && (
+      {status === "Draft unsaved" && (
         <div className={styles.error} role="alert">
-          <span>
-            {conflict
-              ? "This draft changed in another tab or session. Copy your changes before reopening."
-              : error.message}
-          </span>
-          {!conflict && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => mutate(draft)}
-            >
-              Retry
-            </Button>
-          )}
+          <span>Your changes are still in the editor.</span>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              room?.provider.sendStateless(canvasCollaboration.retrySave)
+            }
+          >
+            Retry save
+          </Button>
         </div>
       )}
-
-      <div className={styles.panes} data-editor-open={panelOpen}>
-        <section
-          id="dbml-source-pane"
-          className={styles.panel}
-          hidden={!panelOpen}
-          aria-label="DBML source pane"
+      {status === "Offline" && (
+        <p className={styles.error} role="status">
+          Reconnecting to sync your draft.
+        </p>
+      )}
+      {!room ? (
+        <p
+          className={styles.empty}
+          role={status === "Access denied" ? "alert" : "status"}
         >
-          <div className={styles.paneHeading}>
-            <h2>DBML source</h2>
-            <div className={styles.editorTools}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  if (editor.current) openSearchPanel(editor.current);
-                }}
-              >
-                <Search aria-hidden="true" /> Find
-              </Button>
-              {!readOnly && (
+          {status === "Access denied"
+            ? "Canvas access changed. Reload to check your permissions."
+            : "Connecting to the DBML canvas…"}
+        </p>
+      ) : (
+        <div className={styles.panes} data-editor-open={panelOpen}>
+          <section
+            id="dbml-source-pane"
+            className={styles.panel}
+            hidden={!panelOpen}
+            aria-label="DBML source pane"
+          >
+            <div className={styles.paneHeading}>
+              <h2>DBML source</h2>
+              <div className={styles.editorTools}>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  title="Show suggestions (Ctrl+Space)"
                   onClick={() => {
-                    if (editor.current) {
-                      editor.current.focus();
-                      startCompletion(editor.current);
-                    }
+                    if (editor.current) openSearchPanel(editor.current);
                   }}
                 >
-                  <WandSparkles aria-hidden="true" /> Suggest
+                  <Search aria-hidden="true" /> Find
                 </Button>
-              )}
+                {!readOnly && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    title="Show suggestions (Ctrl+Space)"
+                    onClick={() => {
+                      if (editor.current) {
+                        editor.current.focus();
+                        startCompletion(editor.current);
+                      }
+                    }}
+                  >
+                    <WandSparkles aria-hidden="true" /> Suggest
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-          <div ref={editorElement} className={styles.editor} />
-          <div className={styles.editorStatus}>
-            <span>
-              Ln {cursor.line}, Col {cursor.column}
-            </span>
-            {!readOnly && <span>Ctrl+Space for suggestions</span>}
-          </div>
-          {preview.errors.length > 0 && (
-            <p
-              className={`${styles.error} ${styles.sourceError}`}
-              role="status"
-            >
-              Line {preview.errors[0].line}. {preview.errors[0].message}
-            </p>
-          )}
-        </section>
-        <section
-          className={styles.diagram}
-          aria-label="Entity relationship diagram"
-        >
-          {/* ── Diagram actions toolbar ── */}
-          {!readOnly && (
-            <div className={styles.tools} aria-label="Diagram actions">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!editable}
-                onClick={() => openForm("add-table")}
+            <div ref={editorElement} className={styles.editor} />
+            <div className={styles.editorStatus}>
+              <span>
+                Ln {cursor.line}, Col {cursor.column}
+              </span>
+              {!readOnly && <span>Ctrl+Space for suggestions</span>}
+            </div>
+            {preview.errors.length > 0 && (
+              <p
+                className={`${styles.error} ${styles.sourceError}`}
+                role="status"
               >
-                <Plus aria-hidden="true" /> Add table
-              </Button>
-              {selection.table && (
+                Line {preview.errors[0].line}. {preview.errors[0].message}
+              </p>
+            )}
+          </section>
+          <section
+            className={styles.diagram}
+            aria-label="Entity relationship diagram"
+          >
+            {/* ── Diagram actions toolbar ── */}
+            {!readOnly && (
+              <div className={styles.tools} aria-label="Diagram actions">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => openForm("rename-table")}
+                  disabled={!editable}
+                  onClick={() => openForm("add-table")}
                 >
-                  Rename table
+                  <Plus aria-hidden="true" /> Add table
                 </Button>
-              )}
-              {selection.table && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openForm("add-column")}
-                >
-                  Add column
-                </Button>
-              )}
-              {selection.column && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openForm("rename-column")}
-                >
-                  Rename column
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!editable || endpoints.length < 2}
-                onClick={() => openForm("connect")}
-              >
-                Add relationship
-              </Button>
-              {selection.reference?.standalone &&
-                selection.reference.endpoints.every(
-                  ({ columns }) => columns.length === 1,
-                ) && (
+                {selection.table && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      if (selection.reference)
-                        apply({
-                          kind: "remove-reference",
-                          reference: selection.reference.key,
-                        });
-                    }}
+                    onClick={() => openForm("rename-table")}
                   >
-                    Remove relationship
+                    Rename table
                   </Button>
                 )}
-            </div>
-          )}
-
-          {/* ── Action form ── */}
-          {form && (
-            <form
-              key={`${form.kind}/${form.table}/${form.column}`}
-              className={styles.form}
-              onSubmit={(event) => {
-                event.preventDefault();
-                const fields = new FormData(event.currentTarget);
-                const name = String(fields.get("name") ?? "").trim();
-                let action: DbmlAction;
-                if (form.kind === "connect") {
-                  const [table, column] = JSON.parse(
-                    String(fields.get("from")),
-                  ) as [string, string];
-                  const [target, targetColumn] = JSON.parse(
-                    String(fields.get("to")),
-                  ) as [string, string];
-                  action = {
-                    kind: "connect",
-                    table,
-                    column,
-                    target,
-                    targetColumn,
-                  };
-                } else if (form.kind === "add-table")
-                  action = { kind: form.kind, name };
-                else if (form.kind === "add-column")
-                  action = {
-                    kind: form.kind,
-                    table: form.table ?? "",
-                    name,
-                    dataType: String(fields.get("type")).trim(),
-                  };
-                else if (form.kind === "rename-column")
-                  action = {
-                    kind: form.kind,
-                    table: form.table ?? "",
-                    column: form.column ?? "",
-                    name,
-                  };
-                else
-                  action = { kind: form.kind, table: form.table ?? "", name };
-                if (apply(action, form.source)) setForm(null);
-              }}
-            >
-              <strong>{formLabels[form.kind]}</strong>
-              <div className={styles.fields}>
-                {form.kind === "connect" ? (
-                  <>
-                    <label>
-                      Foreign key
-                      <select
-                        defaultValue={JSON.stringify([form.table, form.column])}
-                        name="from"
-                        required
-                      >
-                        <option value="">Choose a column</option>
-                        {endpoints.map(({ value, label }) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Referenced column
-                      <select name="to" required>
-                        <option value="">Choose a column</option>
-                        {endpoints.map(({ value, label }) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </>
-                ) : (
-                  <label>
-                    Name
-                    <Input
-                      name="name"
-                      defaultValue={form.name}
-                      autoFocus
-                      required
-                    />
-                  </label>
+                {selection.table && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openForm("add-column")}
+                  >
+                    Add column
+                  </Button>
                 )}
-                {form.kind === "add-column" && (
-                  <label>
-                    Type
-                    <Input name="type" defaultValue="int" required />
-                  </label>
+                {selection.column && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openForm("rename-column")}
+                  >
+                    Rename column
+                  </Button>
                 )}
-              </div>
-              <div className={styles.formActions}>
                 <Button
                   type="button"
+                  variant="outline"
                   size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setForm(null);
-                    setActionError("");
-                  }}
+                  disabled={!editable || endpoints.length < 2}
+                  onClick={() => openForm("connect")}
                 >
-                  Cancel
+                  Add relationship
                 </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={!editable}
-                  className={styles.primary}
-                >
-                  Apply
-                </Button>
+                {selection.reference?.standalone &&
+                  selection.reference.endpoints.every(
+                    ({ columns }) => columns.length === 1,
+                  ) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        if (selection.reference)
+                          apply({
+                            kind: "remove-reference",
+                            reference: selection.reference.key,
+                          });
+                      }}
+                    >
+                      Remove relationship
+                    </Button>
+                  )}
               </div>
-            </form>
-          )}
-
-          {/* ── Action error ── */}
-          {actionError && (
-            <div className={styles.error} role="alert">
-              {actionError}
-            </div>
-          )}
-          <div className={styles.canvas}>
-            {tables.length === 0 ? (
-              <p className={styles.empty}>
-                {preview.errors.length
-                  ? "Fix the DBML to see its diagram."
-                  : readOnly
-                    ? "This schema has no tables yet."
-                    : "Add a table here or write one in the DBML editor."}
-              </p>
-            ) : (
-              <ReactFlow
-                nodes={nodes}
-                edges={edges}
-                nodeTypes={nodeTypes}
-                fitView
-                onlyRenderVisibleElements={tables.length >= 100}
-                nodesDraggable={!readOnly}
-                nodesConnectable={editable}
-                edgesReconnectable={false}
-                deleteKeyCode={null}
-                minZoom={0.2}
-                onNodeClick={(_event, node) => reveal(node.data.table.range)}
-                onEdgeClick={(_event, edge) => reveal(edge.data.span)}
-                onEdgesChange={(updates) => {
-                  for (const update of updates) {
-                    if (update.type === "select" && update.selected) {
-                      const span = edges.find(({ id }) => id === update.id)
-                        ?.data.span;
-                      if (span) reveal(span);
-                    }
-                  }
-                }}
-                onConnect={connect}
-                onNodesChange={updateNodes}
-              >
-                <Background gap={22} />
-                <Controls showInteractive={false} />
-              </ReactFlow>
             )}
-          </div>
-        </section>
-      </div>
+
+            {/* ── Action form ── */}
+            {form && (
+              <form
+                key={`${form.kind}/${form.table}/${form.column}`}
+                className={styles.form}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const fields = new FormData(event.currentTarget);
+                  const name = String(fields.get("name") ?? "").trim();
+                  let action: DbmlAction;
+                  if (form.kind === "connect") {
+                    const [table, column] = JSON.parse(
+                      String(fields.get("from")),
+                    ) as [string, string];
+                    const [target, targetColumn] = JSON.parse(
+                      String(fields.get("to")),
+                    ) as [string, string];
+                    action = {
+                      kind: "connect",
+                      table,
+                      column,
+                      target,
+                      targetColumn,
+                    };
+                  } else if (form.kind === "add-table")
+                    action = { kind: form.kind, name };
+                  else if (form.kind === "add-column")
+                    action = {
+                      kind: form.kind,
+                      table: form.table ?? "",
+                      name,
+                      dataType: String(fields.get("type")).trim(),
+                    };
+                  else if (form.kind === "rename-column")
+                    action = {
+                      kind: form.kind,
+                      table: form.table ?? "",
+                      column: form.column ?? "",
+                      name,
+                    };
+                  else
+                    action = { kind: form.kind, table: form.table ?? "", name };
+                  if (apply(action, form.source)) setForm(null);
+                }}
+              >
+                <strong>{formLabels[form.kind]}</strong>
+                <div className={styles.fields}>
+                  {form.kind === "connect" ? (
+                    <>
+                      <label>
+                        Foreign key
+                        <select
+                          defaultValue={JSON.stringify([
+                            form.table,
+                            form.column,
+                          ])}
+                          name="from"
+                          required
+                        >
+                          <option value="">Choose a column</option>
+                          {endpoints.map(({ value, label }) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Referenced column
+                        <select name="to" required>
+                          <option value="">Choose a column</option>
+                          {endpoints.map(({ value, label }) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </>
+                  ) : (
+                    <label>
+                      Name
+                      <Input
+                        name="name"
+                        defaultValue={form.name}
+                        autoFocus
+                        required
+                      />
+                    </label>
+                  )}
+                  {form.kind === "add-column" && (
+                    <label>
+                      Type
+                      <Input name="type" defaultValue="int" required />
+                    </label>
+                  )}
+                </div>
+                <div className={styles.formActions}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setForm(null);
+                      setActionError("");
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={!editable}
+                    className={styles.primary}
+                  >
+                    Apply
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {/* ── Action error ── */}
+            {actionError && (
+              <div className={styles.error} role="alert">
+                {actionError}
+              </div>
+            )}
+            <div className={styles.canvas}>
+              {tables.length === 0 ? (
+                <p className={styles.empty}>
+                  {preview.errors.length
+                    ? "Fix the DBML to see its diagram."
+                    : readOnly
+                      ? "This schema has no tables yet."
+                      : "Add a table here or write one in the DBML editor."}
+                </p>
+              ) : (
+                <ReactFlow
+                  nodes={nodes}
+                  edges={edges}
+                  nodeTypes={nodeTypes}
+                  fitView
+                  onlyRenderVisibleElements={tables.length >= 100}
+                  nodesDraggable={!readOnly}
+                  nodesConnectable={editable}
+                  edgesReconnectable={false}
+                  deleteKeyCode={null}
+                  minZoom={0.2}
+                  onNodeClick={(_event, node) => reveal(node.data.table.range)}
+                  onEdgeClick={(_event, edge) => reveal(edge.data.span)}
+                  onEdgesChange={(updates) => {
+                    for (const update of updates) {
+                      if (update.type === "select" && update.selected) {
+                        const span = edges.find(({ id }) => id === update.id)
+                          ?.data.span;
+                        if (span) reveal(span);
+                      }
+                    }
+                  }}
+                  onConnect={connect}
+                  onNodesChange={updateNodes}
+                >
+                  <Background gap={22} />
+                  <Controls showInteractive={false} />
+                </ReactFlow>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </section>
   );
 }
