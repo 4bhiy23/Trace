@@ -318,6 +318,7 @@ export const canvasDraftUpdateSchema = z.object({
       "Markdown cannot contain null characters",
     ),
   revision: z.number().int().nonnegative(),
+  layout: canvasLayoutSchema.optional(),
 });
 
 export type CanvasCreateInput = z.input<typeof canvasCreateSchema>;

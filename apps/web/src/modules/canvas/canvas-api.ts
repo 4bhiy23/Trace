@@ -2,6 +2,7 @@ import {
   apiRoutes,
   type CanvasCreateInput,
   type CanvasDetail,
+  type CanvasDraftUpdateInput,
   type CanvasRenameInput,
   type CanvasSummary,
 } from "@trace/shared";
@@ -23,6 +24,11 @@ export const canvasApi = {
     apiClient<CanvasDetail>(apiRoutes.canvas(id), {
       signal,
       cache: "no-store",
+    }),
+  updateDraft: (id: string, input: CanvasDraftUpdateInput) =>
+    apiClient<CanvasDetail>(apiRoutes.canvas(id), {
+      method: "PATCH",
+      body: JSON.stringify(input),
     }),
   remove: (id: string) =>
     apiClient<void>(apiRoutes.canvas(id), { method: "DELETE" }),

@@ -419,7 +419,11 @@ export function NewFileModal({
 
                         <button
                           type="button"
-                          disabled={option.type !== "markdown" || isCreating}
+                          disabled={
+                            isCreating ||
+                            (option.type !== "markdown" &&
+                              option.type !== "dbml")
+                          }
                           aria-pressed={isSelected}
                           onClick={() => setSelectedType(option.type)}
                           className={cn(
@@ -437,7 +441,8 @@ export function NewFileModal({
                                 {option.label}
                               </div>
                               <div className="font-mono text-[11px] text-[#555] truncate leading-tight mt-0.5">
-                                {option.type === "markdown"
+                                {option.type === "markdown" ||
+                                option.type === "dbml"
                                   ? option.description
                                   : "Coming later"}
                               </div>

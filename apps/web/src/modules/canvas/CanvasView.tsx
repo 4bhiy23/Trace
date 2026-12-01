@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, FileText } from "lucide-react";
@@ -31,6 +32,18 @@ import {
   type OfflineCanvas,
 } from "./offline-drafts";
 import styles from "./CanvasView.module.css";
+
+const DbmlCanvas = dynamic(
+  () => import("./dbml/DbmlCanvas").then((module) => module.DbmlCanvas),
+  {
+    ssr: false,
+    loading: () => (
+      <p role="status" className={styles.notice}>
+        Opening DBML editor…
+      </p>
+    ),
+  },
+);
 
 type DraftStatus =
   | "Connecting"
@@ -129,6 +142,11 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           {" · "}
           <Link href="/workspace">Workspaces</Link>
         </p>
+      ) : data.canvas.type === "dbml" ? (
+        <DbmlCanvas
+          key={`${accountId}/${sessionId}/${data.canvas.id}`}
+          canvas={data.canvas}
+        />
       ) : data.canvas.type !== "markdown" ? (
         <p className={styles.notice}>
           This canvas format does not have an editor yet.{" "}

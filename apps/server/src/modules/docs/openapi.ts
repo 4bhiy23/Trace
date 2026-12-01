@@ -473,9 +473,9 @@ export const openApiDocument = {
       },
       patch: {
         tags: ["Canvases"],
-        summary: "Update the canvas draft source",
+        summary: "Update the canvas draft",
         description:
-          "Requires project edit access and an active project. Markdown updates go through the collaboration room. A stale revision or a pending collaborative edit returns 409. Draft edits do not create versions.",
+          "Requires project edit access and an active project. DBML can also save table positions. Markdown updates go through the collaboration room. A stale revision or a pending collaborative edit returns 409. Draft edits do not create versions.",
         security: [{ cookieAuth: [] }],
         requestBody: jsonBody("CanvasDraftUpdate"),
         responses: {
@@ -806,6 +806,15 @@ export const openApiDocument = {
         required: ["source", "revision"],
         properties: {
           source: { type: "string" },
+          layout: {
+            type: "object",
+            description: "DBML table positions keyed by table identifier.",
+            additionalProperties: {
+              type: "object",
+              required: ["x", "y"],
+              properties: { x: { type: "number" }, y: { type: "number" } },
+            },
+          },
           revision: {
             type: "integer",
             minimum: 0,

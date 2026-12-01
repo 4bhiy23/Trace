@@ -22,7 +22,7 @@ collaboration room. Deleting a canvas closes its room.
 
 ## Initial scope
 
-The first canvas type is Markdown. The application is a pnpm + Turborepo monorepo using TypeScript, React, Express, PostgreSQL, Drizzle, Yjs, and Better Auth.
+Trace has Markdown and DBML canvases. The application is a pnpm + Turborepo monorepo using TypeScript, React, Express, PostgreSQL, Drizzle, Yjs, and Better Auth.
 
 ## Canvas state
 
@@ -34,6 +34,12 @@ Each canvas has a current draft state. User edits and collaboration updates chan
 - Run one collaboration server instance per database. Live rooms are held in that process.
 - Draft persistence may happen automatically or as part of collaboration recovery.
 - Draft persistence does not create a permanent history version.
+
+DBML renders an editable entity-relationship diagram from its source. Diagram
+edits update the source, and table positions are saved in the canvas layout.
+DBML saves drafts in the background through the REST API. A stale revision
+requires reopening the draft before making another write. Live collaboration
+currently applies to Markdown.
 
 ## Version history
 
