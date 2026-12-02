@@ -46,6 +46,21 @@ const DbmlCanvas = dynamic(
   },
 );
 
+const ArchitectureCanvas = dynamic(
+  () =>
+    import("./architecture/ArchitectureCanvas").then(
+      (module) => module.ArchitectureCanvas,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <p role="status" className={styles.notice}>
+        Opening Architecture editor…
+      </p>
+    ),
+  },
+);
+
 type DraftStatus =
   | "Connecting"
   | "Saving"
@@ -78,16 +93,29 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
     queryFn: async ({ signal }) => {
       const key = offlineSessionKey;
       try {
+        if (!navigator.onLine) throw new Error("The browser is offline.");
         const canvas = await canvasApi.read(
           canvasId,
           AbortSignal.any([signal, AbortSignal.timeout(3_500)]),
         );
+        const architecture =
+          canvas.type === "architecture"
+            ? {
+                server: {
+                  source: canvas.draft.source ?? "",
+                  revision: canvas.revision,
+                },
+                pending: [],
+              }
+            : undefined;
         if (
-          (canvas.type !== "markdown" && canvas.type !== "dbml") ||
+          (canvas.type !== "markdown" &&
+            canvas.type !== "dbml" &&
+            !architecture) ||
           canvas.access !== "editor"
         ) {
           await forgetOfflineDraft(accountId, canvasId).catch(() => {});
-          return { canvas };
+          return { canvas, architecture };
         }
 
         const local =
@@ -98,7 +126,11 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
                 canvas,
               ).catch(() => undefined)
             : undefined;
-        return { canvas, local };
+        return {
+          canvas,
+          local,
+          architecture: local?.architecture ?? architecture,
+        };
       } catch (error) {
         if (signal.aborted) throw error;
         if (error instanceof ApiClientError && error.status < 500) {
@@ -112,7 +144,7 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
               () => undefined,
             )
           : undefined;
-        if (!local?.state) throw error;
+        if (!local?.state && !local?.architecture) throw error;
         return {
           canvas: {
             ...local.canvas,
@@ -120,9 +152,11 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
             access: "editor" as const,
           },
           local,
+          architecture: local.architecture,
         };
       }
     },
+    networkMode: "always",
     staleTime: 0,
     refetchOnMount: "always",
     refetchOnWindowFocus: false,
@@ -151,6 +185,14 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           key={`${accountId}/${sessionId}/${data.canvas.id}`}
           canvas={data.canvas}
           local={data.local}
+        />
+      ) : data.canvas.type === "architecture" && data.architecture ? (
+        <ArchitectureCanvas
+          key={`${accountId}/${sessionId}/${data.canvas.id}`}
+          canvas={data.canvas}
+          initial={data.architecture}
+          accountId={accountId}
+          cacheKey={data.local ? offlineSessionKey : undefined}
         />
       ) : data.canvas.type !== "markdown" ? (
         <p className={styles.notice}>

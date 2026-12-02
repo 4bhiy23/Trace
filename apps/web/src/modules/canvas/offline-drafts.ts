@@ -8,9 +8,17 @@ export type OfflineCanvas = Pick<
 >;
 export type OfflineSession = { id: string; userId: string; expiresAt: number };
 
+export type ArchitectureSnapshot = { source: string; revision: number };
+export type ArchitectureDraft = ArchitectureSnapshot & { id: string };
+export type OfflineArchitecture = {
+  server: ArchitectureSnapshot;
+  pending: ArchitectureDraft[];
+};
+
 export type OfflineDraft = {
   canvas: OfflineCanvas & { type?: CanvasDetail["type"] };
   state?: Uint8Array;
+  architecture?: OfflineArchitecture;
   pending?: boolean;
 };
 
@@ -75,15 +83,25 @@ export function rememberOfflineDraft(
     projectId,
     workspaceId,
     type,
-  }: OfflineCanvas & Pick<CanvasDetail, "type">,
+    draft: serverDraft,
+    revision,
+  }: CanvasDetail,
 ) {
   return withDatabase(async (db) => {
     const tx = db.transaction(["sessions", "drafts"], "readwrite");
     const drafts = tx.objectStore("drafts");
     const draftKey: [string, string] = [session.userId, id];
     const previous = await drafts.get(draftKey);
+    const architecture = previous?.architecture;
     const draft = {
       ...previous,
+      ...(type === "architecture" &&
+        (!architecture || architecture.server.revision <= revision) && {
+          architecture: {
+            server: { revision, source: serverDraft.source ?? "" },
+            pending: architecture?.pending ?? [],
+          },
+        }),
       canvas: { id, name, projectId, workspaceId, type },
     };
     await Promise.all([
@@ -130,6 +148,33 @@ export function writeOfflineDraft(
       tx.done,
     ]);
     return true;
+  });
+}
+
+export function updateOfflineArchitecture(
+  key: string,
+  accountId: string,
+  canvasId: string,
+  update: (draft: OfflineArchitecture) => OfflineArchitecture,
+) {
+  return withDatabase(async (db) => {
+    const tx = db.transaction(["sessions", "drafts"], "readwrite");
+    const drafts = tx.objectStore("drafts");
+    const draftKey: [string, string] = [accountId, canvasId];
+    const session = await tx.objectStore("sessions").get(key);
+    const draft = await drafts.get(draftKey);
+    if (
+      session?.userId !== accountId ||
+      session.expiresAt <= Date.now() ||
+      !draft?.architecture
+    )
+      throw new Error("Offline access expired. Reopen the canvas to continue.");
+    const architecture = update(draft.architecture);
+    await Promise.all([
+      drafts.put({ ...draft, architecture }, draftKey),
+      tx.done,
+    ]);
+    return architecture;
   });
 }
 

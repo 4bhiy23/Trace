@@ -80,7 +80,14 @@ export function registerCanvasRoutes(app: Express, rooms: CanvasRooms) {
           ...identity,
           projectId: project.id,
           name,
-          draft: { identity, source: "", layout: {} },
+          draft: {
+            identity,
+            source:
+              identity.type === "architecture"
+                ? "architecture-beta\n    service app(server)[Application]\n"
+                : "",
+            layout: {},
+          },
         })
         .returning(detail);
       response.status(201).json({

@@ -1,3 +1,4 @@
+import { renderMermaid } from "./render-mermaid";
 import { syntaxTree } from "@codemirror/language";
 import {
   RangeSet,
@@ -94,19 +95,6 @@ function previewBlock(view: EditorView, offset: number, indent: number) {
   return block;
 }
 
-let mermaidId = 0;
-const loadMermaid = () =>
-  import("mermaid").then(({ default: mermaid }) => {
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: "strict",
-      htmlLabels: false,
-      suppressErrorRendering: true,
-    });
-    return mermaid;
-  });
-let mermaidModule: ReturnType<typeof loadMermaid> | undefined;
-
 class CodeBlock extends WidgetType {
   constructor(
     readonly source: string,
@@ -144,16 +132,8 @@ class CodeBlock extends WidgetType {
 
     void (async () => {
       try {
-        mermaidModule ??= loadMermaid().catch((error: unknown) => {
-          mermaidModule = undefined;
-          throw error;
-        });
-        const mermaid = await mermaidModule;
         if (!block.isConnected) return;
-        const { svg } = await mermaid.render(
-          `trace-mermaid-${++mermaidId}`,
-          this.source,
-        );
+        const svg = await renderMermaid(this.source);
         if (!block.isConnected) return;
         const image = document.createElement("img");
         image.alt = "Mermaid diagram";

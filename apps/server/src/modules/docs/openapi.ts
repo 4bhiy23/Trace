@@ -434,8 +434,9 @@ export const openApiDocument = {
       },
       post: {
         tags: ["Canvases"],
-        summary: "Create an empty canvas",
-        description: "Requires project edit access and an active project.",
+        summary: "Create a canvas",
+        description:
+          "Requires project edit access and an active project. Architecture canvases start with a Mermaid architecture-beta diagram.",
         security: [{ cookieAuth: [] }],
         requestBody: jsonBody("CanvasCreate"),
         responses: {
@@ -475,7 +476,7 @@ export const openApiDocument = {
         tags: ["Canvases"],
         summary: "Update the canvas draft",
         description:
-          "Requires project edit access and an active project. Markdown and DBML updates go through the collaboration room. DBML can also save table positions. A stale revision or a pending collaborative edit returns 409. Draft edits do not create versions.",
+          "Requires project edit access and an active project. Markdown and DBML updates go through the collaboration room. DBML can also save table positions. Architecture drafts update directly using the current revision. A stale revision or a pending collaborative edit returns 409. Draft edits do not create versions.",
         security: [{ cookieAuth: [] }],
         requestBody: jsonBody("CanvasDraftUpdate"),
         responses: {
