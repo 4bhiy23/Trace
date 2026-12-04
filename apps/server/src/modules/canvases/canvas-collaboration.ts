@@ -8,6 +8,7 @@ import {
   readCanvasLayout,
   type CanvasDraft,
   type CanvasParticipant,
+  type CanvasType,
 } from "@trace/shared";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import * as Y from "yjs";
@@ -29,8 +30,15 @@ type Session = {
 
 export type CanvasRooms = Hocuspocus<Session>;
 
+const collaborativeTypes = ["markdown", "dbml", "architecture"] as const;
+type CollaborativeType = (typeof collaborativeTypes)[number];
+
+export function usesCanvasRoom(type: CanvasType): type is CollaborativeType {
+  return collaborativeTypes.some((candidate) => candidate === type);
+}
+
 type SavedDraft = {
-  type: "markdown" | "dbml";
+  type: CollaborativeType;
   revision: number;
   source: string;
   snapshot: Y.Snapshot;
@@ -138,7 +146,7 @@ async function loadDraft(document: Document) {
     })
     .from(canvas)
     .where(eq(canvas.id, document.name));
-  if (!item || (item.type !== "markdown" && item.type !== "dbml"))
+  if (!item || !usesCanvasRoom(item.type))
     throw new Error("Collaborative canvas not found");
 
   const storedSource = item.draft.source ?? "";
@@ -267,7 +275,7 @@ export function createCollaborationServer(handleRequest: RequestListener) {
         .where(
           and(
             eq(canvas.id, documentName),
-            inArray(canvas.type, ["markdown", "dbml"]),
+            inArray(canvas.type, collaborativeTypes),
           ),
         );
       const access =

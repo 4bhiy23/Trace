@@ -31,6 +31,7 @@ export function useArchitectureDraft({
   cacheKey,
   initial,
   readOnly,
+  enabled,
 }: {
   id: string;
   projectId: string;
@@ -38,6 +39,7 @@ export function useArchitectureDraft({
   cacheKey?: string;
   initial: OfflineArchitecture;
   readOnly: boolean;
+  enabled: boolean;
 }) {
   const queryClient = useQueryClient();
   const [source, setSource] = useState(
@@ -65,7 +67,7 @@ export function useArchitectureDraft({
   }>(null);
 
   useEffect(() => {
-    if (readOnly) return;
+    if (readOnly || !enabled) return;
     const ownId = crypto.randomUUID();
     let data = initial;
     let active = data.pending.at(-1);
@@ -274,6 +276,7 @@ export function useArchitectureDraft({
             };
             if (latest.access === "editor") {
               if (server.source === draft.source) acknowledge(draft, server);
+              else if (server.revision === draft.revision) schedule(2_000);
               else showConflict(server);
               return;
             }
@@ -359,11 +362,21 @@ export function useArchitectureDraft({
     schedule();
     return () => {
       disposed = true;
+      actions.current = null;
       clearTimeout(timer);
       window.removeEventListener("online", online);
       window.removeEventListener("beforeunload", unload);
     };
-  }, [accountId, cacheKey, id, initial, projectId, queryClient, readOnly]);
+  }, [
+    accountId,
+    cacheKey,
+    enabled,
+    id,
+    initial,
+    projectId,
+    queryClient,
+    readOnly,
+  ]);
 
   return {
     source,

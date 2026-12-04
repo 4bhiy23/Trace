@@ -313,7 +313,7 @@
   box-shadow: inset 0 0 0 1px var(--canvas-rule);
 }
 
-.sheet :global(.cm-ySelectionCaret > .cm-ySelectionInfo) {
+.remoteCursors :global(.cm-ySelectionCaret > .cm-ySelectionInfo) {
   top: auto;
   bottom: 100%;
   max-inline-size: 10rem;
@@ -328,7 +328,7 @@
   pointer-events: none;
 }
 
-.sheet :global(.cm-ySelectionCaret > .cm-ySelectionCaretDot) {
+.remoteCursors :global(.cm-ySelectionCaret > .cm-ySelectionCaretDot) {
   display: none;
 }
 

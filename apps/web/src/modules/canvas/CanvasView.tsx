@@ -191,6 +191,7 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           key={`${accountId}/${sessionId}/${data.canvas.id}`}
           canvas={data.canvas}
           initial={data.architecture}
+          local={data.local}
           accountId={accountId}
           cacheKey={data.local ? offlineSessionKey : undefined}
         />
@@ -525,7 +526,10 @@ function MarkdownEditor({
           fill="var(--canvas-paper)"
           step={20}
         >
-          <div className={styles.sheet} ref={mount} />
+          <div
+            className={`${styles.sheet} ${styles.remoteCursors}`}
+            ref={mount}
+          />
         </RoughBox>
       </div>
     </>
