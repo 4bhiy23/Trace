@@ -23,6 +23,7 @@ type Room = {
   provider: HocuspocusProvider;
   document: Y.Doc;
   readOnly: boolean;
+  retrySave: () => void;
   publishDrag: (drag?: CanvasDrag) => void;
 };
 
@@ -42,13 +43,23 @@ type Status =
 export function useCanvasRoom(
   { id, projectId }: OfflineCanvas,
   local?: OfflineDraft,
-  { enabled = true, trackDrag = false } = {},
+  {
+    enabled = true,
+    trackDrag = false,
+    recoverReadOnly = false,
+  }: {
+    enabled?: boolean;
+    trackDrag?: boolean;
+    recoverReadOnly?: boolean;
+  } = {},
 ) {
   const { user, offlineSessionKey } = useAuth();
   const accountId = user?.id ?? "";
-  const cacheKey = local ? offlineSessionKey : undefined;
-  const cachedState = local?.state;
-  const cachedPending = local?.pending;
+  const [discardCachedState, setDiscardCachedState] = useState(false);
+  const cached = discardCachedState ? undefined : local;
+  const cacheKey = cached ? offlineSessionKey : undefined;
+  const cachedState = cached?.state;
+  const cachedPending = cached?.pending;
   const queryClient = useQueryClient();
   const [room, setRoom] = useState<Room | null>(null);
   const [status, setStatus] = useState<Status>("Connecting");
@@ -159,7 +170,13 @@ export function useCanvasRoom(
     function openEditor() {
       if (opened) return;
       opened = true;
-      setRoom({ document, provider, readOnly, publishDrag });
+      setRoom({ document, provider, readOnly, publishDrag, retrySave });
+    }
+
+    function retrySave() {
+      saveFailed = false;
+      provider.sendStateless(canvasCollaboration.retrySave);
+      refreshStatus();
     }
 
     function denyAccess() {
@@ -190,6 +207,8 @@ export function useCanvasRoom(
         const nextReadOnly = scope !== "read-write";
         if (opened && nextReadOnly !== readOnly) {
           denyAccess();
+          if (nextReadOnly && recoverReadOnly && !discardCachedState)
+            setDiscardCachedState(true);
           return;
         }
         readOnly = nextReadOnly;
@@ -306,10 +325,12 @@ export function useCanvasRoom(
     cacheKey,
     cachedPending,
     cachedState,
+    discardCachedState,
     enabled,
     id,
     projectId,
     queryClient,
+    recoverReadOnly,
     trackDrag,
   ]);
 

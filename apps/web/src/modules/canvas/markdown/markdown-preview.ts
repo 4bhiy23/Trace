@@ -1,4 +1,4 @@
-import { renderMermaid } from "./render-mermaid";
+import { renderMermaid } from "../render-mermaid";
 import { syntaxTree } from "@codemirror/language";
 import {
   RangeSet,

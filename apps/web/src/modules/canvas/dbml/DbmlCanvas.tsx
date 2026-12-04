@@ -878,9 +878,7 @@ export function DbmlCanvas({
           <Button
             type="button"
             variant="outline"
-            onClick={() =>
-              room?.provider.sendStateless(canvasCollaboration.retrySave)
-            }
+            onClick={() => room?.retrySave()}
           >
             Retry save
           </Button>

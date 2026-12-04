@@ -313,12 +313,7 @@ export function ArchitectureCanvas({
             {room && status === "Draft unsaved" && (
               <div className={canvas.saveError} role="alert">
                 The room could not save this draft.
-                <button
-                  type="button"
-                  onClick={() =>
-                    room.provider.sendStateless(canvasCollaboration.retrySave)
-                  }
-                >
+                <button type="button" onClick={room.retrySave}>
                   Retry save
                 </button>
               </div>
