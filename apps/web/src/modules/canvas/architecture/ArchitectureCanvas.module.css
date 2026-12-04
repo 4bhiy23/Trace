@@ -1,0 +1,448 @@
+.desk {
+  max-width: 100rem;
+  margin-inline: auto;
+  padding: var(--canvas-gutter);
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(16rem, 4fr);
+  gap: 1rem;
+}
+
+.panel {
+  min-width: 0;
+  border: 1px solid var(--canvas-rule);
+  border-radius: 4px;
+  background: var(--canvas-paper);
+}
+
+.panel h2 {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--canvas-rule);
+  font-weight: 700;
+  background: var(--canvas-toolbar);
+}
+
+.editor {
+  min-height: 14rem;
+}
+
+.editor :global(.cm-editor) {
+  min-height: clamp(19rem, 57dvh, 46rem);
+  max-height: 72dvh;
+  font-size: 0.875rem;
+}
+
+.editor :global(.cm-gutters) {
+  background: var(--canvas-toolbar);
+  color: inherit;
+  border-color: var(--canvas-rule);
+}
+
+.editor :global(.cm-content) {
+  padding-block-start: 1.25rem;
+}
+
+:global(.dark) .editor :global(.cm-cursor) {
+  border-left-color: currentColor;
+}
+
+:global(.dark) .editor :global(.cm-line) {
+  filter: brightness(1.7);
+}
+
+.diagram {
+  --diagram-line: #d6cdc0;
+  --diagram-dot: #d1c5b5;
+  --diagram-ground: #fff;
+  --diagram-accent: #48601c;
+  --diagram-highlight: #e9ffa3;
+}
+
+:global(.dark) .diagram {
+  --diagram-line: #4a453c;
+  --diagram-dot: #655c4e;
+  --diagram-accent: #c9eb81;
+}
+
+.diagramHeader {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 0.4rem 0.65rem 0.4rem 1rem;
+  gap: 0.45rem;
+  border-bottom: 1px solid var(--canvas-rule);
+  background: var(--canvas-toolbar);
+}
+
+.diagramHeader h2 {
+  padding: 0;
+  border: 0;
+}
+
+.toolGroup,
+.zoomTools {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.tool,
+.iconTool,
+.fitTool,
+.primary {
+  display: inline-flex;
+  min-height: 2.125rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding-inline: 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 0.825rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tool:hover:enabled,
+.iconTool:hover:enabled,
+.fitTool:hover:enabled {
+  border-color: var(--canvas-rule);
+  background: var(--canvas-paper);
+}
+
+.tool[aria-pressed="true"],
+.tool[aria-pressed="true"]:hover:enabled,
+.primary {
+  border-color: #9cae64;
+  background: var(--diagram-highlight);
+  color: #253014;
+}
+
+.primary:hover:enabled {
+  background: #daf486;
+}
+
+.diagram :is(button, input, select):focus-visible,
+.stage:focus-visible {
+  outline: 2px solid var(--diagram-accent);
+  outline-offset: 2px;
+}
+
+.diagram button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.stage {
+  --xy-background-color: var(--diagram-ground);
+  position: relative;
+  isolation: isolate;
+  height: clamp(19rem, 57dvh, 46rem);
+  min-width: 0;
+  background: var(--diagram-ground);
+  color: #342f28;
+}
+
+.stage :global(.react-flow__pane) {
+  cursor: grab;
+}
+
+.stage :global(.react-flow__pane.dragging) {
+  cursor: grabbing;
+}
+
+.artwork {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.artwork img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  user-select: none;
+}
+
+.target {
+  position: absolute;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.target[data-kind="service"] {
+  z-index: 2;
+}
+
+.target:disabled {
+  pointer-events: none;
+}
+
+.target:hover:enabled,
+.target:focus-visible {
+  outline: 2px solid #56732a;
+  outline-offset: 4px;
+  background: #d9f58333;
+}
+
+.target[aria-pressed="true"] {
+  outline: 2px solid #415920;
+  outline-offset: 4px;
+  background: #d9f58333;
+}
+
+.target[data-connecting="true"]:enabled:not([aria-pressed="true"]) {
+  outline: 1px dashed #698250;
+  outline-offset: 4px;
+  cursor: crosshair;
+}
+
+.target[data-connecting="true"]:hover:enabled:not([aria-pressed="true"]) {
+  outline-width: 2px;
+}
+
+.zoomTools {
+  position: absolute;
+  z-index: 5;
+  right: 0.85rem;
+  bottom: 0.85rem;
+  padding: 0.2rem;
+  border: 1px solid var(--diagram-line);
+  border-radius: 5px;
+  background: #fffdf7;
+  color: #26241d;
+  box-shadow: 0 2px 6px #2b211a20;
+}
+
+.zoomTools output {
+  min-width: 3.15rem;
+  text-align: center;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoomTools button:hover:enabled {
+  background: #f3ede1;
+}
+
+.iconTool {
+  flex: 0 0 auto;
+  padding-inline: 0.45rem;
+}
+
+.fitTool {
+  border-left: 1px solid var(--diagram-line);
+  border-radius: 0;
+}
+
+.fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+
+.fallback img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.dock {
+  display: flex;
+  min-height: 4.25rem;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding: 0.65rem 0.8rem;
+  border-top: 1px solid var(--canvas-rule);
+  background: var(--canvas-toolbar);
+  font-size: 0.85rem;
+}
+
+.dock > p {
+  line-height: 1.4;
+}
+
+.connectPrompt,
+.itemType {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.85rem;
+}
+
+.connectPrompt {
+  flex: 1;
+}
+
+.connectPrompt strong {
+  display: block;
+  margin-bottom: 0.1rem;
+}
+
+.connectPrompt svg,
+.itemType svg {
+  flex: none;
+  color: var(--diagram-accent);
+}
+
+.inspect,
+.fields,
+.recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+  min-width: 0;
+  width: 100%;
+  font-size: 0.85rem;
+}
+
+.inspect {
+  align-items: center;
+}
+
+.inspect .fields {
+  flex: 1 1 12rem;
+  width: auto;
+}
+
+.fields label,
+.connectionLabel {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 650;
+}
+
+.fields label:first-child {
+  flex: 1 1 8rem;
+}
+
+.connectionLabel {
+  flex: 0 1 12rem;
+}
+
+.connectionLabel small {
+  font-weight: 500;
+}
+
+.fields :is(input, select),
+.connectionLabel input,
+.recovery select {
+  min-width: 0;
+  width: 100%;
+  min-height: 2.125rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--canvas-rule);
+  border-radius: 4px;
+  background: var(--canvas-paper);
+  color: inherit;
+  font-weight: 500;
+}
+
+.actionError {
+  flex-basis: 100%;
+  color: #a8202b;
+}
+
+:global(.dark) .actionError {
+  color: #ffb3b8;
+}
+
+.recovery {
+  margin-bottom: 1rem;
+}
+
+.recovery select {
+  width: auto;
+  max-width: 100%;
+}
+
+.comparison,
+.error {
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0.65rem 1rem;
+  font-size: 0.85rem;
+}
+
+.error {
+  color: #a8202b;
+}
+
+:global(.dark) .error {
+  color: #ffb3b8;
+}
+
+@media (max-width: 52rem) {
+  .panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse) {
+  .tool,
+  .iconTool,
+  .fitTool,
+  .primary {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
+@media (max-width: 35rem) {
+  .stage {
+    height: clamp(16rem, 43dvh, 25rem);
+  }
+
+  .editor :global(.cm-editor) {
+    min-height: 13rem;
+  }
+
+  .inspect {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .inspect .fields {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .inspect > .tool {
+    grid-row: 3;
+    justify-self: start;
+  }
+
+  .inspect > .iconTool {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .connectPrompt {
+    flex-basis: 100%;
+  }
+
+  .connectionLabel {
+    flex: 1 1 10rem;
+  }
+}

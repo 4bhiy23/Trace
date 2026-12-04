@@ -18,6 +18,7 @@ import { HttpError } from "../../shared/http/errors";
 import {
   disconnectCanvasRoom,
   replaceCollaborativeDraft,
+  usesCanvasRoom,
   type CanvasRooms,
 } from "./canvas-collaboration";
 
@@ -80,7 +81,14 @@ export function registerCanvasRoutes(app: Express, rooms: CanvasRooms) {
           ...identity,
           projectId: project.id,
           name,
-          draft: { identity, source: "", layout: {} },
+          draft: {
+            identity,
+            source:
+              identity.type === "architecture"
+                ? "architecture-beta\n    service app(server)[Application]\n"
+                : "",
+            layout: {},
+          },
         })
         .returning(detail);
       response.status(201).json({
@@ -115,7 +123,7 @@ export function registerCanvasRoutes(app: Express, rooms: CanvasRooms) {
         "BAD_REQUEST",
         "Only DBML drafts accept a layout",
       );
-    if (item.type === "markdown" || item.type === "dbml") {
+    if (usesCanvasRoom(item.type)) {
       await replaceCollaborativeDraft(rooms, item.id, revision, source, layout);
       const { item: updated } = await loadCanvas(request, response, "read");
       response.json({
