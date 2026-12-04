@@ -8,8 +8,8 @@ export type OfflineCanvas = Pick<
 >;
 export type OfflineSession = { id: string; userId: string; expiresAt: number };
 
-type OfflineDraft = {
-  canvas: OfflineCanvas;
+export type OfflineDraft = {
+  canvas: OfflineCanvas & { type?: CanvasDetail["type"] };
   state?: Uint8Array;
   pending?: boolean;
 };
@@ -69,14 +69,23 @@ export function readOfflineDraft(
 export function rememberOfflineDraft(
   key: string,
   session: OfflineSession,
-  { id, name, projectId, workspaceId }: OfflineCanvas,
+  {
+    id,
+    name,
+    projectId,
+    workspaceId,
+    type,
+  }: OfflineCanvas & Pick<CanvasDetail, "type">,
 ) {
   return withDatabase(async (db) => {
     const tx = db.transaction(["sessions", "drafts"], "readwrite");
     const drafts = tx.objectStore("drafts");
     const draftKey: [string, string] = [session.userId, id];
     const previous = await drafts.get(draftKey);
-    const draft = { ...previous, canvas: { id, name, projectId, workspaceId } };
+    const draft = {
+      ...previous,
+      canvas: { id, name, projectId, workspaceId, type },
+    };
     await Promise.all([
       tx.objectStore("sessions").put(session, key),
       drafts.put(draft, draftKey),

@@ -106,9 +106,17 @@ export function registerCanvasRoutes(app: Express, rooms: CanvasRooms) {
     if (project.archivedAt)
       throw new HttpError(409, "CONFLICT", "Project is archived");
 
-    const { revision, source } = canvasDraftUpdateSchema.parse(request.body);
-    if (item.type === "markdown") {
-      await replaceCollaborativeDraft(rooms, item.id, revision, source);
+    const { revision, source, layout } = canvasDraftUpdateSchema.parse(
+      request.body,
+    );
+    if (layout && item.type !== "dbml")
+      throw new HttpError(
+        400,
+        "BAD_REQUEST",
+        "Only DBML drafts accept a layout",
+      );
+    if (item.type === "markdown" || item.type === "dbml") {
+      await replaceCollaborativeDraft(rooms, item.id, revision, source, layout);
       const { item: updated } = await loadCanvas(request, response, "read");
       response.json({
         ...updated,

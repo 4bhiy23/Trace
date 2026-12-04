@@ -103,10 +103,17 @@ export const canvasIdentitySchema = z
     }
   });
 
-export const canvasLayoutSchema = z.record(
-  z.string(),
-  z.object({ x: z.number(), y: z.number() }),
-);
+const canvasPositionSchema = z.object({ x: z.number(), y: z.number() });
+export const canvasLayoutSchema = z.record(z.string(), canvasPositionSchema);
+
+export function readCanvasLayout(entries: Iterable<[string, unknown]>) {
+  const positions: [string, z.infer<typeof canvasPositionSchema>][] = [];
+  for (const [key, value] of entries) {
+    const position = canvasPositionSchema.safeParse(value);
+    if (position.success) positions.push([key, position.data]);
+  }
+  return Object.fromEntries(positions);
+}
 
 export const canvasDraftSchema = z.object({
   identity: canvasIdentitySchema,
@@ -318,6 +325,7 @@ export const canvasDraftUpdateSchema = z.object({
       "Markdown cannot contain null characters",
     ),
   revision: z.number().int().nonnegative(),
+  layout: canvasLayoutSchema.optional(),
 });
 
 export type CanvasCreateInput = z.input<typeof canvasCreateSchema>;
@@ -353,12 +361,19 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
 
 export const canvasCollaboration = {
   text: "markdown",
+  layout: "layout",
+  drag: "drag",
   accessDenied: "Canvas access denied",
   participant: "presence:self:",
   saved: "draft:saved:",
   saveFailed: "draft:save-failed",
   retrySave: "draft:retry-save",
 } as const;
+
+export const canvasDragSchema = canvasPositionSchema.extend({
+  id: z.string().min(1).max(4096),
+});
+export type CanvasDrag = z.infer<typeof canvasDragSchema>;
 
 export const canvasParticipantSchema = z.object({
   id: z.string(),
