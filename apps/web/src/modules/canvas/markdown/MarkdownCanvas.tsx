@@ -3,8 +3,23 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, FileText } from "lucide-react";
-import { defaultKeymap } from "@codemirror/commands";
+import {
+  acceptCompletion,
+  autocompletion,
+  closeBrackets,
+  closeBracketsKeymap,
+  type CompletionContext,
+} from "@codemirror/autocomplete";
+import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import {
+  bracketMatching,
+  defaultHighlightStyle,
+  indentUnit,
+  syntaxHighlighting,
+  syntaxTree,
+} from "@codemirror/language";
+import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { GFM } from "@lezer/markdown";
@@ -19,11 +34,42 @@ import { useCanvasRoom } from "../use-canvas-room";
 import canvasStyles from "../CanvasView.module.css";
 import styles from "./MarkdownCanvas.module.css";
 
+function markdownFenceCompletion(context: CompletionContext) {
+  const line = context.state.doc.lineAt(context.pos);
+  const node = syntaxTree(context.state).resolveInner(context.pos, -1);
+  const block = node.name === "FencedCode" ? node : node.parent;
+  const opening = block?.name === "FencedCode" && block.getChild("CodeMark");
+  if (!opening || opening.from < line.from || opening.to > context.pos)
+    return null;
+  const info = /^[ \t]*(\w*)$/.exec(
+    context.state.sliceDoc(opening.to, context.pos),
+  );
+  if (!info) return null;
+  return {
+    from: context.pos - info[1].length,
+    options: [
+      { label: "mermaid", type: "keyword", detail: "render a diagram" },
+    ],
+    validFor: /^\w*$/,
+  };
+}
+
 const editAccess = (readOnly: boolean) => [
   EditorState.readOnly.of(readOnly),
   EditorView.editable.of(!readOnly),
   EditorView.contentAttributes.of(readOnly ? { tabindex: "0" } : {}),
-  keymap.of(readOnly ? [] : yUndoManagerKeymap),
+  ...(readOnly
+    ? []
+    : [
+        closeBrackets(),
+        autocompletion({ override: [markdownFenceCompletion] }),
+        keymap.of([
+          { key: "Tab", run: acceptCompletion },
+          indentWithTab,
+          ...closeBracketsKeymap,
+          ...yUndoManagerKeymap,
+        ]),
+      ]),
   placeholder(
     readOnly ? "This canvas is empty." : "Start writing in Markdown…",
   ),
@@ -59,8 +105,16 @@ export function MarkdownCanvas({
         doc: text.toString(),
         extensions: [
           EditorState.lineSeparator.of("\n"),
-          markdown({ base: markdownLanguage, extensions: [GFM] }),
-          keymap.of(defaultKeymap),
+          markdown({
+            base: markdownLanguage,
+            extensions: [GFM],
+            completeHTMLTags: false,
+          }),
+          syntaxHighlighting(defaultHighlightStyle),
+          bracketMatching(),
+          highlightSelectionMatches(),
+          indentUnit.of("  "),
+          keymap.of([...searchKeymap, ...defaultKeymap]),
           EditorView.lineWrapping,
           editAccess(room.readOnly),
           EditorView.contentAttributes.of({

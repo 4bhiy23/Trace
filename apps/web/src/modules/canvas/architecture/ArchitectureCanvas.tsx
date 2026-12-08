@@ -9,7 +9,14 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Layers } from "lucide-react";
-import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
+import {
+  acceptCompletion,
+  autocompletion,
+  closeBrackets,
+  closeBracketsKeymap,
+  completeFromList,
+  type CompletionContext,
+} from "@codemirror/autocomplete";
 import {
   defaultKeymap,
   history,
@@ -24,10 +31,11 @@ import {
   indentUnit,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { searchKeymap } from "@codemirror/search";
+import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { EditorState, Transaction, type ChangeSpec } from "@codemirror/state";
 import {
   EditorView,
+  highlightActiveLine,
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
@@ -36,6 +44,7 @@ import { canvasCollaboration, type CanvasDetail } from "@trace/shared";
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
 import * as Y from "yjs";
 import { canvasHref } from "../canvas-api";
+import { cacheCanvasPage } from "../cache-canvas-page";
 import { CanvasParticipants } from "../CanvasParticipants";
 import type {
   OfflineArchitecture,
@@ -44,9 +53,8 @@ import type {
 } from "../offline-drafts";
 import { renderMermaid } from "../render-mermaid";
 import { useCanvasRoom } from "../use-canvas-room";
+import { useOfflineTextDraft } from "../use-offline-text-draft";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
-import { useArchitectureDraft } from "./use-architecture-draft";
-import { cacheArchitecturePage } from "./cache-architecture-page";
 import canvas from "../CanvasView.module.css";
 import styles from "./ArchitectureCanvas.module.css";
 
@@ -73,6 +81,30 @@ const architectureLanguage = StreamLanguage.define({
   },
 });
 
+const completeArchitectureStatement = completeFromList(
+  ["architecture-beta", "service", "group", "junction"].map((label) => ({
+    label,
+    type: "keyword",
+  })),
+);
+const completeParentKeyword = completeFromList([
+  { label: "in", type: "keyword" },
+]);
+
+function architectureCompletions(context: CompletionContext) {
+  const line = context.state.doc.lineAt(context.pos);
+  const before = line.text.slice(0, context.pos - line.from);
+  if (/^\s*[\w-]*$/.test(before)) return completeArchitectureStatement(context);
+  if (
+    /^\s*(?:service|group)\s+[\w-]+(?:\([^)]*\))?(?:\[[^\]]*\])?\s+(?:in?)?$/.test(
+      before,
+    )
+  ) {
+    return completeParentKeyword(context);
+  }
+  return null;
+}
+
 export function ArchitectureCanvas({
   canvas: item,
   accountId,
@@ -89,7 +121,8 @@ export function ArchitectureCanvas({
   const router = useRouter();
   const [joining, setJoining] = useState(!initial.pending.length);
   const [joined, setJoined] = useState(false);
-  const draft = useArchitectureDraft({
+  const draft = useOfflineTextDraft({
+    type: "architecture",
     id: item.id,
     projectId: item.projectId,
     accountId,
@@ -146,7 +179,9 @@ export function ArchitectureCanvas({
           tabindex: "0",
         }),
         lineNumbers(),
+        highlightActiveLine(),
         highlightActiveLineGutter(),
+        highlightSelectionMatches(),
         indentUnit.of("    "),
         indentService.of((context, position) => {
           if (
@@ -160,9 +195,20 @@ export function ArchitectureCanvas({
         ...(room && text && undo
           ? [yCollab(text, room.provider.awareness, { undoManager: undo })]
           : [history()]),
-        ...(readOnly ? [] : [closeBrackets()]),
+        ...(readOnly
+          ? []
+          : [
+              closeBrackets(),
+              autocompletion({ override: [architectureCompletions] }),
+            ]),
         keymap.of([
-          ...(readOnly ? [] : [indentWithTab, ...closeBracketsKeymap]),
+          ...(readOnly
+            ? []
+            : [
+                { key: "Tab", run: acceptCompletion },
+                indentWithTab,
+                ...closeBracketsKeymap,
+              ]),
           ...(room ? (readOnly ? [] : yUndoManagerKeymap) : historyKeymap),
           ...searchKeymap,
           ...defaultKeymap,
@@ -244,7 +290,7 @@ export function ArchitectureCanvas({
   useEffect(() => {
     if (!cacheKey || !previewSettled) return;
     const cache = () =>
-      void cacheArchitecturePage(canvasHref(item.id)).catch(() => {});
+      void cacheCanvasPage(canvasHref(item.id)).catch(() => {});
     cache();
     window.addEventListener("online", cache);
     return () => window.removeEventListener("online", cache);

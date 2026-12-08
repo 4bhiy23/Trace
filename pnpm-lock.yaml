@@ -321,6 +321,12 @@ importers:
       '@trace/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@visimer/core':
+        specifier: ^1.2.0
+        version: 1.2.0
+      '@visimer/dom':
+        specifier: ^1.2.0
+        version: 1.2.0
       '@xyflow/react':
         specifier: ^13.0.3
         version: 13.0.3(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(use-sync-external-store@1.7.0(react@19.2.8))
@@ -2153,6 +2159,12 @@ packages:
 
   '@upsetjs/venn.js@2.0.0':
     resolution: {integrity: sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw==}
+
+  '@visimer/core@1.2.0':
+    resolution: {integrity: sha512-3oG3Q9Z27/cOKfVRWgtI1I3EdnmIXrIBtQo9zunqVGnwn03/+TJth3dvp/0X8JLWhX97bJL67ChS9u0n2NSdbQ==}
+
+  '@visimer/dom@1.2.0':
+    resolution: {integrity: sha512-o062dZ3Oe5cGPjnIJWhYQmUsLvdXFiJA1eN5PLEeoGR+QZr+z66g3Et0D1NG6KUrNnUWM9nzaEowqsoTi2HH8g==}
 
   '@xyflow/react@13.0.3':
     resolution: {integrity: sha512-deKfJUYe1aAMd2j6g/LL+5YRbqIeebOXNfwHhdu6qk4L+h7XRY9UcBgqVSYT8WyXSX+3k6ZGr/hnfx7hLfgUtA==}
@@ -6608,6 +6620,12 @@ snapshots:
     optionalDependencies:
       d3-selection: 3.0.1
       d3-transition: 3.0.2(d3-selection@3.0.1)
+
+  '@visimer/core@1.2.0': {}
+
+  '@visimer/dom@1.2.0':
+    dependencies:
+      '@visimer/core': 1.2.0
 
   '@xyflow/react@13.0.3(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(use-sync-external-store@1.7.0(react@19.2.8))':
     dependencies:

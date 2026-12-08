@@ -86,7 +86,9 @@ export function registerCanvasRoutes(app: Express, rooms: CanvasRooms) {
             source:
               identity.type === "architecture"
                 ? "architecture-beta\n    service app(server)[Application]\n"
-                : "",
+                : identity.type === "flow"
+                  ? "flowchart TD\n    start([Start]) --> step[Next step]\n"
+                  : "",
             layout: {},
           },
         })

@@ -436,7 +436,7 @@ export const openApiDocument = {
         tags: ["Canvases"],
         summary: "Create a canvas",
         description:
-          "Requires project edit access and an active project. Architecture canvases start with a Mermaid architecture-beta diagram.",
+          "Requires project edit access and an active project. Architecture and Flow canvases start with a Mermaid diagram of their respective type.",
         security: [{ cookieAuth: [] }],
         requestBody: jsonBody("CanvasCreate"),
         responses: {

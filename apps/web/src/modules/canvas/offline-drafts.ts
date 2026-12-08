@@ -8,17 +8,28 @@ export type OfflineCanvas = Pick<
 >;
 export type OfflineSession = { id: string; userId: string; expiresAt: number };
 
-export type ArchitectureSnapshot = { source: string; revision: number };
-export type ArchitectureDraft = ArchitectureSnapshot & { id: string };
-export type OfflineArchitecture = {
-  server: ArchitectureSnapshot;
-  pending: ArchitectureDraft[];
+export type TextCanvasType = "architecture" | "flow";
+export type TextSnapshot = { source: string; revision: number };
+export type TextDraft = TextSnapshot & { id: string };
+export type OfflineTextDraft = {
+  server: TextSnapshot;
+  pending: TextDraft[];
 };
+export type OfflineArchitecture = OfflineTextDraft;
+
+export function textSnapshot(canvas: CanvasDetail): TextSnapshot {
+  const source = canvas.draft.source ?? "";
+  return {
+    source: canvas.type === "flow" ? source.replace(/\r\n?/g, "\n") : source,
+    revision: canvas.revision,
+  };
+}
 
 export type OfflineDraft = {
   canvas: OfflineCanvas & { type?: CanvasDetail["type"] };
   state?: Uint8Array;
   architecture?: OfflineArchitecture;
+  flow?: OfflineTextDraft;
   pending?: boolean;
 };
 
@@ -77,33 +88,28 @@ export function readOfflineDraft(
 export function rememberOfflineDraft(
   key: string,
   session: OfflineSession,
-  {
-    id,
-    name,
-    projectId,
-    workspaceId,
-    type,
-    draft: serverDraft,
-    revision,
-  }: CanvasDetail,
+  canvas: CanvasDetail,
 ) {
+  const { id, name, projectId, workspaceId, type, revision } = canvas;
   return withDatabase(async (db) => {
     const tx = db.transaction(["sessions", "drafts"], "readwrite");
     const drafts = tx.objectStore("drafts");
     const draftKey: [string, string] = [session.userId, id];
     const previous = await drafts.get(draftKey);
-    const architecture = previous?.architecture;
-    const draft = {
+    const draft: OfflineDraft = {
       ...previous,
-      ...(type === "architecture" &&
-        (!architecture || architecture.server.revision <= revision) && {
-          architecture: {
-            server: { revision, source: serverDraft.source ?? "" },
-            pending: architecture?.pending ?? [],
-          },
-        }),
       canvas: { id, name, projectId, workspaceId, type },
     };
+    if (type === "architecture") {
+      const stored = draft.architecture;
+      if (!stored || stored.server.revision <= revision) {
+        draft.architecture = {
+          server: textSnapshot(canvas),
+          pending: stored?.pending ?? [],
+        };
+      }
+    }
+    if (type === "flow" && !draft.flow?.pending.length) delete draft.flow;
     await Promise.all([
       tx.objectStore("sessions").put(session, key),
       drafts.put(draft, draftKey),
@@ -151,11 +157,13 @@ export function writeOfflineDraft(
   });
 }
 
-export function updateOfflineArchitecture(
+export function updateOfflineTextDraft(
   key: string,
   accountId: string,
   canvasId: string,
-  update: (draft: OfflineArchitecture) => OfflineArchitecture,
+  type: TextCanvasType,
+  update: (draft: OfflineTextDraft) => OfflineTextDraft,
+  initial?: OfflineTextDraft,
 ) {
   return withDatabase(async (db) => {
     const tx = db.transaction(["sessions", "drafts"], "readwrite");
@@ -163,18 +171,20 @@ export function updateOfflineArchitecture(
     const draftKey: [string, string] = [accountId, canvasId];
     const session = await tx.objectStore("sessions").get(key);
     const draft = await drafts.get(draftKey);
+    const current = draft?.[type] ?? initial;
     if (
       session?.userId !== accountId ||
       session.expiresAt <= Date.now() ||
-      !draft?.architecture
+      !draft ||
+      (type === "flow" && draft.canvas.type !== type) ||
+      !current
     )
       throw new Error("Offline access expired. Reopen the canvas to continue.");
-    const architecture = update(draft.architecture);
-    await Promise.all([
-      drafts.put({ ...draft, architecture }, draftKey),
-      tx.done,
-    ]);
-    return architecture;
+    const updated = update(current);
+    if (type === "flow" && !updated.pending.length) delete draft.flow;
+    else draft[type] = updated;
+    await Promise.all([drafts.put(draft, draftKey), tx.done]);
+    return updated;
   });
 }
 

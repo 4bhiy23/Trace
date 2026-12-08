@@ -1,4 +1,4 @@
-export async function cacheArchitecturePage(path: string) {
+export async function cacheCanvasPage(path: string) {
   if (!navigator.onLine || !("serviceWorker" in navigator)) return;
   await navigator.serviceWorker.register("/architecture-offline.js", {
     updateViaCache: "none",
