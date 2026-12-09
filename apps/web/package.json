@@ -25,6 +25,8 @@
     "@lezer/markdown": "^1.8.1",
     "@tanstack/react-query": "^5.104.3",
     "@trace/shared": "workspace:*",
+    "@visimer/core": "^1.2.0",
+    "@visimer/dom": "^1.2.0",
     "@xyflow/react": "^13.0.3",
     "better-auth": "^1.7.6",
     "class-variance-authority": "^0.7.1",

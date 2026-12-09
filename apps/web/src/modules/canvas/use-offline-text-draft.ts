@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiClientError } from "@/lib/api-client";
-import { canvasApi } from "../canvas-api";
+import { canvasApi } from "./canvas-api";
 import {
   readOfflineDraft,
-  updateOfflineArchitecture,
-  type ArchitectureDraft,
-  type ArchitectureSnapshot,
-  type OfflineArchitecture,
-} from "../offline-drafts";
+  textSnapshot,
+  updateOfflineTextDraft,
+  type TextCanvasType,
+  type TextDraft,
+  type TextSnapshot,
+  type OfflineTextDraft,
+} from "./offline-drafts";
 
-const sameDraft = (a: ArchitectureDraft, b: ArchitectureDraft) =>
+const sameDraft = (a: TextDraft, b: TextDraft) =>
   a.id === b.id && a.source === b.source && a.revision === b.revision;
 
 type Status =
@@ -18,13 +20,15 @@ type Status =
   | "Synced"
   | "Saving on device"
   | "Saved on device"
+  | "Unsaved changes"
   | "Could not save on device"
   | "Draft changed in another tab"
   | "Sync paused"
   | "Access changed"
   | "Conflict";
 
-export function useArchitectureDraft({
+export function useOfflineTextDraft({
+  type,
   id,
   projectId,
   accountId,
@@ -33,11 +37,12 @@ export function useArchitectureDraft({
   readOnly,
   enabled,
 }: {
+  type: TextCanvasType;
   id: string;
   projectId: string;
   accountId: string;
   cacheKey?: string;
-  initial: OfflineArchitecture;
+  initial: OfflineTextDraft;
   readOnly: boolean;
   enabled: boolean;
 }) {
@@ -49,7 +54,7 @@ export function useArchitectureDraft({
   const [selected, setSelected] = useState(
     () => initial.pending.at(-1)?.id ?? "",
   );
-  const [conflict, setConflict] = useState<ArchitectureSnapshot>();
+  const [conflict, setConflict] = useState<TextSnapshot>();
   const [status, setStatus] = useState<Status>(
     readOnly
       ? "Read only"
@@ -76,10 +81,19 @@ export function useArchitectureDraft({
     let timer: ReturnType<typeof setTimeout>;
     let sending = false;
     let blocked = false;
-    let stale: ArchitectureSnapshot | undefined;
+    let stale: TextSnapshot | undefined;
     let localFailure: (() => void) | undefined;
     let disposed = false;
     let writeVersion = 0;
+    const offlineOnly = type === "flow";
+    let deviceDrafts = offlineOnly ? initial.pending : [];
+    let deviceId = active?.id;
+    const deviceCopy = () =>
+      deviceDrafts.find((entry) => entry.id === deviceId);
+    const isOnDevice = (draft: TextDraft) =>
+      !offlineOnly || deviceDrafts.some((entry) => sameDraft(entry, draft));
+    const pendingStatus = (draft: TextDraft) =>
+      isOnDevice(draft) ? "Saved on device" : "Unsaved changes";
 
     function schedule(delay = 450) {
       if (disposed) return;
@@ -88,27 +102,49 @@ export function useArchitectureDraft({
         active &&
         !blocked &&
         !stale &&
-        !unprotected.current &&
+        (offlineOnly || !unprotected.current) &&
         navigator.onLine
       )
         timer = setTimeout(() => void flush(), delay);
     }
 
     function persist(
-      update: (draft: OfflineArchitecture) => OfflineArchitecture,
+      update: (draft: OfflineTextDraft) => OfflineTextDraft,
       done: () => void,
+      updateDevice?: (draft: OfflineTextDraft) => OfflineTextDraft,
+      createDeviceDraft = false,
     ) {
       const version = ++writeVersion;
       const write = () => {
         queue = queue.then(async () => {
           try {
-            if (!cacheKey) throw new Error("Offline storage is unavailable.");
-            data = await updateOfflineArchitecture(
-              cacheKey,
-              accountId,
-              id,
-              update,
-            );
+            if (offlineOnly) {
+              data = update(data);
+              if (
+                cacheKey &&
+                updateDevice &&
+                (createDeviceDraft || deviceDrafts.length)
+              ) {
+                const stored = await updateOfflineTextDraft(
+                  cacheKey,
+                  accountId,
+                  id,
+                  type,
+                  updateDevice,
+                  { server: data.server, pending: [] },
+                );
+                deviceDrafts = stored.pending;
+              }
+            } else {
+              if (!cacheKey) throw new Error("Offline storage is unavailable.");
+              data = await updateOfflineTextDraft(
+                cacheKey,
+                accountId,
+                id,
+                type,
+                update,
+              );
+            }
             if (!disposed) setPending(data.pending);
             done();
           } catch {
@@ -125,39 +161,52 @@ export function useArchitectureDraft({
     function commit(source: string, nextRevision: number) {
       const replaced = active;
       const draft = { id: ownId, source, revision: nextRevision };
+      const previousDevice = deviceCopy();
+      const saveOnDevice =
+        offlineOnly && Boolean(cacheKey) && !navigator.onLine;
+      if (saveOnDevice) deviceId = draft.id;
       revision = nextRevision;
       active = draft;
       unprotected.current = true;
       setSelected(draft.id);
       setSource(source);
-      setStatus("Saving on device");
+      setStatus(
+        !offlineOnly || saveOnDevice ? "Saving on device" : "Unsaved changes",
+      );
+      const replace = (stored: OfflineTextDraft, previous?: TextDraft) => ({
+        ...stored,
+        pending: [
+          ...stored.pending.filter(
+            (entry) =>
+              entry.id !== ownId && (!previous || !sameDraft(entry, previous)),
+          ),
+          draft,
+        ],
+      });
       persist(
-        (stored) => ({
-          ...stored,
-          pending: [
-            ...stored.pending.filter(
-              (entry) =>
-                entry.id !== ownId &&
-                (!replaced || !sameDraft(entry, replaced)),
-            ),
-            draft,
-          ],
-        }),
+        (stored) => replace(stored, replaced),
         () => {
           if (disposed || active !== draft) return;
-          unprotected.current = false;
+          unprotected.current = !isOnDevice(draft);
           localFailure = undefined;
           setStatus(
-            stale ? "Conflict" : blocked ? "Access changed" : "Saved on device",
+            stale
+              ? "Conflict"
+              : blocked
+                ? "Access changed"
+                : pendingStatus(draft),
           );
           schedule();
         },
+        saveOnDevice ? (stored) => replace(stored, previousDevice) : undefined,
+        saveOnDevice,
       );
     }
 
     function acknowledge(
-      sent: ArchitectureDraft,
-      server: ArchitectureSnapshot,
+      sent: TextDraft,
+      server: TextSnapshot,
+      uploadedDevice?: TextDraft,
     ) {
       const latest = active;
       const next =
@@ -181,16 +230,30 @@ export function useArchitectureDraft({
         }),
         () => {
           if (disposed || active !== next) return;
-          unprotected.current = false;
+          unprotected.current = Boolean(next && !isOnDevice(next));
           localFailure = undefined;
           setSelected(next?.id ?? "");
-          setStatus(next ? "Saved on device" : "Synced");
+          setStatus(next ? pendingStatus(next) : "Synced");
           schedule();
         },
+        (stored) => ({
+          ...stored,
+          pending: stored.pending
+            .filter(
+              (entry) =>
+                !sameDraft(entry, sent) &&
+                (!uploadedDevice || !sameDraft(entry, uploadedDevice)),
+            )
+            .map((entry) =>
+              next && entry.id === deviceId && entry.revision === sent.revision
+                ? { ...entry, revision: server.revision }
+                : entry,
+            ),
+        }),
       );
     }
 
-    function showConflict(server: ArchitectureSnapshot) {
+    function showConflict(server: TextSnapshot) {
       stale = server;
       setConflict(server);
       setStatus("Conflict");
@@ -212,20 +275,25 @@ export function useArchitectureDraft({
         sending ||
         blocked ||
         stale ||
-        unprotected.current ||
+        (!offlineOnly && unprotected.current) ||
         !navigator.onLine
       )
         return;
       sending = true;
       setSyncing(true);
+      let uploadedDevice: TextDraft | undefined;
       try {
-        const stored = cacheKey
-          ? (await readOfflineDraft(cacheKey, accountId, id))?.architecture
-          : undefined;
+        if (offlineOnly) await queue;
+        const stored = offlineOnly
+          ? data
+          : cacheKey
+            ? (await readOfflineDraft(cacheKey, accountId, id))?.[type]
+            : undefined;
         if (disposed || active !== draft || !navigator.onLine) {
           schedule();
           return;
         }
+        if (offlineOnly) uploadedDevice = deviceCopy();
         if (!stored) {
           blocked = true;
           setStatus("Access changed");
@@ -245,7 +313,7 @@ export function useArchitectureDraft({
           return;
         }
         if (draft.source === stored.server.source) {
-          acknowledge(draft, stored.server);
+          acknowledge(draft, stored.server, uploadedDevice);
           return;
         }
         if (draft.revision < stored.server.revision) {
@@ -257,10 +325,7 @@ export function useArchitectureDraft({
           { revision: draft.revision, source: draft.source },
           AbortSignal.timeout(8_000),
         );
-        acknowledge(draft, {
-          source: saved.draft.source ?? "",
-          revision: saved.revision,
-        });
+        acknowledge(draft, textSnapshot(saved), uploadedDevice);
         void queryClient.invalidateQueries({
           queryKey: ["canvases", projectId],
         });
@@ -270,12 +335,10 @@ export function useArchitectureDraft({
           try {
             const latest = await canvasApi.read(id, AbortSignal.timeout(5_000));
             if (disposed) return;
-            const server = {
-              source: latest.draft.source ?? "",
-              revision: latest.revision,
-            };
+            const server = textSnapshot(latest);
             if (latest.access === "editor") {
-              if (server.source === draft.source) acknowledge(draft, server);
+              if (server.source === draft.source)
+                acknowledge(draft, server, uploadedDevice);
               else if (server.revision === draft.revision) schedule(2_000);
               else showConflict(server);
               return;
@@ -289,12 +352,12 @@ export function useArchitectureDraft({
         } else if (error instanceof ApiClientError && error.status < 500) {
           blocked = [401, 403, 404].includes(error.status);
           if (!blocked) {
-            if (!unprotected.current) setStatus("Sync paused");
+            if (offlineOnly || !unprotected.current) setStatus("Sync paused");
             return;
           }
         }
-        if (!unprotected.current)
-          setStatus(blocked ? "Access changed" : "Saved on device");
+        if (offlineOnly || !unprotected.current)
+          setStatus(blocked ? "Access changed" : pendingStatus(draft));
         schedule(5_000);
       } finally {
         sending = false;
@@ -309,23 +372,25 @@ export function useArchitectureDraft({
         const draft = data.pending.find((entry) => entry.id === id);
         if (!draft) return;
         active = draft;
+        deviceId = draft.id;
         revision = draft.revision;
         stale = undefined;
         setConflict(undefined);
         setSource(draft.source);
         setSelected(id);
-        setStatus(blocked ? "Access changed" : "Saved on device");
+        setStatus(blocked ? "Access changed" : pendingStatus(draft));
         schedule(0);
       },
       resolve: (keepLocal) => {
         const server = stale;
         const draft = active;
-        if (!server || !draft || unprotected.current) return;
+        if (!server || !draft || (!offlineOnly && unprotected.current)) return;
         stale = undefined;
         setConflict(undefined);
         if (keepLocal) {
           commit(draft.source, server.revision);
         } else {
+          const previousDevice = deviceCopy();
           active = undefined;
           revision = server.revision;
           setSource(server.source);
@@ -339,8 +404,17 @@ export function useArchitectureDraft({
               ),
             }),
             () => {
-              if (!disposed && !active) setStatus("Synced");
+              if (!disposed && !active) {
+                unprotected.current = false;
+                setStatus("Synced");
+              }
             },
+            (stored) => ({
+              ...stored,
+              pending: stored.pending.filter(
+                (entry) => !previousDevice || !sameDraft(entry, previousDevice),
+              ),
+            }),
           );
         }
       },
@@ -351,6 +425,10 @@ export function useArchitectureDraft({
     };
 
     const online = () => schedule(0);
+    const offline = () => {
+      if (offlineOnly && cacheKey && active && !blocked && !isOnDevice(active))
+        commit(active.source, active.revision);
+    };
     const unload = (event: BeforeUnloadEvent) => {
       if (unprotected.current) {
         event.preventDefault();
@@ -358,6 +436,7 @@ export function useArchitectureDraft({
       }
     };
     window.addEventListener("online", online);
+    window.addEventListener("offline", offline);
     window.addEventListener("beforeunload", unload);
     schedule();
     return () => {
@@ -365,6 +444,7 @@ export function useArchitectureDraft({
       actions.current = null;
       clearTimeout(timer);
       window.removeEventListener("online", online);
+      window.removeEventListener("offline", offline);
       window.removeEventListener("beforeunload", unload);
     };
   }, [
@@ -376,6 +456,7 @@ export function useArchitectureDraft({
     projectId,
     queryClient,
     readOnly,
+    type,
   ]);
 
   return {

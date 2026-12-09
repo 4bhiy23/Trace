@@ -10,6 +10,7 @@ import {
   forgetOfflineDraft,
   readOfflineDraft,
   rememberOfflineDraft,
+  textSnapshot,
   type OfflineCanvas,
 } from "./offline-drafts";
 import styles from "./CanvasView.module.css";
@@ -54,6 +55,18 @@ const MarkdownCanvas = dynamic(
   },
 );
 
+const FlowCanvas = dynamic(
+  () => import("./flow/FlowCanvas").then((module) => module.FlowCanvas),
+  {
+    ssr: false,
+    loading: () => (
+      <p role="status" className={styles.notice}>
+        Opening Flow Canvas…
+      </p>
+    ),
+  },
+);
+
 export function CanvasView({ canvasId }: { canvasId: string }) {
   const { user, session, offlineSessionKey } = useAuth();
   const accountId = user?.id ?? "";
@@ -71,24 +84,19 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           canvasId,
           AbortSignal.any([signal, AbortSignal.timeout(3_500)]),
         );
+        const textDraft = { server: textSnapshot(canvas), pending: [] };
         const architecture =
-          canvas.type === "architecture"
-            ? {
-                server: {
-                  source: canvas.draft.source ?? "",
-                  revision: canvas.revision,
-                },
-                pending: [],
-              }
-            : undefined;
+          canvas.type === "architecture" ? textDraft : undefined;
+        const flow = canvas.type === "flow" ? textDraft : undefined;
         if (
           (canvas.type !== "markdown" &&
             canvas.type !== "dbml" &&
-            !architecture) ||
+            !architecture &&
+            !flow) ||
           canvas.access !== "editor"
         ) {
           await forgetOfflineDraft(accountId, canvasId).catch(() => {});
-          return { canvas, architecture };
+          return { canvas, architecture, flow };
         }
 
         const local =
@@ -103,6 +111,7 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           canvas,
           local,
           architecture: local?.architecture ?? architecture,
+          flow: flow && { ...flow, pending: local?.flow?.pending ?? [] },
         };
       } catch (error) {
         if (signal.aborted) throw error;
@@ -117,7 +126,7 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
               () => undefined,
             )
           : undefined;
-        if (!local?.state && !local?.architecture) throw error;
+        if (!local?.state && !local?.architecture && !local?.flow) throw error;
         return {
           canvas: {
             ...local.canvas,
@@ -126,6 +135,11 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           },
           local,
           architecture: local.architecture,
+          flow:
+            local.flow ??
+            (local.canvas.type === "flow" && local.state
+              ? { server: { source: "", revision: 0 }, pending: [] }
+              : undefined),
         };
       }
     },
@@ -164,6 +178,16 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           key={`${accountId}/${sessionId}/${data.canvas.id}`}
           canvas={data.canvas}
           initial={data.architecture}
+          local={data.local}
+          accountId={accountId}
+          cacheKey={data.local ? offlineSessionKey : undefined}
+        />
+      ) : data.canvas.type === "flow" && data.flow ? (
+        <FlowCanvas
+          key={`${accountId}/${sessionId}/${data.canvas.id}`}
+          canvas={data.canvas}
+          backHref={projectHref(data.canvas)}
+          initial={data.flow}
           local={data.local}
           accountId={accountId}
           cacheKey={data.local ? offlineSessionKey : undefined}

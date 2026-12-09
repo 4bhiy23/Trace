@@ -374,6 +374,7 @@ export function NewFileModal({
                     const hasEditor =
                       option.type === "markdown" ||
                       option.type === "dbml" ||
+                      option.type === "flow" ||
                       option.type === "architecture";
                     const IconComponent = option.icon;
 

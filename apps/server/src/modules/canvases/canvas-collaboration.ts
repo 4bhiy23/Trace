@@ -30,7 +30,12 @@ type Session = {
 
 export type CanvasRooms = Hocuspocus<Session>;
 
-const collaborativeTypes = ["markdown", "dbml", "architecture"] as const;
+const collaborativeTypes = [
+  "markdown",
+  "dbml",
+  "architecture",
+  "flow",
+] as const;
 type CollaborativeType = (typeof collaborativeTypes)[number];
 
 export function usesCanvasRoom(type: CanvasType): type is CollaborativeType {
@@ -151,7 +156,9 @@ async function loadDraft(document: Document) {
 
   const storedSource = item.draft.source ?? "";
   const source =
-    item.type === "dbml" ? storedSource.replace(/\r\n?/g, "\n") : storedSource;
+    item.type === "dbml" || item.type === "flow"
+      ? storedSource.replace(/\r\n?/g, "\n")
+      : storedSource;
   if (item.yjsState) {
     Y.applyUpdate(document, item.yjsState);
   } else {
@@ -415,7 +422,9 @@ export async function replaceCollaborativeDraft(
         const saved = getSavedDraft(document);
         const text = document.getText(canvasCollaboration.text);
         const nextSource =
-          saved.type === "dbml" ? source.replace(/\r\n?/g, "\n") : source;
+          saved.type === "dbml" || saved.type === "flow"
+            ? source.replace(/\r\n?/g, "\n")
+            : source;
         if (
           saved.revision !== revision ||
           text.toString() !== saved.source ||
