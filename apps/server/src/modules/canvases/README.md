@@ -8,7 +8,7 @@ flowchart LR
     Room <-->|Load and save draft| DB[("PostgreSQL canvas row")]
 ```
 
-The Markdown, DBML, and Architecture editors wait for initial sync or recover a cached draft, then bind CodeMirror to the
+The Markdown, DBML, Architecture, and Flow editors wait for initial sync or recover a cached draft, then bind CodeMirror to the
 room's Yjs text. DBML also uses a Yjs map for table positions, updated on drop.
 The browser connects to `/api/collaboration` on the API server. In
 [canvas-collaboration.ts](./canvas-collaboration.ts), Hocuspocus checks the
@@ -43,11 +43,14 @@ draft for the same unexpired browser session. Yjs merges the cached state into
 the room on reconnect. Sign-out clears the account's local drafts, and
 confirmed access loss clears the affected canvas.
 
-Architecture editors recover pending local-first drafts before switching to Yjs.
+Architecture and Flow editors recover pending local-first drafts before switching to Yjs.
 The existing revision-checked replacement applies a matching draft through the
 room. A stale draft stays on the device for comparison with the server draft
 until the editor resolves it. After joining, source and diagram edits share one
 Yjs text and each editor's undo history.
+
+Flow only stores unsynced Yjs changes on the device when the room is offline.
+It clears the cached changes when the server confirms it has saved them.
 
 DBML editors send live table drag previews through awareness. The server uses
 the authenticated participant's color and excludes drag previews from viewers.
@@ -56,7 +59,7 @@ position on drop goes into the shared draft and the browser cache.
 
 ## REST compatibility and deployment
 
-[PATCH /api/canvases/:canvasId](./canvas.routes.ts) applies Markdown, DBML, and Architecture
+[PATCH /api/canvases/:canvasId](./canvas.routes.ts) applies Markdown, DBML, Architecture, and Flow
 replacements through the same room. It returns `409` for stale revisions or
 pending collaborative edits.
 

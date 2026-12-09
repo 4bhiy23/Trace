@@ -1,6 +1,6 @@
 import { openDB, type DBSchema } from "idb";
 import type { CanvasDetail } from "@trace/shared";
-import { mergeUpdates } from "yjs";
+import { mergeUpdates, snapshotContainsUpdate, type Snapshot } from "yjs";
 
 export type OfflineCanvas = Pick<
   CanvasDetail,
@@ -185,6 +185,30 @@ export function updateOfflineTextDraft(
     else draft[type] = updated;
     await Promise.all([drafts.put(draft, draftKey), tx.done]);
     return updated;
+  });
+}
+
+export function clearSavedRoomDraft(
+  key: string,
+  accountId: string,
+  canvasId: string,
+  saved: Snapshot,
+) {
+  return withDatabase(async (db) => {
+    const tx = db.transaction(["sessions", "drafts"], "readwrite");
+    const drafts = tx.objectStore("drafts");
+    const draftKey: [string, string] = [accountId, canvasId];
+    const session = await tx.objectStore("sessions").get(key);
+    const draft = await drafts.get(draftKey);
+    if (session?.userId !== accountId || session.expiresAt <= Date.now())
+      return false;
+    if (!draft?.state) return true;
+    if (!snapshotContainsUpdate(saved, draft.state)) return false;
+
+    delete draft.state;
+    delete draft.pending;
+    await Promise.all([drafts.put(draft, draftKey), tx.done]);
+    return true;
   });
 }
 

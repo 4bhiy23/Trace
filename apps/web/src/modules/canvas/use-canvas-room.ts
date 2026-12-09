@@ -13,6 +13,7 @@ import { useAuth } from "@/modules/auth/AuthGuard";
 import { canvasPeople } from "./CanvasParticipants";
 import { canvasSocketUrl } from "./canvas-api";
 import {
+  clearSavedRoomDraft,
   forgetOfflineDraft,
   writeOfflineDraft,
   type OfflineCanvas,
@@ -47,10 +48,12 @@ export function useCanvasRoom(
     enabled = true,
     trackDrag = false,
     recoverReadOnly = false,
+    offlineCacheOnly = false,
   }: {
     enabled?: boolean;
     trackDrag?: boolean;
     recoverReadOnly?: boolean;
+    offlineCacheOnly?: boolean;
   } = {},
 ) {
   const { user, offlineSessionKey } = useAuth();
@@ -75,6 +78,8 @@ export function useCanvasRoom(
     let pending = Boolean(cachedState && cachedPending);
     let savedOnDevice = Boolean(cachedState);
     let writeNumber = 0;
+    let hasDeviceState = Boolean(cachedState);
+    let deviceWrites = Promise.resolve();
     let saved: Y.Snapshot | undefined;
     let connected = false;
     let synced = false;
@@ -150,21 +155,41 @@ export function useCanvasRoom(
 
     function cacheDraft() {
       if (!cacheKey || denied || readOnly) return;
+      if (offlineCacheOnly && (!pending || (synced && navigator.onLine)))
+        return;
       const write = ++writeNumber;
       savedOnDevice = false;
-      void writeOfflineDraft(
-        cacheKey,
-        accountId,
-        id,
-        Y.encodeStateAsUpdate(document),
-        pending,
-      )
-        .catch(() => false)
-        .then((stored) => {
-          if (disposed || denied || write !== writeNumber) return;
-          savedOnDevice = stored;
-          refreshStatus();
-        });
+      const state = Y.encodeStateAsUpdate(document);
+      const store = (dirty: boolean) =>
+        writeOfflineDraft(cacheKey, accountId, id, state, dirty).catch(
+          () => false,
+        );
+      const onStored = (stored: boolean) => {
+        if (disposed || denied || write !== writeNumber) return;
+        savedOnDevice = stored;
+        refreshStatus();
+      };
+      if (offlineCacheOnly) {
+        hasDeviceState = true;
+        deviceWrites = deviceWrites.then(() => store(true)).then(onStored);
+      } else {
+        void store(pending).then(onStored);
+      }
+    }
+
+    function clearSavedDeviceState(snapshot: Y.Snapshot) {
+      if (!offlineCacheOnly || !cacheKey || !hasDeviceState) return;
+      const write = writeNumber;
+      deviceWrites = deviceWrites.then(async () => {
+        if (denied || !hasDeviceState) return;
+        const cleared = await clearSavedRoomDraft(
+          cacheKey,
+          accountId,
+          id,
+          snapshot,
+        ).catch(() => false);
+        if (cleared && write === writeNumber) hasDeviceState = false;
+      });
     }
 
     function openEditor() {
@@ -199,6 +224,7 @@ export function useCanvasRoom(
         if (!connected) {
           synced = false;
           clearPresence();
+          if (offlineCacheOnly) cacheDraft();
         }
         refreshStatus();
       },
@@ -283,6 +309,7 @@ export function useCanvasRoom(
             ),
           );
           saveFailed = false;
+          clearSavedDeviceState(saved);
           if (pending && Y.equalSnapshots(saved, Y.snapshot(document))) {
             refreshStatus();
             cacheDraft();
@@ -295,6 +322,7 @@ export function useCanvasRoom(
     });
 
     document.on("update", (_update: Uint8Array, origin: unknown) => {
+      if (offlineCacheOnly) savedOnDevice = false;
       if (opened && !readOnly && origin !== provider) pending = true;
       cacheDraft();
       refreshStatus();
@@ -309,6 +337,21 @@ export function useCanvasRoom(
       }
     };
     window.addEventListener("beforeunload", beforeUnload);
+    const offline = () => {
+      synced = connected = false;
+      clearPresence();
+      provider.disconnect();
+      cacheDraft();
+      refreshStatus();
+    };
+    const online = () => {
+      if (!denied) void provider.connect();
+    };
+    if (offlineCacheOnly) {
+      window.addEventListener("offline", offline);
+      window.addEventListener("online", online);
+      if (!navigator.onLine) offline();
+    }
     const cancelPreview = () => publishDrag();
     if (trackDrag) window.addEventListener("blur", cancelPreview);
     return () => {
@@ -316,6 +359,8 @@ export function useCanvasRoom(
       clearTimeout(dragTimer);
       unprotected.current = false;
       window.removeEventListener("beforeunload", beforeUnload);
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", online);
       window.removeEventListener("blur", cancelPreview);
       provider.destroy();
       document.destroy();
@@ -328,6 +373,7 @@ export function useCanvasRoom(
     discardCachedState,
     enabled,
     id,
+    offlineCacheOnly,
     projectId,
     queryClient,
     recoverReadOnly,

@@ -135,7 +135,11 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           },
           local,
           architecture: local.architecture,
-          flow: local.flow,
+          flow:
+            local.flow ??
+            (local.canvas.type === "flow" && local.state
+              ? { server: { source: "", revision: 0 }, pending: [] }
+              : undefined),
         };
       }
     },
@@ -184,6 +188,7 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           canvas={data.canvas}
           backHref={projectHref(data.canvas)}
           initial={data.flow}
+          local={data.local}
           accountId={accountId}
           cacheKey={data.local ? offlineSessionKey : undefined}
         />

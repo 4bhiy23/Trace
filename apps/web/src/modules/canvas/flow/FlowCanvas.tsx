@@ -1,4 +1,10 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import {
   acceptCompletion,
@@ -23,15 +29,23 @@ import {
   keymap,
   lineNumbers,
 } from "@codemirror/view";
-import type { CanvasDetail } from "@trace/shared";
+import { canvasCollaboration, type CanvasDetail } from "@trace/shared";
 import { MermaidWysiwygEditor } from "@visimer/core";
 import { MermaidCanvasView } from "@visimer/dom";
 import { ArrowLeft, Workflow } from "lucide-react";
 import mermaid from "mermaid";
+import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
+import { UndoManager } from "yjs";
 import { cacheCanvasPage } from "../cache-canvas-page";
 import { canvasHref } from "../canvas-api";
+import { CanvasParticipants } from "../CanvasParticipants";
 import canvasStyles from "../CanvasView.module.css";
-import type { OfflineCanvas, OfflineTextDraft } from "../offline-drafts";
+import type {
+  OfflineCanvas,
+  OfflineDraft,
+  OfflineTextDraft,
+} from "../offline-drafts";
+import { useCanvasRoom } from "../use-canvas-room";
 import { useOfflineTextDraft } from "../use-offline-text-draft";
 import { flowCompletions, flowIndent, flowLanguage } from "./flow-editor";
 import styles from "./FlowCanvas.module.css";
@@ -40,21 +54,25 @@ export function FlowCanvas({
   canvas,
   backHref,
   initial,
+  local,
   accountId,
   cacheKey,
 }: {
   canvas: OfflineCanvas & Pick<CanvasDetail, "access">;
   backHref: string;
   initial: OfflineTextDraft;
+  local?: OfflineDraft;
   accountId: string;
   cacheKey?: string;
 }) {
+  const [joining, setJoining] = useState(!initial.pending.length);
+  const [joined, setJoined] = useState(false);
   const draft = useOfflineTextDraft({
     type: "flow",
     id: canvas.id,
     projectId: canvas.projectId,
     readOnly: canvas.access === "viewer",
-    enabled: true,
+    enabled: !joined,
     accountId,
     cacheKey,
     initial,
@@ -69,7 +87,26 @@ export function FlowCanvas({
     syncing,
     unprotected,
   } = draft;
-  const readOnly = canvas.access === "viewer" || status === "Access changed";
+  const collaboration = useCanvasRoom(canvas, local, {
+    enabled: joining,
+    offlineCacheOnly: true,
+  });
+  const ready =
+    !pending.length && (status === "Synced" || canvas.access === "viewer");
+  // Let revision-checked recovery finish before switching away from the local draft.
+  useLayoutEffect(() => {
+    if (!ready || unprotected.current) return;
+    setJoining(true);
+    if (collaboration.room) setJoined(true);
+  }, [collaboration.room, ready, unprotected]);
+  const room = joined ? collaboration.room : null;
+  const denied = collaboration.status === "Access denied";
+  const readOnly =
+    denied ||
+    canvas.access === "viewer" ||
+    status === "Access changed" ||
+    Boolean(room?.readOnly) ||
+    Boolean(!room && local?.state && !pending.length);
   const [diagramError, setDiagramError] = useState(false);
   const [previewSettled, setPreviewSettled] = useState(false);
   const editorMount = useRef<HTMLDivElement>(null);
@@ -79,12 +116,16 @@ export function FlowCanvas({
 
   const openEditor = useEffectEvent(
     (parent: HTMLElement, diagram: HTMLElement) => {
-      const engine = new MermaidWysiwygEditor({ code: source });
+      const text = room?.document.getText(canvasCollaboration.text);
+      const undo = text && !readOnly ? new UndoManager(text) : undefined;
+      const code = text?.toString() ?? source;
+      const engine = new MermaidWysiwygEditor({ code });
       activeEngine.current = engine;
       const editor = new EditorView({
         parent,
-        doc: source,
+        doc: code,
         extensions: [
+          EditorState.lineSeparator.of("\n"),
           flowLanguage,
           syntaxHighlighting(defaultHighlightStyle),
           lineNumbers(),
@@ -100,6 +141,13 @@ export function FlowCanvas({
             "aria-label": "Mermaid source",
             tabindex: "0",
           }),
+          ...(room && text
+            ? [
+                yCollab(text, room.provider.awareness, {
+                  undoManager: undo ?? false,
+                }),
+              ]
+            : []),
           ...(readOnly
             ? []
             : [
@@ -113,20 +161,31 @@ export function FlowCanvas({
                   { key: "Tab", run: acceptCompletion },
                   indentWithTab,
                   ...closeBracketsKeymap,
-                  { key: "Mod-z", run: () => engine.undo() },
-                  { key: "Mod-Shift-z", run: () => engine.redo() },
-                  { key: "Mod-y", run: () => engine.redo() },
+                  ...(room
+                    ? yUndoManagerKeymap
+                    : [
+                        { key: "Mod-z", run: () => engine.undo() },
+                        { key: "Mod-Shift-z", run: () => engine.redo() },
+                        { key: "Mod-y", run: () => engine.redo() },
+                      ]),
                 ]),
             ...searchKeymap,
             ...defaultKeymap,
           ]),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) engine.setCode(update.state.doc.toString());
+            if (update.docChanged) {
+              engine.setCode(
+                update.state.doc.toString(),
+                room ? "external" : "code",
+              );
+            }
           }),
         ],
       });
       const offChange = engine.on("change", ({ code, origin, edits }) => {
+        if (room && (origin === "external" || readOnly)) return;
         if (origin !== "code") {
+          undo?.stopCapturing();
           editor.dispatch({
             changes: edits.map(({ start, end, text }) => ({
               from: start,
@@ -134,8 +193,9 @@ export function FlowCanvas({
               insert: text,
             })),
           });
+          undo?.stopCapturing();
         }
-        if (origin !== "external") actions.current?.edit(code);
+        if (!room && origin !== "external") actions.current?.edit(code);
       });
       const view = new MermaidCanvasView({
         editor: engine,
@@ -170,26 +230,44 @@ export function FlowCanvas({
           view.setReadOnly(diagramReadOnly);
         }
       });
+      const diagramHistory = (event: KeyboardEvent) => {
+        if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+        const key = event.key.toLowerCase();
+        if (key !== "z" && key !== "y") return;
+        const target = event.target;
+        if (
+          target instanceof HTMLElement &&
+          (target.isContentEditable || target.matches("input, textarea"))
+        )
+          return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.shiftKey || key === "y") undo?.redo();
+        else undo?.undo();
+      };
+      if (room) diagram.addEventListener("keydown", diagramHistory, true);
 
       return () => {
+        diagram.removeEventListener("keydown", diagramHistory, true);
         activeEngine.current = null;
         offRender();
         offChange();
         view.destroy();
         editor.destroy();
+        undo?.destroy();
       };
     },
   );
 
   useEffect(() => {
-    if (editorMount.current && diagramMount.current) {
+    if (editorMount.current && diagramMount.current && !denied) {
       return openEditor(editorMount.current, diagramMount.current);
     }
-  }, [readOnly]);
+  }, [denied, readOnly, room]);
 
   useEffect(() => {
-    activeEngine.current?.setCode(source, "external");
-  }, [source]);
+    if (!room) activeEngine.current?.setCode(source, "external");
+  }, [room, source]);
 
   useEffect(() => {
     if (!cacheKey || !previewSettled || readOnly) return;
@@ -208,7 +286,7 @@ export function FlowCanvas({
           className={canvasStyles.back}
           onNavigate={(event) => {
             if (
-              unprotected.current &&
+              (unprotected.current || collaboration.unprotected.current) &&
               !window.confirm("Leave with unsaved draft changes?")
             ) {
               event.preventDefault();
@@ -220,14 +298,38 @@ export function FlowCanvas({
         <h1 className={canvasStyles.title}>
           <Workflow size={18} aria-hidden /> <span>{canvas.name}</span>
         </h1>
-        <span className={canvasStyles.status} role="status">
-          {syncing
-            ? "Saving draft…"
-            : status === "Synced"
-              ? "Draft saved"
-              : status}
-        </span>
+        <div className={canvasStyles.activity}>
+          {room && collaboration.people.length > 0 && (
+            <CanvasParticipants
+              people={collaboration.people}
+              selfId={collaboration.selfId}
+            />
+          )}
+          <span className={canvasStyles.status} role="status">
+            {denied || room || (joining && ready)
+              ? collaboration.status
+              : syncing
+                ? "Saving draft…"
+                : status === "Synced"
+                  ? "Draft saved"
+                  : status}
+          </span>
+        </div>
       </header>
+      {denied && (
+        <p className={canvasStyles.saveError} role="alert">
+          Trace could not confirm your canvas access. Reload to check your
+          permissions.
+        </p>
+      )}
+      {room && collaboration.status === "Draft unsaved" && (
+        <p className={canvasStyles.saveError} role="alert">
+          The room could not save this draft.
+          <button type="button" onClick={room.retrySave}>
+            Retry saving
+          </button>
+        </p>
+      )}
       {(status === "Could not save on device" || status === "Sync paused") && (
         <p className={canvasStyles.saveError} role="alert">
           {status === "Sync paused"
@@ -287,10 +389,13 @@ export function FlowCanvas({
           </button>
         </div>
       )}
-      <div className={styles.panes}>
+      <div className={styles.panes} hidden={denied}>
         <section className={styles.pane} aria-label="Source">
           <h2>Mermaid source</h2>
-          <div ref={editorMount} className={styles.editor} />
+          <div
+            ref={editorMount}
+            className={`${styles.editor} ${canvasStyles.remoteCursors}`}
+          />
         </section>
         <section className={styles.pane} aria-label="Flowchart">
           <h2>Flowchart</h2>
