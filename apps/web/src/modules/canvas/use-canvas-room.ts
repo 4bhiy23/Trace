@@ -347,11 +347,9 @@ export function useCanvasRoom(
     const online = () => {
       if (!denied) void provider.connect();
     };
-    if (offlineCacheOnly) {
-      window.addEventListener("offline", offline);
-      window.addEventListener("online", online);
-      if (!navigator.onLine) offline();
-    }
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", online);
+    if (!navigator.onLine) offline();
     const cancelPreview = () => publishDrag();
     if (trackDrag) window.addEventListener("blur", cancelPreview);
     return () => {

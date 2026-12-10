@@ -8,11 +8,25 @@ import { MermaidCanvasView } from "@visimer/dom";
 import { ArrowLeft, Boxes } from "lucide-react";
 import mermaid from "mermaid";
 import Link from "next/link";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { CanvasDetail } from "@trace/shared";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { UndoManager } from "yjs";
+import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
+import { canvasCollaboration, type CanvasDetail } from "@trace/shared";
+import { CanvasParticipants } from "../CanvasParticipants";
 import { cacheCanvasPage } from "../cache-canvas-page";
 import { canvasHref } from "../canvas-api";
-import type { OfflineCanvas, OfflineTextDraft } from "../offline-drafts";
+import type {
+  OfflineCanvas,
+  OfflineDraft,
+  OfflineTextDraft,
+} from "../offline-drafts";
+import { useCanvasRoom } from "../use-canvas-room";
 import { useOfflineTextDraft } from "../use-offline-text-draft";
 import canvasStyles from "../CanvasView.module.css";
 import styles from "../flow/FlowCanvas.module.css";
@@ -21,15 +35,19 @@ export function UmlCanvas({
   canvas,
   backHref,
   initial,
+  local,
   accountId,
   cacheKey,
 }: {
   canvas: OfflineCanvas & Pick<CanvasDetail, "access">;
   backHref: string;
   initial: OfflineTextDraft;
+  local?: OfflineDraft;
   accountId: string;
   cacheKey?: string;
 }) {
+  const [joining, setJoining] = useState(!initial.pending.length);
+  const [joined, setJoined] = useState(false);
   const {
     actions,
     conflict,
@@ -47,9 +65,25 @@ export function UmlCanvas({
     cacheKey,
     initial,
     readOnly: canvas.access === "viewer",
-    enabled: true,
+    enabled: !joined,
   });
-  const readOnly = canvas.access === "viewer" || status === "Access changed";
+  const collaboration = useCanvasRoom(canvas, local, { enabled: joining });
+  const ready =
+    !pending.length && (status === "Synced" || canvas.access === "viewer");
+  // Upload any Phase 1 text draft before binding the editor to Yjs.
+  useLayoutEffect(() => {
+    if (!ready || unprotected.current || joined) return;
+    setJoining(true);
+    if (collaboration.room) setJoined(true);
+  }, [collaboration.room, joined, ready, unprotected]);
+  const room = joined ? collaboration.room : null;
+  const denied = collaboration.status === "Access denied";
+  const readOnly =
+    denied ||
+    canvas.access === "viewer" ||
+    status === "Access changed" ||
+    Boolean(room?.readOnly) ||
+    Boolean(!room && local?.state && !pending.length);
   const saving = syncing || status === "Saving on device";
   const editorMount = useRef<HTMLDivElement>(null);
   const diagramMount = useRef<HTMLDivElement>(null);
@@ -60,11 +94,14 @@ export function UmlCanvas({
 
   const mountEditor = useEffectEvent(
     (parent: HTMLElement, container: HTMLElement) => {
-      const engine = new MermaidWysiwygEditor({ code: source });
+      const text = room?.document.getText(canvasCollaboration.text);
+      const undo = text && !readOnly ? new UndoManager(text) : undefined;
+      const code = text?.toString() ?? source;
+      const engine = new MermaidWysiwygEditor({ code });
       activeEngine.current = engine;
       const editor = new EditorView({
         parent,
-        doc: source,
+        doc: code,
         extensions: [
           EditorState.lineSeparator.of("\n"),
           EditorState.readOnly.of(readOnly),
@@ -74,25 +111,41 @@ export function UmlCanvas({
             tabindex: "0",
           }),
           lineNumbers(),
+          ...(room && text
+            ? [
+                yCollab(text, room.provider.awareness, {
+                  undoManager: undo ?? false,
+                }),
+              ]
+            : []),
           keymap.of([
             ...(readOnly
               ? []
               : [
-                  { key: "Mod-z", run: () => engine.undo() },
-                  { key: "Mod-Shift-z", run: () => engine.redo() },
-                  { key: "Mod-y", run: () => engine.redo() },
                   indentWithTab,
+                  ...(room
+                    ? yUndoManagerKeymap
+                    : [
+                        { key: "Mod-z", run: () => engine.undo() },
+                        { key: "Mod-Shift-z", run: () => engine.redo() },
+                        { key: "Mod-y", run: () => engine.redo() },
+                      ]),
                 ]),
             ...defaultKeymap,
           ]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged)
-              engine.setCode(update.state.doc.toString(), "code");
+              engine.setCode(
+                update.state.doc.toString(),
+                room ? "external" : "code",
+              );
           }),
         ],
       });
       const offChange = engine.on("change", ({ code, origin, edits }) => {
+        if (room && (origin === "external" || readOnly)) return;
         if (origin !== "code") {
+          undo?.stopCapturing();
           editor.dispatch({
             changes: edits.map(({ start, end, text }) => ({
               from: start,
@@ -100,8 +153,10 @@ export function UmlCanvas({
               insert: text,
             })),
           });
+          undo?.stopCapturing();
         }
-        if (!readOnly && origin !== "external") actions.current?.edit(code);
+        if (!room && !readOnly && origin !== "external")
+          actions.current?.edit(code);
       });
       const diagram = new MermaidCanvasView({
         editor: engine,
@@ -134,24 +189,46 @@ export function UmlCanvas({
           diagram.setReadOnly(nextReadOnly);
         }
       });
+      const diagramHistory = (event: KeyboardEvent) => {
+        const key = event.key.toLowerCase();
+        if (
+          !(event.metaKey || event.ctrlKey) ||
+          event.altKey ||
+          (key !== "z" && key !== "y")
+        )
+          return;
+        const target = event.target;
+        if (
+          target instanceof HTMLElement &&
+          (target.isContentEditable || target.matches("input, textarea"))
+        )
+          return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.shiftKey || key === "y") undo?.redo();
+        else undo?.undo();
+      };
+      if (undo) container.addEventListener("keydown", diagramHistory, true);
       return () => {
+        container.removeEventListener("keydown", diagramHistory, true);
         activeEngine.current = null;
         offRender();
         offChange();
         diagram.destroy();
         editor.destroy();
+        undo?.destroy();
       };
     },
   );
 
   useEffect(() => {
-    if (editorMount.current && diagramMount.current)
+    if (!denied && editorMount.current && diagramMount.current)
       return mountEditor(editorMount.current, diagramMount.current);
-  }, [readOnly]);
+  }, [denied, readOnly, room]);
 
   useEffect(() => {
-    activeEngine.current?.setCode(source, "external");
-  }, [source]);
+    if (!room) activeEngine.current?.setCode(source, "external");
+  }, [room, source]);
 
   useEffect(() => {
     if (!cacheKey || preview === "loading" || readOnly) return;
@@ -177,7 +254,7 @@ export function UmlCanvas({
           className={canvasStyles.back}
           onNavigate={(event) => {
             if (
-              unprotected.current &&
+              (unprotected.current || collaboration.unprotected.current) &&
               !window.confirm("Leave with unsaved draft changes?")
             )
               event.preventDefault();
@@ -188,14 +265,38 @@ export function UmlCanvas({
         <h1 className={canvasStyles.title}>
           <Boxes size={18} aria-hidden /> <span>{canvas.name}</span>
         </h1>
-        <span className={canvasStyles.status} role="status">
-          {syncing
-            ? "Saving draft…"
-            : status === "Synced"
-              ? "Draft saved"
-              : status}
-        </span>
+        <div className={canvasStyles.activity}>
+          {room && collaboration.people.length > 0 && (
+            <CanvasParticipants
+              people={collaboration.people}
+              selfId={collaboration.selfId}
+            />
+          )}
+          <span className={canvasStyles.status} role="status">
+            {denied || room || (joining && ready)
+              ? collaboration.status
+              : syncing
+                ? "Saving draft…"
+                : status === "Synced"
+                  ? "Draft saved"
+                  : status}
+          </span>
+        </div>
       </header>
+      {denied && (
+        <p className={canvasStyles.saveError} role="alert">
+          Trace could not confirm your canvas access. Reload to check your
+          permissions.
+        </p>
+      )}
+      {room && collaboration.status === "Draft unsaved" && (
+        <p className={canvasStyles.saveError} role="alert">
+          The room could not save this draft.
+          <button type="button" onClick={room.retrySave}>
+            Retry saving
+          </button>
+        </p>
+      )}
       {(status === "Could not save on device" || status === "Sync paused") && (
         <p className={canvasStyles.saveError} role="alert">
           {status === "Sync paused"
@@ -255,33 +356,38 @@ export function UmlCanvas({
           </button>
         </div>
       )}
-      <div className={styles.panes}>
-        <section className={styles.pane} aria-label="Source">
-          <h2>Mermaid source</h2>
-          <div ref={editorMount} className={styles.editor} />
-        </section>
-        <section className={styles.pane} aria-label="Class diagram">
-          <h2 className="flex items-center justify-between gap-2">
-            Class diagram
-            {!readOnly && (
-              <button
-                type="button"
-                className="rounded border border-current px-2 py-1 font-medium disabled:opacity-50"
-                disabled={preview !== "ready"}
-                onClick={addClass}
-              >
-                Add class
-              </button>
+      {!denied && (
+        <div className={styles.panes}>
+          <section className={styles.pane} aria-label="Source">
+            <h2>Mermaid source</h2>
+            <div
+              ref={editorMount}
+              className={`${styles.editor} ${canvasStyles.remoteCursors}`}
+            />
+          </section>
+          <section className={styles.pane} aria-label="Class diagram">
+            <h2 className="flex items-center justify-between gap-2">
+              Class diagram
+              {!readOnly && (
+                <button
+                  type="button"
+                  className="rounded border border-current px-2 py-1 font-medium disabled:opacity-50"
+                  disabled={preview !== "ready"}
+                  onClick={addClass}
+                >
+                  Add class
+                </button>
+              )}
+            </h2>
+            {preview === "invalid" && (
+              <p className={styles.diagramError} role="status">
+                Fix the Mermaid class source to resume visual editing.
+              </p>
             )}
-          </h2>
-          {preview === "invalid" && (
-            <p className={styles.diagramError} role="status">
-              Fix the Mermaid class source to resume visual editing.
-            </p>
-          )}
-          <div ref={diagramMount} className={styles.diagram} />
-        </section>
-      </div>
+            <div ref={diagramMount} className={styles.diagram} />
+          </section>
+        </div>
+      )}
     </>
   );
 }

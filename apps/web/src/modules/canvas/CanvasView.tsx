@@ -225,6 +225,7 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           canvas={data.canvas}
           backHref={projectHref(data.canvas)}
           initial={data.uml}
+          local={data.local}
           accountId={accountId}
           cacheKey={data.local ? offlineSessionKey : undefined}
         />

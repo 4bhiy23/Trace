@@ -9,8 +9,9 @@ import {
   type CanvasDraft,
   type CanvasParticipant,
   type CanvasType,
+  type UmlSubtype,
 } from "@trace/shared";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import * as Y from "yjs";
 import { z } from "zod";
 import { env } from "../../config/env";
@@ -35,11 +36,17 @@ const collaborativeTypes = [
   "dbml",
   "architecture",
   "flow",
+  "uml",
 ] as const;
 type CollaborativeType = (typeof collaborativeTypes)[number];
 
-export function usesCanvasRoom(type: CanvasType): type is CollaborativeType {
-  return collaborativeTypes.some((candidate) => candidate === type);
+export function usesCanvasRoom(
+  type: CanvasType,
+  subtype?: UmlSubtype | null,
+): type is CollaborativeType {
+  return type === "uml"
+    ? subtype === "class"
+    : collaborativeTypes.some((candidate) => candidate === type);
 }
 
 type SavedDraft = {
@@ -146,17 +153,18 @@ async function loadDraft(document: Document) {
     .select({
       draft: canvas.draft,
       type: canvas.type,
+      subtype: canvas.subtype,
       yjsState: canvas.yjsState,
       revision: canvas.revision,
     })
     .from(canvas)
     .where(eq(canvas.id, document.name));
-  if (!item || !usesCanvasRoom(item.type))
+  if (!item || !usesCanvasRoom(item.type, item.subtype))
     throw new Error("Collaborative canvas not found");
 
   const storedSource = item.draft.source ?? "";
   const source =
-    item.type === "dbml" || item.type === "flow"
+    item.type === "dbml" || item.type === "flow" || item.type === "uml"
       ? storedSource.replace(/\r\n?/g, "\n")
       : storedSource;
   if (item.yjsState) {
@@ -277,16 +285,17 @@ export function createCollaborationServer(handleRequest: RequestListener) {
     async onAuthenticate({ documentName, requestHeaders, connectionConfig }) {
       if (!uuid.safeParse(documentName).success) throw unauthorized;
       const [item] = await db
-        .select({ projectId: canvas.projectId })
+        .select({
+          projectId: canvas.projectId,
+          type: canvas.type,
+          subtype: canvas.subtype,
+        })
         .from(canvas)
-        .where(
-          and(
-            eq(canvas.id, documentName),
-            inArray(canvas.type, collaborativeTypes),
-          ),
-        );
+        .where(eq(canvas.id, documentName));
       const access =
-        item && (await getRoomAccess(requestHeaders, item.projectId));
+        item &&
+        usesCanvasRoom(item.type, item.subtype) &&
+        (await getRoomAccess(requestHeaders, item.projectId));
       if (!access) throw unauthorized;
       connectionConfig.readOnly = access.readOnly;
       return access;
@@ -422,7 +431,7 @@ export async function replaceCollaborativeDraft(
         const saved = getSavedDraft(document);
         const text = document.getText(canvasCollaboration.text);
         const nextSource =
-          saved.type === "dbml" || saved.type === "flow"
+          saved.type === "dbml" || saved.type === "flow" || saved.type === "uml"
             ? source.replace(/\r\n?/g, "\n")
             : source;
         if (

@@ -8,7 +8,7 @@ flowchart LR
     Room <-->|Load and save draft| DB[("PostgreSQL canvas row")]
 ```
 
-The Markdown, DBML, Architecture, and Flow editors wait for initial sync or recover a cached draft, then bind CodeMirror to the
+The Markdown, DBML, Architecture, Flow, and UML Class editors wait for initial sync or recover a cached draft, then bind CodeMirror to the
 room's Yjs text. DBML also uses a Yjs map for table positions, updated on drop.
 The browser connects to `/api/collaboration` on the API server. In
 [canvas-collaboration.ts](./canvas-collaboration.ts), Hocuspocus checks the
@@ -35,7 +35,7 @@ On graceful shutdown, [index.ts](../../index.ts) calls Hocuspocus `destroy()` to
 ## Browser recovery
 
 [IndexedDB](../../../../web/src/modules/canvas/offline-drafts.ts) stores
-Markdown, DBML, and Architecture editor drafts by account and canvas ID. The DBML draft
+Markdown, DBML, Architecture, and UML Class editor drafts by account and canvas ID. The DBML draft
 includes source and table positions. **Saved on device** means the browser
 committed the edits locally, so they survive closing the tab or browser.
 When the canvas page can load during an API outage, it can recover the cached
@@ -43,7 +43,7 @@ draft for the same unexpired browser session. Yjs merges the cached state into
 the room on reconnect. Sign-out clears the account's local drafts, and
 confirmed access loss clears the affected canvas.
 
-Architecture and Flow editors recover pending local-first drafts before switching to Yjs.
+Architecture, Flow, and UML Class editors recover pending local-first drafts before switching to Yjs.
 The existing revision-checked replacement applies a matching draft through the
 room. A stale draft stays on the device for comparison with the server draft
 until the editor resolves it. After joining, source and diagram edits share one
@@ -59,7 +59,7 @@ position on drop goes into the shared draft and the browser cache.
 
 ## REST compatibility and deployment
 
-[PATCH /api/canvases/:canvasId](./canvas.routes.ts) applies Markdown, DBML, Architecture, and Flow
+[PATCH /api/canvases/:canvasId](./canvas.routes.ts) applies Markdown, DBML, Architecture, Flow, and UML Class
 replacements through the same room. It returns `409` for stale revisions or
 pending collaborative edits.
 

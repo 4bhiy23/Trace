@@ -13,6 +13,7 @@ process.env.WEB_URL ??= "http://localhost:3000";
 test("OpenAPI documents Trace routes and the four selected Better Auth operations", async () => {
   const { Hocuspocus } = await import("@hocuspocus/server");
   const { createApp } = await import("../../app");
+  const { usesCanvasRoom } = await import("../canvases/canvas-collaboration");
   const { getOpenApiDocument } = await import("./openapi");
   const openApiDocument = await getOpenApiDocument();
   const app = createApp(new Hocuspocus());
@@ -41,6 +42,12 @@ test("OpenAPI documents Trace routes and the four selected Better Auth operation
   assertOperation(apiPaths.openApi, "GET");
   assertOperation(apiPaths.docs, "GET");
   assertOperation(apiPaths.canvasCollaboration, "GET");
+  assert.equal(usesCanvasRoom("uml", "class"), true);
+  assert.equal(usesCanvasRoom("uml", "sequence"), false);
+  assert.match(
+    openApiDocument.paths[apiPaths.canvasCollaboration].get.description,
+    /UML Class/,
+  );
 
   const authBasePath = apiPaths.authHandler.slice(
     0,
