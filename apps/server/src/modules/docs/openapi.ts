@@ -1,3 +1,4 @@
+import { openAPI } from "better-auth/plugins";
 import {
   apiPaths,
   canvasTypeSchema,
@@ -8,6 +9,7 @@ import {
   workspaceRoleSchema,
 } from "@trace/shared";
 import { env } from "../../config/env";
+import { auth } from "../auth/auth";
 
 const openApiPath = (path: string) => path.replace(/:([^/]+)/g, "{$1}");
 /**
@@ -56,8 +58,8 @@ const arrayResponse = (description: string, schema: string) => ({
   },
 });
 
-export const openApiDocument = {
-  openapi: "3.0.3",
+const openApiDocument = {
+  openapi: "3.1.1",
   info: {
     title: "Trace API",
     version: "0.2.0",
@@ -84,47 +86,27 @@ export const openApiDocument = {
         },
       },
     },
-    [apiPaths.authSignUpEmail]: {
-      post: {
-        tags: ["Authentication"],
-        summary: "Create an account and its default workspace",
-        requestBody: jsonBody("SignUpEmail"),
-        responses: {
-          "200": jsonResponse("Account created", "AuthResult"),
-          "400": errorResponse,
-        },
-      },
-    },
-    [apiPaths.authSignInEmail]: {
-      post: {
-        tags: ["Authentication"],
-        summary: "Sign in with email and password",
-        requestBody: jsonBody("SignInEmail"),
-        responses: {
-          "200": jsonResponse("Signed in", "AuthResult"),
-          "400": errorResponse,
-          "401": errorResponse,
-        },
-      },
-    },
-    [apiPaths.authGetSession]: {
+    [apiPaths.openApi]: {
       get: {
-        tags: ["Authentication"],
-        summary: "Get the current session",
-        security: [{ cookieAuth: [] }],
+        tags: ["Operations"],
+        summary: "Get the OpenAPI specification",
+        description: "Available outside production.",
         responses: {
-          "200": jsonResponse("Current session or null", "AuthResult"),
+          "200": {
+            description: "OpenAPI document",
+            content: { "application/json": { schema: { type: "object" } } },
+          },
         },
       },
     },
-    [apiPaths.authSignOut]: {
-      post: {
-        tags: ["Authentication"],
-        summary: "Sign out",
-        security: [{ cookieAuth: [] }],
+    [apiPaths.docs]: {
+      get: {
+        tags: ["Operations"],
+        summary: "Open Swagger UI",
+        description: "Available outside production.",
         responses: {
-          "200": { description: "Signed out" },
-          "401": errorResponse,
+          "200": { description: "Swagger UI", content: { "text/html": {} } },
+          "301": { description: "Redirect to the Swagger UI directory" },
         },
       },
     },
@@ -516,13 +498,6 @@ export const openApiDocument = {
     },
   },
   components: {
-    securitySchemes: {
-      cookieAuth: {
-        type: "apiKey",
-        in: "cookie",
-        name: "better-auth.session_token",
-      },
-    },
     parameters: {
       WorkspaceId: {
         name: "workspaceId",
@@ -562,28 +537,6 @@ export const openApiDocument = {
       },
     },
     schemas: {
-      SignUpEmail: {
-        type: "object",
-        required: ["name", "email", "password"],
-        properties: {
-          name: { type: "string", minLength: 1 },
-          email: { type: "string", format: "email" },
-          password: { type: "string", minLength: 8 },
-        },
-      },
-      SignInEmail: {
-        type: "object",
-        required: ["email", "password"],
-        properties: {
-          email: { type: "string", format: "email" },
-          password: { type: "string", minLength: 8 },
-        },
-      },
-      AuthResult: {
-        type: "object",
-        nullable: true,
-        additionalProperties: true,
-      },
       ApiError: {
         type: "object",
         required: ["code", "message"],
@@ -717,7 +670,7 @@ export const openApiDocument = {
           name: { type: "string" },
           access: { type: "string", enum: projectAccessSchema.options },
           canvasCount: { type: "integer", minimum: 0 },
-          archivedAt: { type: "string", format: "date-time", nullable: true },
+          archivedAt: { type: ["string", "null"], format: "date-time" },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
         },
@@ -729,9 +682,8 @@ export const openApiDocument = {
         properties: {
           type: { type: "string", enum: canvasTypeSchema.options },
           subtype: {
-            type: "string",
+            type: ["string", "null"],
             enum: [...umlSubtypeSchema.options, null],
-            nullable: true,
             default: null,
             description:
               "Required for UML canvases. Null for other canvas types.",
@@ -843,3 +795,69 @@ export const openApiDocument = {
     },
   },
 } as const;
+
+// Use the schema generator without mounting a second documentation route.
+const { generateOpenAPISchema } = openAPI().endpoints;
+
+export async function getOpenApiDocument() {
+  const context = await auth.$context;
+  const authDocument = await generateOpenAPISchema({ context });
+  const authOperations = [
+    [
+      apiPaths.authSignUpEmail,
+      auth.api.signUpEmail.path,
+      "post",
+      "Create an account and its default workspace",
+    ],
+    [
+      apiPaths.authSignInEmail,
+      auth.api.signInEmail.path,
+      "post",
+      "Sign in with email and password",
+    ],
+    [
+      apiPaths.authGetSession,
+      auth.api.getSession.path,
+      "get",
+      "Get the current session",
+    ],
+    [apiPaths.authSignOut, auth.api.signOut.path, "post", "Sign out"],
+  ] as const;
+  const authPaths = Object.fromEntries(
+    authOperations.map(([path, authPath, method, summary]) => [
+      path,
+      {
+        [method]: {
+          ...authDocument.paths[authPath][method],
+          tags: ["Authentication"],
+          summary,
+          security:
+            path === apiPaths.authGetSession || path === apiPaths.authSignOut
+              ? [{}, { cookieAuth: [] }]
+              : [],
+        },
+      },
+    ]),
+  );
+  const { User, Session } = authDocument.components.schemas;
+
+  return {
+    ...openApiDocument,
+    paths: { ...openApiDocument.paths, ...authPaths },
+    components: {
+      ...openApiDocument.components,
+      schemas: {
+        User,
+        Session,
+        ...openApiDocument.components.schemas,
+      },
+      securitySchemes: {
+        cookieAuth: {
+          type: "apiKey",
+          in: "cookie",
+          name: context.authCookies.sessionToken.name,
+        },
+      },
+    },
+  };
+}
