@@ -418,7 +418,7 @@ const openApiDocument = {
         tags: ["Canvases"],
         summary: "Create a canvas",
         description:
-          "Requires project edit access and an active project. Architecture and Flow canvases start with a Mermaid diagram of their respective type.",
+          "Requires project edit access and an active project. Architecture, Flow, and UML Class canvases start with a Mermaid diagram of their respective type.",
         security: [{ cookieAuth: [] }],
         requestBody: jsonBody("CanvasCreate"),
         responses: {
@@ -458,7 +458,7 @@ const openApiDocument = {
         tags: ["Canvases"],
         summary: "Update the canvas draft",
         description:
-          "Requires project edit access and an active project. Markdown, DBML, Architecture, and Flow draft replacements go through the collaboration room. DBML can also save table positions. A stale revision or a pending collaborative edit returns 409. Draft edits do not create versions.",
+          "Requires project edit access and an active project. Markdown, DBML, Architecture, and Flow draft replacements go through the collaboration room. DBML can also save table positions. UML Class source is saved directly as a draft. A stale revision or a pending collaborative edit returns 409. Draft edits do not create versions.",
         security: [{ cookieAuth: [] }],
         requestBody: jsonBody("CanvasDraftUpdate"),
         responses: {

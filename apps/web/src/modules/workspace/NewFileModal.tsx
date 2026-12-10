@@ -79,8 +79,8 @@ export function NewFileModal({
     },
     {
       type: "uml",
-      label: "UML Diagram",
-      description: "Class hierarchies & sequence timelines",
+      label: "UML Class Diagram",
+      description: "Classes, members & relationships",
       icon: () => (
         <span className="font-mono text-xs font-black tracking-tight text-black">
           &lt; &gt;
@@ -98,6 +98,7 @@ export function NewFileModal({
       await onCreateFile({
         name: name.trim(),
         type: selectedType,
+        ...(selectedType === "uml" ? { subtype: "class" } : {}),
         projectId: selectedProjectId,
       });
       onClose();
@@ -371,11 +372,6 @@ export function NewFileModal({
                 <div className="space-y-2">
                   {canvasOptions.map((option) => {
                     const isSelected = selectedType === option.type;
-                    const hasEditor =
-                      option.type === "markdown" ||
-                      option.type === "dbml" ||
-                      option.type === "flow" ||
-                      option.type === "architecture";
                     const IconComponent = option.icon;
 
                     return (
@@ -424,7 +420,7 @@ export function NewFileModal({
 
                         <button
                           type="button"
-                          disabled={isCreating || !hasEditor}
+                          disabled={isCreating}
                           aria-pressed={isSelected}
                           onClick={() => setSelectedType(option.type)}
                           className={cn(
@@ -442,9 +438,7 @@ export function NewFileModal({
                                 {option.label}
                               </div>
                               <div className="font-mono text-[11px] text-[#555] truncate leading-tight mt-0.5">
-                                {hasEditor
-                                  ? option.description
-                                  : "Coming later"}
+                                {option.description}
                               </div>
                             </div>
                           </div>

@@ -8,7 +8,7 @@ export type OfflineCanvas = Pick<
 >;
 export type OfflineSession = { id: string; userId: string; expiresAt: number };
 
-export type TextCanvasType = "architecture" | "flow";
+export type TextCanvasType = "architecture" | "flow" | "uml";
 export type TextSnapshot = { source: string; revision: number };
 export type TextDraft = TextSnapshot & { id: string };
 export type OfflineTextDraft = {
@@ -20,16 +20,20 @@ export type OfflineArchitecture = OfflineTextDraft;
 export function textSnapshot(canvas: CanvasDetail): TextSnapshot {
   const source = canvas.draft.source ?? "";
   return {
-    source: canvas.type === "flow" ? source.replace(/\r\n?/g, "\n") : source,
+    source:
+      canvas.type === "flow" || canvas.type === "uml"
+        ? source.replace(/\r\n?/g, "\n")
+        : source,
     revision: canvas.revision,
   };
 }
 
 export type OfflineDraft = {
-  canvas: OfflineCanvas & { type?: CanvasDetail["type"] };
+  canvas: OfflineCanvas & Partial<Pick<CanvasDetail, "type" | "subtype">>;
   state?: Uint8Array;
   architecture?: OfflineArchitecture;
   flow?: OfflineTextDraft;
+  uml?: OfflineTextDraft;
   pending?: boolean;
 };
 
@@ -90,7 +94,7 @@ export function rememberOfflineDraft(
   session: OfflineSession,
   canvas: CanvasDetail,
 ) {
-  const { id, name, projectId, workspaceId, type, revision } = canvas;
+  const { id, name, projectId, workspaceId, type, subtype, revision } = canvas;
   return withDatabase(async (db) => {
     const tx = db.transaction(["sessions", "drafts"], "readwrite");
     const drafts = tx.objectStore("drafts");
@@ -98,12 +102,12 @@ export function rememberOfflineDraft(
     const previous = await drafts.get(draftKey);
     const draft: OfflineDraft = {
       ...previous,
-      canvas: { id, name, projectId, workspaceId, type },
+      canvas: { id, name, projectId, workspaceId, type, subtype },
     };
-    if (type === "architecture") {
-      const stored = draft.architecture;
+    if (type === "architecture" || (type === "uml" && subtype === "class")) {
+      const stored = draft[type];
       if (!stored || stored.server.revision <= revision) {
-        draft.architecture = {
+        draft[type] = {
           server: textSnapshot(canvas),
           pending: stored?.pending ?? [],
         };
@@ -177,6 +181,8 @@ export function updateOfflineTextDraft(
       session.expiresAt <= Date.now() ||
       !draft ||
       (type === "flow" && draft.canvas.type !== type) ||
+      (type === "uml" &&
+        (draft.canvas.type !== "uml" || draft.canvas.subtype !== "class")) ||
       !current
     )
       throw new Error("Offline access expired. Reopen the canvas to continue.");
