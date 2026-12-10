@@ -28,8 +28,10 @@ import type {
 } from "../offline-drafts";
 import { useCanvasRoom } from "../use-canvas-room";
 import { useOfflineTextDraft } from "../use-offline-text-draft";
+import { previewClassBoxResizing } from "./class-box-preview";
 import canvasStyles from "../CanvasView.module.css";
 import styles from "../flow/FlowCanvas.module.css";
+import umlStyles from "./UmlCanvas.module.css";
 
 export function UmlCanvas({
   canvas,
@@ -180,6 +182,9 @@ export function UmlCanvas({
           suppressErrorRendering: true,
         },
       });
+      const stopPreview = readOnly
+        ? undefined
+        : previewClassBoxResizing(container);
       let diagramReadOnly = true;
       const offRender = diagram.on("render", ({ ok }) => {
         setPreview(ok ? "ready" : "invalid");
@@ -214,6 +219,7 @@ export function UmlCanvas({
         activeEngine.current = null;
         offRender();
         offChange();
+        stopPreview?.();
         diagram.destroy();
         editor.destroy();
         undo?.destroy();
@@ -384,7 +390,10 @@ export function UmlCanvas({
                 Fix the Mermaid class source to resume visual editing.
               </p>
             )}
-            <div ref={diagramMount} className={styles.diagram} />
+            <div
+              ref={diagramMount}
+              className={`${styles.diagram} ${umlStyles.diagram}`}
+            />
           </section>
         </div>
       )}

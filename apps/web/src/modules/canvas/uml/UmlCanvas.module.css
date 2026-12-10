@@ -1,0 +1,13 @@
+.diagram
+  :global([data-mw-entity^="class:"])
+  > :global(:is(.outer-path, .divider)) {
+  transform-box: fill-box;
+  transform-origin: center;
+  scale: var(--uml-preview-scale, none);
+}
+
+.diagram
+  :global([data-mw-entity^="class:"])
+  > :global(:is(.members-group, .methods-group)) {
+  translate: var(--uml-preview-offset, 0px) 0;
+}

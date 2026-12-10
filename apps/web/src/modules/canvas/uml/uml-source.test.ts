@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { classBoxPreviewWidth } from "./class-box-preview";
+
+test("class box previews grow and shrink while keeping room for members", () => {
+  assert.equal(classBoxPreviewWidth(120, 60, 96, 140), 164);
+  assert.equal(classBoxPreviewWidth(120, 96, 60, 70), 94);
+  assert.equal(classBoxPreviewWidth(120, 96, 60, 12), 84);
+});
 
 test("UML class source and visual edits share the same Visimer document", async () => {
   const { MermaidWysiwygEditor } = await import("@visimer/core");
