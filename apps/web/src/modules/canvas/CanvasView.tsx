@@ -67,6 +67,18 @@ const FlowCanvas = dynamic(
   },
 );
 
+const UmlCanvas = dynamic(
+  () => import("./uml/UmlCanvas").then((module) => module.UmlCanvas),
+  {
+    ssr: false,
+    loading: () => (
+      <p role="status" className={styles.notice}>
+        Opening UML editor…
+      </p>
+    ),
+  },
+);
+
 export function CanvasView({ canvasId }: { canvasId: string }) {
   const { user, session, offlineSessionKey } = useAuth();
   const accountId = user?.id ?? "";
@@ -88,15 +100,18 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
         const architecture =
           canvas.type === "architecture" ? textDraft : undefined;
         const flow = canvas.type === "flow" ? textDraft : undefined;
+        const uml =
+          canvas.type === "uml" && canvas.subtype ? textDraft : undefined;
         if (
           (canvas.type !== "markdown" &&
             canvas.type !== "dbml" &&
             !architecture &&
-            !flow) ||
+            !flow &&
+            !uml) ||
           canvas.access !== "editor"
         ) {
           await forgetOfflineDraft(accountId, canvasId).catch(() => {});
-          return { canvas, architecture, flow };
+          return { canvas, architecture, flow, uml };
         }
 
         const local =
@@ -112,6 +127,7 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           local,
           architecture: local?.architecture ?? architecture,
           flow: flow && { ...flow, pending: local?.flow?.pending ?? [] },
+          uml: local?.uml ?? uml,
         };
       } catch (error) {
         if (signal.aborted) throw error;
@@ -126,7 +142,13 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
               () => undefined,
             )
           : undefined;
-        if (!local?.state && !local?.architecture && !local?.flow) throw error;
+        if (
+          !local?.state &&
+          !local?.architecture &&
+          !local?.flow &&
+          !local?.uml
+        )
+          throw error;
         return {
           canvas: {
             ...local.canvas,
@@ -135,6 +157,7 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           },
           local,
           architecture: local.architecture,
+          uml: local.uml,
           flow:
             local.flow ??
             (local.canvas.type === "flow" && local.state
@@ -188,6 +211,17 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           canvas={data.canvas}
           backHref={projectHref(data.canvas)}
           initial={data.flow}
+          local={data.local}
+          accountId={accountId}
+          cacheKey={data.local ? offlineSessionKey : undefined}
+        />
+      ) : data.canvas.type === "uml" && data.canvas.subtype && data.uml ? (
+        <UmlCanvas
+          key={`${accountId}/${sessionId}/${data.canvas.id}`}
+          canvas={data.canvas}
+          subtype={data.canvas.subtype}
+          backHref={projectHref(data.canvas)}
+          initial={data.uml}
           local={data.local}
           accountId={accountId}
           cacheKey={data.local ? offlineSessionKey : undefined}

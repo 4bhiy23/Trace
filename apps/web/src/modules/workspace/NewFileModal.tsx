@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { X, FileText, Layers, Database, ChevronDown } from "lucide-react";
-import type { CanvasCreateInput, CanvasType } from "@trace/shared";
+import type { CanvasCreateInput, CanvasType, UmlSubtype } from "@trace/shared";
 import type { WorkspaceProject } from "./types";
 import { SpiralBinding } from "./SpiralBinding";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,7 @@ export function NewFileModal({
 }: NewFileModalProps) {
   const [name, setName] = useState("Untitled File");
   const [selectedType, setSelectedType] = useState<CanvasType>("markdown");
+  const [umlSubtype, setUmlSubtype] = useState<UmlSubtype>("class");
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
     defaultProjectId || projects[0]?.id || "",
   );
@@ -80,7 +81,7 @@ export function NewFileModal({
     {
       type: "uml",
       label: "UML Diagram",
-      description: "Class hierarchies & sequence timelines",
+      description: "Class relationships & sequence timelines",
       icon: () => (
         <span className="font-mono text-xs font-black tracking-tight text-black">
           &lt; &gt;
@@ -98,6 +99,7 @@ export function NewFileModal({
       await onCreateFile({
         name: name.trim(),
         type: selectedType,
+        ...(selectedType === "uml" ? { subtype: umlSubtype } : {}),
         projectId: selectedProjectId,
       });
       onClose();
@@ -371,11 +373,6 @@ export function NewFileModal({
                 <div className="space-y-2">
                   {canvasOptions.map((option) => {
                     const isSelected = selectedType === option.type;
-                    const hasEditor =
-                      option.type === "markdown" ||
-                      option.type === "dbml" ||
-                      option.type === "flow" ||
-                      option.type === "architecture";
                     const IconComponent = option.icon;
 
                     return (
@@ -424,7 +421,7 @@ export function NewFileModal({
 
                         <button
                           type="button"
-                          disabled={isCreating || !hasEditor}
+                          disabled={isCreating}
                           aria-pressed={isSelected}
                           onClick={() => setSelectedType(option.type)}
                           className={cn(
@@ -442,9 +439,7 @@ export function NewFileModal({
                                 {option.label}
                               </div>
                               <div className="font-mono text-[11px] text-[#555] truncate leading-tight mt-0.5">
-                                {hasEditor
-                                  ? option.description
-                                  : "Coming later"}
+                                {option.description}
                               </div>
                             </div>
                           </div>
@@ -463,6 +458,33 @@ export function NewFileModal({
                   })}
                 </div>
               </div>
+
+              {selectedType === "uml" && (
+                <div>
+                  <label
+                    htmlFor="uml-subtype"
+                    className="mb-1.5 block font-mono text-xs font-bold uppercase tracking-wider text-[#111]"
+                  >
+                    UML diagram type
+                  </label>
+                  <select
+                    id="uml-subtype"
+                    className="modal-rough-btn w-full font-mono text-sm"
+                    value={umlSubtype}
+                    disabled={isCreating}
+                    onChange={(event) =>
+                      setUmlSubtype(
+                        event.target.value === "sequence"
+                          ? "sequence"
+                          : "class",
+                      )
+                    }
+                  >
+                    <option value="class">Class Diagram</option>
+                    <option value="sequence">Sequence Diagram</option>
+                  </select>
+                </div>
+              )}
 
               {error && (
                 <p role="alert" className="text-sm font-semibold text-red-800">

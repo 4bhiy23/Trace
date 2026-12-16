@@ -418,7 +418,7 @@ const openApiDocument = {
         tags: ["Canvases"],
         summary: "Create a canvas",
         description:
-          "Requires project edit access and an active project. Architecture and Flow canvases start with a Mermaid diagram of their respective type.",
+          "Requires project edit access and an active project. Architecture, Flow, UML Class, and UML Sequence canvases start with a Mermaid diagram of their respective type.",
         security: [{ cookieAuth: [] }],
         requestBody: jsonBody("CanvasCreate"),
         responses: {
@@ -432,7 +432,7 @@ const openApiDocument = {
         tags: ["Canvases"],
         summary: "Upgrade to a canvas collaboration WebSocket",
         description:
-          "Use the Hocuspocus protocol over WebSocket with a Better Auth session cookie and a trusted Origin. The room name is the canvas UUID for Markdown, DBML, Architecture, and Flow canvases. Viewers receive a read-only room. In DBML rooms, editors can share a table drag preview through awareness until they drop the table.",
+          "Use the Hocuspocus protocol over WebSocket with a Better Auth session cookie and a trusted Origin. The room name is the canvas UUID for Markdown, DBML, Architecture, Flow, UML Class, and UML Sequence canvases. Viewers receive a read-only room. In DBML rooms, editors can share a table drag preview through awareness until they drop the table.",
         security: [{ cookieAuth: [] }],
         responses: {
           "101": {
@@ -458,7 +458,7 @@ const openApiDocument = {
         tags: ["Canvases"],
         summary: "Update the canvas draft",
         description:
-          "Requires project edit access and an active project. Markdown, DBML, Architecture, and Flow draft replacements go through the collaboration room. DBML can also save table positions. A stale revision or a pending collaborative edit returns 409. Draft edits do not create versions.",
+          "Requires project edit access and an active project. Markdown, DBML, Architecture, Flow, UML Class, and UML Sequence draft replacements go through the collaboration room. DBML can also save table positions. A stale revision or a pending collaborative edit returns 409. Draft edits do not create versions.",
         security: [{ cookieAuth: [] }],
         requestBody: jsonBody("CanvasDraftUpdate"),
         responses: {
