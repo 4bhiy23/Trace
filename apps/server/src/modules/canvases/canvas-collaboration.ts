@@ -6,6 +6,7 @@ import {
   canvasCollaboration,
   canvasDragSchema,
   readCanvasLayout,
+  umlSubtypeSchema,
   type CanvasDraft,
   type CanvasParticipant,
   type CanvasType,
@@ -45,7 +46,7 @@ export function usesCanvasRoom(
   subtype?: UmlSubtype | null,
 ): type is CollaborativeType {
   return type === "uml"
-    ? subtype === "class"
+    ? umlSubtypeSchema.safeParse(subtype).success
     : collaborativeTypes.some((candidate) => candidate === type);
 }
 

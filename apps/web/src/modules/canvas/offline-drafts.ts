@@ -104,7 +104,7 @@ export function rememberOfflineDraft(
       ...previous,
       canvas: { id, name, projectId, workspaceId, type, subtype },
     };
-    if (type === "architecture" || (type === "uml" && subtype === "class")) {
+    if (type === "architecture" || (type === "uml" && subtype)) {
       const stored = draft[type];
       if (!stored || stored.server.revision <= revision) {
         draft[type] = {
@@ -182,7 +182,7 @@ export function updateOfflineTextDraft(
       !draft ||
       (type === "flow" && draft.canvas.type !== type) ||
       (type === "uml" &&
-        (draft.canvas.type !== "uml" || draft.canvas.subtype !== "class")) ||
+        (draft.canvas.type !== "uml" || !draft.canvas.subtype)) ||
       !current
     )
       throw new Error("Offline access expired. Reopen the canvas to continue.");

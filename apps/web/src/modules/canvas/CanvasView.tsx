@@ -101,9 +101,7 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           canvas.type === "architecture" ? textDraft : undefined;
         const flow = canvas.type === "flow" ? textDraft : undefined;
         const uml =
-          canvas.type === "uml" && canvas.subtype === "class"
-            ? textDraft
-            : undefined;
+          canvas.type === "uml" && canvas.subtype ? textDraft : undefined;
         if (
           (canvas.type !== "markdown" &&
             canvas.type !== "dbml" &&
@@ -217,12 +215,11 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
           accountId={accountId}
           cacheKey={data.local ? offlineSessionKey : undefined}
         />
-      ) : data.canvas.type === "uml" &&
-        data.canvas.subtype === "class" &&
-        data.uml ? (
+      ) : data.canvas.type === "uml" && data.canvas.subtype && data.uml ? (
         <UmlCanvas
           key={`${accountId}/${sessionId}/${data.canvas.id}`}
           canvas={data.canvas}
+          subtype={data.canvas.subtype}
           backHref={projectHref(data.canvas)}
           initial={data.uml}
           local={data.local}

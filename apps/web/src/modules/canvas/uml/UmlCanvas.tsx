@@ -17,7 +17,11 @@ import {
 } from "react";
 import { UndoManager } from "yjs";
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
-import { canvasCollaboration, type CanvasDetail } from "@trace/shared";
+import {
+  canvasCollaboration,
+  type CanvasDetail,
+  type UmlSubtype,
+} from "@trace/shared";
 import { CanvasParticipants } from "../CanvasParticipants";
 import { cacheCanvasPage } from "../cache-canvas-page";
 import { canvasHref } from "../canvas-api";
@@ -28,13 +32,14 @@ import type {
 } from "../offline-drafts";
 import { useCanvasRoom } from "../use-canvas-room";
 import { useOfflineTextDraft } from "../use-offline-text-draft";
-import { previewClassBoxResizing } from "./class-box-preview";
+import { previewUmlBoxResizing } from "./uml-box-preview";
 import canvasStyles from "../CanvasView.module.css";
 import styles from "../flow/FlowCanvas.module.css";
 import umlStyles from "./UmlCanvas.module.css";
 
 export function UmlCanvas({
   canvas,
+  subtype,
   backHref,
   initial,
   local,
@@ -42,12 +47,16 @@ export function UmlCanvas({
   cacheKey,
 }: {
   canvas: OfflineCanvas & Pick<CanvasDetail, "access">;
+  subtype: UmlSubtype;
   backHref: string;
   initial: OfflineTextDraft;
   local?: OfflineDraft;
   accountId: string;
   cacheKey?: string;
 }) {
+  const isClass = subtype === "class";
+  const heading = isClass ? "Class diagram" : "Sequence diagram";
+  const diagramHeader = isClass ? "classDiagram" : "sequenceDiagram";
   const [joining, setJoining] = useState(!initial.pending.length);
   const [joined, setJoined] = useState(false);
   const {
@@ -109,7 +118,7 @@ export function UmlCanvas({
           EditorState.readOnly.of(readOnly),
           EditorView.editable.of(!readOnly),
           EditorView.contentAttributes.of({
-            "aria-label": "Mermaid class source",
+            "aria-label": `Mermaid ${subtype} source`,
             tabindex: "0",
           }),
           lineNumbers(),
@@ -170,10 +179,12 @@ export function UmlCanvas({
           initialize: mermaid.initialize,
           parse: mermaid.parse,
           async render(id, code) {
-            if (code.trim() && engine.result.typeInfo?.id !== "class") {
-              throw new Error("Start the Mermaid source with classDiagram.");
+            if (code.trim() && engine.result.typeInfo?.id !== subtype) {
+              throw new Error(
+                `Start the Mermaid source with ${diagramHeader}.`,
+              );
             }
-            return mermaid.render(id, code.trim() ? code : "classDiagram");
+            return mermaid.render(id, code.trim() ? code : diagramHeader);
           },
         },
         mermaidConfig: {
@@ -184,7 +195,7 @@ export function UmlCanvas({
       });
       const stopPreview = readOnly
         ? undefined
-        : previewClassBoxResizing(container);
+        : previewUmlBoxResizing(container, subtype);
       let diagramReadOnly = true;
       const offRender = diagram.on("render", ({ ok }) => {
         setPreview(ok ? "ready" : "invalid");
@@ -230,7 +241,7 @@ export function UmlCanvas({
   useEffect(() => {
     if (!denied && editorMount.current && diagramMount.current)
       return mountEditor(editorMount.current, diagramMount.current);
-  }, [denied, readOnly, room]);
+  }, [denied, readOnly, room, subtype]);
 
   useEffect(() => {
     if (!room) activeEngine.current?.setCode(source, "external");
@@ -245,11 +256,13 @@ export function UmlCanvas({
     return () => window.removeEventListener("online", cache);
   }, [cacheKey, canvas.id, preview, readOnly]);
 
-  function addClass() {
+  function addElement() {
     const engine = activeEngine.current;
     if (!engine || readOnly || preview !== "ready") return;
-    if (!engine.code.trim()) engine.setCode("classDiagram\n", "canvas");
-    engine.dispatch({ type: "cl.addClass" });
+    if (!engine.code.trim()) engine.setCode(`${diagramHeader}\n`, "canvas");
+    engine.dispatch(
+      isClass ? { type: "cl.addClass" } : { type: "seq.addParticipant" },
+    );
   }
 
   return (
@@ -371,23 +384,29 @@ export function UmlCanvas({
               className={`${styles.editor} ${canvasStyles.remoteCursors}`}
             />
           </section>
-          <section className={styles.pane} aria-label="Class diagram">
+          <section className={styles.pane} aria-label={heading}>
             <h2 className="flex items-center justify-between gap-2">
-              Class diagram
+              {heading}
               {!readOnly && (
                 <button
                   type="button"
                   className="rounded border border-current px-2 py-1 font-medium disabled:opacity-50"
                   disabled={preview !== "ready"}
-                  onClick={addClass}
+                  onClick={addElement}
                 >
-                  Add class
+                  {isClass ? "Add class" : "Add participant"}
                 </button>
               )}
             </h2>
             {preview === "invalid" && (
               <p className={styles.diagramError} role="status">
-                Fix the Mermaid class source to resume visual editing.
+                Fix the Mermaid {subtype} source to resume visual editing.
+              </p>
+            )}
+            {!isClass && !readOnly && preview === "ready" && (
+              <p className="px-3 py-2 text-xs">
+                Hover a lifeline to add a message. Double-click labels to edit.
+                Drag messages to reorder them.
               </p>
             )}
             <div

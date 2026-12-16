@@ -4,6 +4,7 @@ import {
   canvasCreateSchema,
   canvasDraftUpdateSchema,
   canvasRenameSchema,
+  type UmlSubtype,
 } from "@trace/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../db/client";
@@ -33,6 +34,12 @@ const summary = {
 };
 
 const detail = { ...summary, draft: canvas.draft, revision: canvas.revision };
+
+const umlStarterSource: Record<UmlSubtype, string> = {
+  class: "classDiagram\n    class User {\n        +String name\n    }\n",
+  sequence:
+    "sequenceDiagram\n    participant Client\n    participant API\n    Client->>API: Request\n    API-->>Client: Response\n",
+};
 
 async function loadCanvas(
   request: Request,
@@ -88,8 +95,8 @@ export function registerCanvasRoutes(app: Express, rooms: CanvasRooms) {
                 ? "architecture-beta\n    service app(server)[Application]\n"
                 : identity.type === "flow"
                   ? "flowchart TD\n    start([Start]) --> step[Next step]\n"
-                  : identity.subtype === "class"
-                    ? "classDiagram\n    class User {\n        +String name\n    }\n"
+                  : identity.subtype
+                    ? umlStarterSource[identity.subtype]
                     : "",
             layout: {},
           },

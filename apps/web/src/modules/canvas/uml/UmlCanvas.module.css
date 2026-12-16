@@ -1,6 +1,7 @@
 .diagram
   :global([data-mw-entity^="class:"])
-  > :global(:is(.outer-path, .divider)) {
+  > :global(:is(.outer-path, .divider)),
+.diagram :global(rect:is(.actor-top, .actor-bottom)) {
   transform-box: fill-box;
   transform-origin: center;
   scale: var(--uml-preview-scale, none);

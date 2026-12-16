@@ -43,10 +43,11 @@ test("OpenAPI documents Trace routes and the four selected Better Auth operation
   assertOperation(apiPaths.docs, "GET");
   assertOperation(apiPaths.canvasCollaboration, "GET");
   assert.equal(usesCanvasRoom("uml", "class"), true);
-  assert.equal(usesCanvasRoom("uml", "sequence"), false);
+  assert.equal(usesCanvasRoom("uml", "sequence"), true);
+  assert.equal(usesCanvasRoom("uml", null), false);
   assert.match(
     openApiDocument.paths[apiPaths.canvasCollaboration].get.description,
-    /UML Class/,
+    /UML Class, and UML Sequence/,
   );
 
   const authBasePath = apiPaths.authHandler.slice(

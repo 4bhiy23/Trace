@@ -13,7 +13,7 @@ Each project can contain multiple **independent canvases**:
 | Markdown     | Markdown          | CodeMirror editor + live preview        |
 | DBML         | DBML              | Code editor + interactive ERD           |
 | UML Class    | Mermaid           | Code editor + interactive class diagram |
-| UML Sequence | PlantUML          | Timeline / lifeline editor              |
+| UML Sequence | Mermaid           | Timeline / lifeline editor              |
 | Architecture | Visual JSON model | Visual-first diagram editor             |
 | Flow         | Mermaid           | Code editor + interactive flow graph    |
 
@@ -26,7 +26,7 @@ Canvases are intentionally independent. Each has its own content, collaboration 
 - **Project-level RBAC** with Owner, Editor, and Viewer roles
 - **Explicit versioning**: live edits update the draft; clicking **Save** creates a permanent version
 - **Restorable history** for each individual canvas
-- **Portable formats** using Markdown, DBML, PlantUML, and Mermaid where appropriate
+- **Portable formats** using Markdown, DBML, and Mermaid
 - **Shared canvas primitives** for zoom, pan, selection, undo/redo, nodes, edges, and keyboard interactions
 - **Server-side authorization** at project, canvas, collaboration, save, and restore boundaries
 
