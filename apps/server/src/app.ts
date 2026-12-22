@@ -21,6 +21,7 @@ import { HttpError, sendError } from "./shared/http/errors";
  */
 export function createApp(rooms: CanvasRooms) {
   const app = express();
+  app.set("trust proxy", 1);
 
   if (env.NODE_ENV !== "production") registerDocsRoutes(app);
   app.use(requestLogger);

@@ -19,6 +19,21 @@ export class ApiClientError extends Error {
   }
 }
 
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL ??
+  process.env.NEXT_PUBLIC_BETTER_AUTH_URL ??
+  ""
+).replace(/\/$/, "");
+
+function resolveApiInput(
+  input: string | URL | Request,
+): string | URL | Request {
+  if (typeof input === "string" && input.startsWith("/") && API_BASE_URL) {
+    return `${API_BASE_URL}${input}`;
+  }
+  return input;
+}
+
 /**
  * Standard fetch wrapper for Trace REST APIs.
  * Automatically parses JSON and extracts standardized ApiError structures on failure.
@@ -36,7 +51,7 @@ export async function apiClient<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(input, {
+  const response = await fetch(resolveApiInput(input), {
     credentials: "include",
     ...init,
     headers,

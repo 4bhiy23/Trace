@@ -1,0 +1,17 @@
+.git
+.github
+.husky
+.turbo
+.pnpm-store
+**/node_modules
+**/dist
+**/.next
+**/coverage
+apps/web
+docs
+skills
+*.md
+.env
+.env.*
+apps/*/.env
+apps/*/.env.*
