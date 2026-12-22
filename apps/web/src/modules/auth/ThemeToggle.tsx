@@ -297,7 +297,7 @@ export const ThemeToggle = ({
       ref={buttonRef}
       onClick={toggleTheme}
       className={cn(
-        "p-2 rounded-xl text-[var(--muted-foreground)] hover:text-[var(--foreground)] bg-[var(--card)]/80 hover:bg-[var(--card)] border border-[var(--border)] shadow-xs transition-all active:scale-95 cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring)] outline-none",
+        "paper-btn paper-btn--white paper-btn--shadow size-9 p-0 text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--ink)] outline-none",
         candyClasses,
         className,
       )}

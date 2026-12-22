@@ -1,18 +1,29 @@
 "use client";
 
-import { useState, useId } from "react";
+import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { authClient } from "./auth-client";
-import { TraceLogo } from "./TraceLogo";
 import { RoughBox } from "../workspace/RoughBox";
+import { SpiralBinding } from "../workspace/SpiralBinding";
+import { cn } from "@/lib/utils";
 
 interface AuthCardProps {
   initialMode?: "sign-in" | "sign-up";
+  mode?: "sign-in" | "sign-up";
+  onModeChange?: (mode: "sign-in" | "sign-up") => void;
 }
 
-export function AuthCard({ initialMode = "sign-up" }: AuthCardProps) {
-  const [mode, setMode] = useState<"sign-in" | "sign-up">(initialMode);
+export function AuthCard({
+  initialMode = "sign-up",
+  mode: controlledMode,
+  onModeChange,
+}: AuthCardProps) {
+  const [internalMode, setInternalMode] = useState<"sign-in" | "sign-up">(
+    initialMode,
+  );
+  const mode = controlledMode ?? internalMode;
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,12 +41,27 @@ export function AuthCard({ initialMode = "sign-up" }: AuthCardProps) {
   const emailId = useId();
   const passwordId = useId();
 
+  function switchMode(nextMode: "sign-in" | "sign-up") {
+    if (nextMode === mode) return;
+    setStatusMessage(null);
+    if (onModeChange) {
+      onModeChange(nextMode);
+    } else {
+      setInternalMode(nextMode);
+    }
+  }
+
   function destination() {
     const callback =
       new URLSearchParams(window.location.search).get("callbackUrl") ?? "";
-    return /^\/canvas\/[0-9a-f-]{36}$/i.test(callback)
-      ? callback
-      : "/workspace";
+    if (
+      /^\/canvas\/[0-9a-f-]{36}$/i.test(callback) ||
+      /^\/workspace(?:\/[\w-]+)*$/i.test(callback) ||
+      /^\/join(?:\/[\w-]+)*(?:\?[\w=&%-]+)?$/i.test(callback)
+    ) {
+      return callback;
+    }
+    return "/workspace";
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -61,11 +87,11 @@ export function AuthCard({ initialMode = "sign-up" }: AuthCardProps) {
         } else {
           setStatusMessage({
             type: "success",
-            text: "Account created successfully. Redirecting…",
+            text: "Account created. Opening workspace…",
           });
           setTimeout(() => {
             window.location.href = destination();
-          }, 700);
+          }, 600);
         }
       } else {
         const { error } = await authClient.signIn.email({
@@ -82,17 +108,17 @@ export function AuthCard({ initialMode = "sign-up" }: AuthCardProps) {
         } else {
           setStatusMessage({
             type: "success",
-            text: "Signed in successfully. Redirecting…",
+            text: "Signed in. Opening workspace…",
           });
           setTimeout(() => {
             window.location.href = destination();
-          }, 700);
+          }, 600);
         }
       }
     } catch {
       setStatusMessage({
         type: "error",
-        text: "Could not connect to authentication service. Please verify the server is running.",
+        text: "Could not connect to authentication service. Verify the server is running.",
       });
     } finally {
       setIsSubmitting(false);
@@ -118,7 +144,7 @@ export function AuthCard({ initialMode = "sign-up" }: AuthCardProps) {
     } catch {
       setStatusMessage({
         type: "info",
-        text: `${provider.charAt(0).toUpperCase() + provider.slice(1)} authentication is configured. Ensure OAuth environment secrets are set up.`,
+        text: `${provider.charAt(0).toUpperCase() + provider.slice(1)} authentication requires OAuth secrets on the server.`,
       });
     } finally {
       setSocialLoading(null);
@@ -126,141 +152,148 @@ export function AuthCard({ initialMode = "sign-up" }: AuthCardProps) {
   }
 
   return (
-    <div className="relative w-full max-w-[490px]">
-      <div
-        aria-hidden="true"
-        className="absolute pointer-events-none select-none left-[calc(100%+10px)] -top-[6px] z-30"
-      >
-        <svg width="28" height="38" viewBox="0 0 28 38" fill="none">
-          <line
-            x1="3"
-            y1="14"
-            x2="10"
-            y2="3"
-            stroke="#FFFFFF"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-          <line
-            x1="6"
-            y1="20"
-            x2="19"
-            y2="17"
-            stroke="#FFFFFF"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-          <line
-            x1="5"
-            y1="27"
-            x2="15"
-            y2="33"
-            stroke="#FFFFFF"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-          />
-        </svg>
+    <div className="relative w-full max-w-[460px] pt-5">
+      <div className="pointer-events-none absolute top-0 right-6 left-6 z-20">
+        <SpiralBinding seed={11} />
       </div>
 
       <RoughBox
-        seed={11}
-        fill="#F5F2EB"
+        seed={15}
+        fill="var(--paper-notepad)"
         rings="none"
         tape="none"
-        clip={false}
-        shadow="drop-shadow(6px 8px 0 rgba(0,0,0,0.85))"
+        ruled={true}
+        marginRule={false}
         className="w-full"
-        bodyClassName="p-6 sm:py-7 sm:px-8 text-black"
+        bodyClassName="p-6 pt-10 sm:px-8 sm:pb-7 text-[var(--ink)]"
       >
-        <div className="flex justify-center mb-2.5">
-          <TraceLogo size={46} className="text-black" />
+        {/* Mode Switcher Tabs */}
+        <div
+          role="tablist"
+          aria-label="Authentication mode"
+          className="mb-5 grid grid-cols-2 gap-2.5"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "sign-in"}
+            onClick={() => switchMode("sign-in")}
+            className={cn(
+              "paper-btn h-9 text-xs uppercase tracking-wider",
+              mode === "sign-in"
+                ? "paper-btn--lime paper-btn--shadow"
+                : "paper-btn--white",
+            )}
+          >
+            Sign in
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "sign-up"}
+            onClick={() => switchMode("sign-up")}
+            className={cn(
+              "paper-btn h-9 text-xs uppercase tracking-wider",
+              mode === "sign-up"
+                ? "paper-btn--lime paper-btn--shadow"
+                : "paper-btn--white",
+            )}
+          >
+            Create account
+          </button>
         </div>
 
-        <h2 className="font-brand-display text-[clamp(24px,2.5vw,28px)] leading-[1.2] font-bold tracking-[-0.5px] text-center text-black uppercase">
-          {mode === "sign-up" ? "CREATE YOUR ACCOUNT" : "WELCOME BACK"}
-        </h2>
-
-        <p className="font-brand-sans text-[14px] sm:text-[15px] font-normal leading-[1.4] tracking-normal text-[#555555] text-center mt-1 mb-4">
-          {mode === "sign-up"
-            ? "Sign up to start creating together."
-            : "Sign in to access your creative workspace."}
-        </p>
+        <div className="mb-4">
+          <h2 className="font-notebook-title text-2xl leading-tight font-bold tracking-tight text-[var(--ink)] sm:text-[27px]">
+            {mode === "sign-up" ? "Create your notebook" : "Welcome back"}
+          </h2>
+          <p className="mt-1 font-mono text-xs leading-relaxed text-[var(--ink-mute)]">
+            {mode === "sign-up"
+              ? "Set up your account and default workspace."
+              : "Sign in to access your projects and live rooms."}
+          </p>
+        </div>
 
         {statusMessage && (
           <div
             role="status"
             aria-live="polite"
-            className={`mb-4 p-2.5 text-xs flex items-start gap-2 border-[1.5px] shadow-[3px_3px_0px_0px_#000000] ${
+            className={cn(
+              "paper-box paper-box--sm mb-4 flex items-start gap-2 p-2.5 text-xs",
               statusMessage.type === "error"
-                ? "bg-[#E03E2D]/10 text-[#C12E1E] border-[#E03E2D]"
+                ? "paper-box--danger"
                 : statusMessage.type === "success"
-                  ? "bg-emerald-500/10 text-emerald-900 border-emerald-600"
-                  : "bg-white text-black border-black"
-            }`}
+                  ? "paper-box--lime"
+                  : "paper-box--white",
+            )}
           >
-            <span className="shrink-0 font-bold font-roboto-mono">
+            <span className="shrink-0 font-mono font-bold">
               {statusMessage.type === "error"
                 ? "!"
                 : statusMessage.type === "success"
                   ? "✓"
                   : "ℹ"}
             </span>
-            <span className="leading-snug font-brand-sans text-[13px]">
+            <span className="font-mono text-xs leading-snug font-semibold">
               {statusMessage.text}
             </span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           {mode === "sign-up" && (
             <div>
               <label
                 htmlFor={nameId}
-                className="block font-roboto-mono text-[12px] sm:text-[13px] font-semibold leading-[1.3] tracking-[0.5px] uppercase text-black mb-1"
+                className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]"
               >
-                NAME
+                Name
               </label>
-              <input
-                id={nameId}
-                name="name"
-                type="text"
-                autoComplete="name"
-                placeholder="Your name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full h-11 px-3.5 font-brand-sans text-[14px] font-normal leading-[1.5] tracking-normal bg-white text-black border-[1.5px] border-black rounded-none placeholder:text-[#888888] shadow-[3px_3px_0px_0px_#000000] focus:outline-none focus:ring-1 focus:ring-black transition-all"
-              />
+              <div className="paper-input-wrap w-full">
+                <input
+                  id={nameId}
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  placeholder="Ada Lovelace"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="h-10.5 w-full border-0 bg-transparent px-3.5 font-mono text-sm font-semibold text-[var(--ink)] outline-none placeholder:text-[var(--ink-faint)]"
+                />
+              </div>
             </div>
           )}
 
           <div>
             <label
               htmlFor={emailId}
-              className="block font-roboto-mono text-[12px] sm:text-[13px] font-semibold leading-[1.3] tracking-[0.5px] uppercase text-black mb-1"
+              className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]"
             >
-              EMAIL
+              Email
             </label>
-            <input
-              id={emailId}
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full h-11 px-3.5 font-brand-sans text-[14px] font-normal leading-[1.5] tracking-normal bg-white text-black border-[1.5px] border-black rounded-none placeholder:text-[#888888] shadow-[3px_3px_0px_0px_#000000] focus:outline-none focus:ring-1 focus:ring-black transition-all"
-            />
+            <div className="paper-input-wrap w-full">
+              <input
+                id={emailId}
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="you@company.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="h-10.5 w-full border-0 bg-transparent px-3.5 font-mono text-sm font-semibold text-[var(--ink)] outline-none placeholder:text-[var(--ink-faint)]"
+              />
+            </div>
           </div>
 
           <div>
             <label
               htmlFor={passwordId}
-              className="block font-roboto-mono text-[12px] sm:text-[13px] font-semibold leading-[1.3] tracking-[0.5px] uppercase text-black mb-1"
+              className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]"
             >
-              PASSWORD
+              Password
             </label>
-            <div className="relative">
+            <div className="paper-input-wrap relative w-full">
               <input
                 id={passwordId}
                 name="password"
@@ -272,23 +305,23 @@ export function AuthCard({ initialMode = "sign-up" }: AuthCardProps) {
                 }
                 placeholder={
                   mode === "sign-up"
-                    ? "Create a password"
+                    ? "At least 8 characters"
                     : "Enter your password"
                 }
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-11 pl-3.5 pr-11 font-brand-sans text-[14px] font-normal leading-[1.5] tracking-normal bg-white text-black border-[1.5px] border-black rounded-none placeholder:text-[#888888] shadow-[3px_3px_0px_0px_#000000] focus:outline-none focus:ring-1 focus:ring-black transition-all"
+                className="h-10.5 w-full border-0 bg-transparent pr-11 pl-3.5 font-mono text-sm font-semibold text-[var(--ink)] outline-none placeholder:text-[var(--ink-faint)]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-black/60 hover:text-black focus:outline-none focus-visible:ring-1 focus-visible:ring-black cursor-pointer transition-colors"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer p-1 text-[var(--ink-mute)] transition-colors hover:text-[var(--ink)] focus:outline-none"
               >
                 {showPassword ? (
-                  <EyeOff className="w-[18px] h-[18px]" strokeWidth={2} />
+                  <EyeOff className="h-4 w-4" strokeWidth={2} />
                 ) : (
-                  <Eye className="w-[18px] h-[18px]" strokeWidth={2} />
+                  <Eye className="h-4 w-4" strokeWidth={2} />
                 )}
               </button>
             </div>
@@ -297,40 +330,43 @@ export function AuthCard({ initialMode = "sign-up" }: AuthCardProps) {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full h-11 mt-1.5 font-roboto-mono text-[13px] sm:text-[14px] font-semibold leading-[1.4] tracking-[0.5px] uppercase bg-black text-white border-[1.5px] border-black rounded-none shadow-[3.5px_3.5px_0px_0px_rgba(0,0,0,0.5)] hover:bg-[#1a1a1a] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_0px_rgba(0,0,0,0.5)] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="paper-btn paper-btn--lime paper-btn--shadow mt-1 flex h-11 w-full items-center justify-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.06em]"
           >
             {isSubmitting ? (
               <>
-                <span className="inline-block w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#111111] border-t-transparent" />
                 <span>
-                  {mode === "sign-up" ? "CREATING ACCOUNT…" : "SIGNING IN…"}
+                  {mode === "sign-up" ? "Creating account…" : "Signing in…"}
                 </span>
               </>
             ) : (
-              <span>{mode === "sign-up" ? "CREATE ACCOUNT" : "SIGN IN"}</span>
+              <span>{mode === "sign-up" ? "Create account" : "Sign in"}</span>
             )}
           </button>
         </form>
 
-        <div className="relative my-4 flex items-center justify-center">
-          <div className="w-full border-t border-black/20" />
-          <span className="absolute bg-[#F5F2EB] px-2.5 py-0.5 border-[1.5px] border-black shadow-[2px_2px_0px_0px_#000000] font-roboto-mono text-[11px] font-semibold tracking-[0.5px] text-black uppercase">
-            OR
+        <div className="relative my-5 flex items-center justify-center">
+          <div className="w-full border-t border-dashed border-[var(--ink)]/25" />
+          <span className="paper-box paper-box--sm paper-box--tan absolute px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider">
+            or continue with
           </span>
         </div>
 
-        {/* Social Logins */}
-        <div className="grid grid-cols-2 gap-3 mb-4">
+        <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
             disabled={isSubmitting || socialLoading !== null}
             onClick={() => handleSocialSignIn("google")}
-            className="w-full h-11 flex items-center justify-center gap-2 bg-white text-black border-[1.5px] border-black rounded-none font-brand-sans text-[13px] sm:text-[14px] font-semibold leading-[1.4] tracking-normal shadow-[3px_3px_0px_0px_#000000] hover:bg-[#fafafa] active:translate-x-[1.5px] active:translate-y-[1.5px] active:shadow-[1px_1px_0px_0px_#000000] transition-all cursor-pointer disabled:opacity-50"
+            className="paper-btn paper-btn--white paper-btn--shadow flex h-10.5 w-full items-center justify-center gap-2 text-xs font-bold"
           >
             {socialLoading === "google" ? (
-              <span className="inline-block w-3.5 h-3.5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+              <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-[var(--ink)] border-t-transparent" />
             ) : (
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+              <svg
+                className="h-4 w-4 shrink-0"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
                 <path
                   fill="#4285F4"
                   d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -349,21 +385,23 @@ export function AuthCard({ initialMode = "sign-up" }: AuthCardProps) {
                 />
               </svg>
             )}
-            <span className="font-brand-sans text-[13px] sm:text-[14px] font-semibold leading-[1.4] tracking-normal">
-              Google
-            </span>
+            <span>Google</span>
           </button>
 
           <button
             type="button"
             disabled={isSubmitting || socialLoading !== null}
             onClick={() => handleSocialSignIn("github")}
-            className="w-full h-11 flex items-center justify-center gap-2 bg-white text-black border-[1.5px] border-black rounded-none font-brand-sans text-[13px] sm:text-[14px] font-semibold leading-[1.4] tracking-normal shadow-[3px_3px_0px_0px_#000000] hover:bg-[#fafafa] active:translate-x-[1.5px] active:translate-y-[1.5px] active:shadow-[1px_1px_0px_0px_#000000] transition-all cursor-pointer disabled:opacity-50"
+            className="paper-btn paper-btn--white paper-btn--shadow flex h-10.5 w-full items-center justify-center gap-2 text-xs font-bold"
           >
             {socialLoading === "github" ? (
-              <span className="inline-block w-3.5 h-3.5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+              <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-[var(--ink)] border-t-transparent" />
             ) : (
-              <svg className="w-4 h-4 fill-black shrink-0" viewBox="0 0 24 24">
+              <svg
+                className="h-4 w-4 shrink-0 fill-current"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
                 <path
                   fillRule="evenodd"
                   clipRule="evenodd"
@@ -371,42 +409,26 @@ export function AuthCard({ initialMode = "sign-up" }: AuthCardProps) {
                 />
               </svg>
             )}
-            <span className="font-brand-sans text-[13px] sm:text-[14px] font-semibold leading-[1.4] tracking-normal">
-              GitHub
-            </span>
+            <span>GitHub</span>
           </button>
         </div>
 
-        {/* Switch Mode Link */}
-        <div className="text-center font-brand-sans text-[13px] font-normal leading-[1.4] tracking-normal text-[#555555] mb-2">
+        <div className="mt-5 border-t border-dashed border-[var(--ink)]/20 pt-3.5 text-center font-mono text-xs text-[var(--ink-mute)]">
           <span>
             {mode === "sign-up"
               ? "Already have an account? "
-              : "Don't have an account? "}
+              : "Need a workspace? "}
           </span>
           <button
             type="button"
-            onClick={() => {
-              setMode(mode === "sign-up" ? "sign-in" : "sign-up");
-              setStatusMessage(null);
-            }}
-            className="text-[#E03E2D] font-brand-sans text-[13px] font-semibold leading-[1.4] tracking-normal hover:underline cursor-pointer transition-colors"
+            onClick={() =>
+              switchMode(mode === "sign-up" ? "sign-in" : "sign-up")
+            }
+            className="cursor-pointer font-bold text-[var(--ink)] underline decoration-2 hover:bg-[#e9ffa3] hover:text-[#111111]"
           >
-            {mode === "sign-up" ? "Sign in" : "Sign up"}
+            {mode === "sign-up" ? "Sign in" : "Create account"}
           </button>
         </div>
-
-        {/* Privacy Terms Notice */}
-        <p className="font-brand-sans text-[11px] font-normal leading-[1.4] tracking-normal text-[#666666] text-center">
-          By continuing you agree to our{" "}
-          <a
-            href="#privacy"
-            className="underline hover:text-black transition-colors font-brand-sans"
-          >
-            Privacy Policy
-          </a>
-          .
-        </p>
       </RoughBox>
     </div>
   );

@@ -4,8 +4,49 @@
   padding: clamp(1rem, 4vw, 2.5rem) var(--canvas-gutter) 3rem;
 }
 
+.desk[data-fullscreen="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  max-width: none;
+  overflow-y: auto;
+  background: var(--paper-desk);
+  padding: 1.25rem clamp(1rem, 4vw, 3rem) 3rem;
+}
+
+.sheetBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  max-width: 72rem;
+  margin: 0 auto 0.85rem;
+}
+
+.sheetBarTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.sheetBarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.desk[data-fullscreen="true"] .notebook {
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
 .notebook {
-  --binding-gutter: clamp(3.75rem, 7vw, 5.5rem);
+  --binding-gutter: clamp(1.5rem, 5vw, 4rem);
 }
 
 .sheet {
@@ -96,10 +137,8 @@
 }
 
 .sheet :global(.cm-md-block) {
-  margin: 0.5rem 0;
-  padding: 0.55rem 0.75rem;
-  border: 1px solid var(--canvas-rule);
-  border-radius: 4px;
+  margin: 0.75rem 0;
+  padding: 0.65rem 0.85rem;
 }
 
 .sheet :global(.cm-md-edit-source) {

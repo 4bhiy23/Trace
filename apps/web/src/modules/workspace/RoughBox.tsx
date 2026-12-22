@@ -3,19 +3,16 @@
 import React, {
   useLayoutEffect,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 
-// Safe useLayoutEffect for SSR
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
-/**
- * Seeded PRNG as used in paper-edge-prototype-large.html
- */
 function rng(seed: number) {
   return () => {
     seed |= 0;
@@ -27,8 +24,8 @@ function rng(seed: number) {
 }
 
 /**
- * roughEdge algorithm directly from paper-edge-prototype-large.html
- * Generates an organic, hand-drawn paper edge with coarse sine waves + fine jitter.
+ * Generates an organic, fibrous torn/deckled notebook paper path
+ * combining coarse paper wave + medium edge deckle + fine fibrous jitter.
  */
 export function roughEdge(
   w: number,
@@ -44,11 +41,11 @@ export function roughEdge(
 ) {
   if (w <= 0 || h <= 0) return "";
   const {
-    inset = 3,
-    fine = 9,
-    fineAmp = 0.35,
-    coarseWave = 85,
-    coarseAmp = 1.25,
+    inset = 3.5,
+    fine = 6,
+    fineAmp = 0.52,
+    coarseWave = 78,
+    coarseAmp = 1.35,
   } = o;
 
   const r = rng(seed);
@@ -71,9 +68,9 @@ export function roughEdge(
       const d = L * t;
       const off =
         Math.sin((d / coarseWave) * 6.28 + ph[k]) * coarseAmp +
-        Math.sin((d / (coarseWave * 0.43)) * 6.28 + ph[(k + 1) % 4]) *
+        Math.sin((d / (coarseWave * 0.39)) * 6.28 + ph[(k + 1) % 4]) *
           coarseAmp *
-          0.35 +
+          0.4 +
         (r() * 2 - 1) * fineAmp;
       pts.push([ax + (bx - ax) * t + nx * off, ay + (by - ay) * t + ny * off]);
     }
@@ -84,10 +81,10 @@ export function roughEdge(
   const x1 = w - inset;
   const y1 = h - inset;
 
-  side(x0, y0, x1, y0, 0, 1, 0); // top
-  side(x1, y0, x1, y1, 1, 0, 1); // right
-  side(x1, y1, x0, y1, 0, 1, 2); // bottom
-  side(x0, y1, x0, y0, 1, 0, 3); // left
+  side(x0, y0, x1, y0, 0, 1, 0);
+  side(x1, y0, x1, y1, 1, 0, 1);
+  side(x1, y1, x0, y1, 0, 1, 2);
+  side(x0, y1, x0, y0, 1, 0, 3);
 
   const m = (a: [number, number], b: [number, number]) => [
     (a[0] + b[0]) / 2,
@@ -106,9 +103,6 @@ export function roughEdge(
   return d + "Z";
 }
 
-/**
- * Paper clip image from /paper_clip.png
- */
 export const BinderClip = ({
   className = "",
   style,
@@ -132,9 +126,6 @@ export const BinderClip = ({
   />
 );
 
-/**
- * Hand-drawn Sparks
- */
 export const Sparks = ({ className = "" }: { className?: string }) => (
   <svg
     className={className}
@@ -153,9 +144,6 @@ export const Sparks = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
-/**
- * Hand-drawn arrow + note annotation
- */
 export const HandNote = ({
   text,
   className = "",
@@ -169,10 +157,11 @@ export const HandNote = ({
       height="36"
       viewBox="0 0 64 36"
       fill="none"
-      stroke="#000"
+      stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
+      className="text-[var(--ink)]"
     >
       <path d="M62 6 C46 4 22 8 8 26" />
       <path d="M8 26 L9 14" />
@@ -189,40 +178,47 @@ export type RoughBoxProps = {
   amp?: number;
   step?: number;
   rings?: "full" | number | "none";
-  tape?: "tl" | "tr" | "none";
+  tape?: "tl" | "tr" | "both" | "none";
   clip?: boolean;
   clipLeft?: string;
   tilt?: number;
   shadow?: boolean | string;
+  /** College-ruled horizontal notebook lines clipped cleanly inside the torn sheet */
+  ruled?: boolean;
+  /** Vertical double notebook margin line alongside binder rings */
+  marginRule?: boolean;
+  /** Stacked tan cardstock under-sheet peeking behind right & bottom edges */
+  underSheet?: boolean | string;
+  /** Penciled dashed torn-paper outline for skeleton / quick-add slots */
+  dashed?: boolean;
   className?: string;
   bodyClassName?: string;
   style?: React.CSSProperties;
 };
 
-/**
- * Box component faithfully implementing paper-edge-prototype-large.html:
- * - Double wobbly ink stroke (fill + l1 + l2)
- * - 42px x 58px repeating rings on the left with wire loops & silver highlight
- * - Real metallic binder clip
- * - Washi tape
- */
 export function RoughBox({
   children,
   seed = 7,
-  fill = "#ffffff",
-  amp = 1.25,
-  step,
+  fill = "var(--paper-notepad)",
+  amp = 1.35,
+  step = 6,
   rings = "full",
   tape = "none",
   clip = false,
   clipLeft = "42px",
   tilt = 0,
   shadow = true,
+  ruled = false,
+  marginRule,
+  underSheet: _underSheet = false,
+  dashed = false,
   className = "",
   bodyClassName = "",
   style = {},
 }: RoughBoxProps) {
+  void _underSheet;
   const ref = useRef<HTMLDivElement>(null);
+  const clipId = useId().replace(/:/g, "");
   const [{ w, h }, setSize] = useState({ w: 0, h: 0 });
 
   useIsomorphicLayoutEffect(() => {
@@ -236,36 +232,34 @@ export function RoughBox({
       }
     };
     updateSize();
-    const ro = new ResizeObserver(() => {
-      updateSize();
-    });
+    const ro = new ResizeObserver(() => updateSize());
     ro.observe(ref.current);
     return () => ro.disconnect();
   }, []);
 
-  // Primary wobbly path (d1)
   const d1 = useMemo(() => {
     if (!w || !h) return "";
     return roughEdge(w, h, seed, {
-      inset: 3,
-      fine: step ?? 9,
-      fineAmp: 0.35,
-      coarseWave: 85,
+      inset: 3.5,
+      fine: step,
+      fineAmp: 0.52,
+      coarseWave: 78,
       coarseAmp: amp,
     });
   }, [w, h, seed, amp, step]);
 
-  // Secondary architectural wobbly path (d2) as specified in paper-edge-prototype-large.html
-  const d2 = useMemo(() => {
-    if (!w || !h) return "";
-    return roughEdge(w, h, seed === 7 ? 19 : seed + 12, {
-      inset: 3.5,
-      fine: step ?? 9,
-      fineAmp: 0.25,
-      coarseWave: 85,
-      coarseAmp: amp * 0.75,
-    });
-  }, [w, h, seed, amp, step]);
+  const showMargin = marginRule ?? (ruled && rings !== "none");
+  const marginX = rings !== "none" ? 54 : 34;
+
+  const ruledLines = useMemo(() => {
+    if (!ruled || !h) return [];
+    const spacing = 30;
+    const lines: number[] = [];
+    for (let y = 34; y < h - 14; y += spacing) {
+      lines.push(y);
+    }
+    return lines;
+  }, [ruled, h]);
 
   return (
     <div
@@ -278,7 +272,6 @@ export function RoughBox({
         ...style,
       }}
     >
-      {/* Edge SVG: Double Stroke Lines */}
       <svg
         className="edge"
         style={{
@@ -290,7 +283,7 @@ export function RoughBox({
             typeof shadow === "string"
               ? shadow
               : shadow
-                ? "drop-shadow(4px 5px 0 rgba(120,95,50,.16))"
+                ? "drop-shadow(3px 4px 0 var(--paper-drop-shadow, rgba(21,20,15,0.12)))"
                 : "none",
         }}
         width={w || "100%"}
@@ -300,28 +293,54 @@ export function RoughBox({
       >
         {d1 ? (
           <>
-            <path className="fill" d={d1} style={{ fill, stroke: "none" }} />
+            <defs>
+              <clipPath id={`sheet-clip-${clipId}`}>
+                <path d={d1} />
+              </clipPath>
+            </defs>
+
+            {/* Main Torn Paper Fill */}
+            <path d={d1} style={{ fill, stroke: "none" }} />
+
+            {/* Clipped Ruled Notebook Lines & Vertical Binder Margin */}
+            {(ruled || showMargin) && (
+              <g clipPath={`url(#sheet-clip-${clipId})`}>
+                {ruledLines.map((y) => (
+                  <line
+                    key={y}
+                    x1={0}
+                    y1={y}
+                    x2={w}
+                    y2={y}
+                    stroke="var(--paper-rule)"
+                    strokeWidth={1}
+                  />
+                ))}
+                {showMargin && (
+                  <line
+                    x1={marginX}
+                    y1={0}
+                    x2={marginX}
+                    y2={h}
+                    stroke="var(--notebook-margin)"
+                    strokeWidth={1.25}
+                  />
+                )}
+              </g>
+            )}
+
+            {/* Single Crisp Hand-Inked Deckled Outline */}
             <path
-              className="l1"
+              className="rough-stroke-main transition-opacity duration-150"
               d={d1}
               style={{
                 fill: "none",
-                stroke: "var(--ink, #111)",
-                strokeWidth: 1.6,
+                stroke: "var(--ink, #111111)",
+                strokeWidth: dashed ? 1.65 : 1.85,
+                strokeDasharray: dashed ? "7 5" : undefined,
+                strokeOpacity: dashed ? 0.55 : 1,
                 strokeLinecap: "round",
                 strokeLinejoin: "round",
-              }}
-            />
-            <path
-              className="l2"
-              d={d2}
-              style={{
-                fill: "none",
-                stroke: "var(--ink, #111)",
-                strokeWidth: 0.9,
-                strokeLinecap: "round",
-                strokeLinejoin: "round",
-                opacity: 0.6,
               }}
             />
           </>
@@ -332,22 +351,23 @@ export function RoughBox({
             width={w ? w - 6 : "calc(100% - 6px)"}
             height={h ? h - 6 : "calc(100% - 6px)"}
             style={{ fill }}
-            stroke="var(--ink, #111)"
+            stroke="var(--ink, #111111)"
             strokeWidth="1.8"
-            rx="4"
+            rx="3"
           />
         )}
       </svg>
 
-      {/* Repeating rings */}
-      {rings === "full" && (
+      {/* Left Repeating Binder Rings (always whole count so bottom ring never clips in half) */}
+      {rings === "full" && h > 0 && (
         <i
-          className="rings"
+          className="paper-sheet__rings"
           style={{
             position: "absolute",
             left: "4px",
-            top: "24px",
-            bottom: "24px",
+            top: "50%",
+            transform: "translateY(-50%)",
+            height: `${Math.max(1, Math.floor((h - 32) / 58)) * 58}px`,
             width: "42px",
             backgroundRepeat: "repeat-y",
             backgroundSize: "42px 58px",
@@ -362,7 +382,7 @@ export function RoughBox({
 
       {typeof rings === "number" && (
         <i
-          className="rings"
+          className="paper-sheet__rings"
           style={{
             position: "absolute",
             left: "4px",
@@ -381,7 +401,7 @@ export function RoughBox({
         />
       )}
 
-      {tape === "tr" && (
+      {(tape === "tr" || tape === "both") && (
         <span
           className="tape"
           style={{
@@ -389,11 +409,11 @@ export function RoughBox({
             top: "-10px",
             right: "26px",
             width: "78px",
-            height: "28px",
-            background: "rgba(230, 207, 166, 0.92)",
+            height: "27px",
+            background: "var(--washi-tape)",
             clipPath:
-              "polygon(0 0, 3% 12%, 0 25%, 3% 38%, 0 50%, 3% 63%, 0 75%, 3% 88%, 0 100%, 100% 100%, 97% 88%, 100% 75%, 97% 63%, 100% 50%, 97% 38%, 100% 25%, 97% 12%, 100% 0)",
-            transform: "rotate(8deg)",
+              "polygon(0 0, 4% 14%, 0 28%, 4% 42%, 0 56%, 4% 70%, 0 85%, 4% 94%, 0 100%, 100% 100%, 96% 88%, 100% 74%, 96% 58%, 100% 42%, 96% 28%, 100% 14%, 96% 4%, 100% 0)",
+            transform: "rotate(7deg)",
             filter: "drop-shadow(0 1px 1px rgba(0,0,0,0.18))",
             pointerEvents: "none",
             zIndex: 20,
@@ -401,7 +421,7 @@ export function RoughBox({
           aria-hidden
         />
       )}
-      {tape === "tl" && (
+      {(tape === "tl" || tape === "both") && (
         <span
           className="tape"
           style={{
@@ -410,9 +430,9 @@ export function RoughBox({
             left: "40px",
             width: "74px",
             height: "26px",
-            background: "rgba(230, 207, 166, 0.92)",
+            background: "var(--washi-tape)",
             clipPath:
-              "polygon(0 0, 3% 12%, 0 25%, 3% 38%, 0 50%, 3% 63%, 0 75%, 3% 88%, 0 100%, 100% 100%, 97% 88%, 100% 75%, 97% 63%, 100% 50%, 97% 38%, 100% 25%, 97% 12%, 100% 0)",
+              "polygon(0 0, 4% 14%, 0 28%, 4% 42%, 0 56%, 4% 70%, 0 85%, 4% 94%, 0 100%, 100% 100%, 96% 88%, 100% 74%, 96% 58%, 100% 42%, 96% 28%, 100% 14%, 96% 4%, 100% 0)",
             transform: "rotate(-6deg)",
             filter: "drop-shadow(0 1px 1px rgba(0,0,0,0.18))",
             pointerEvents: "none",
@@ -424,7 +444,7 @@ export function RoughBox({
 
       {clip && (
         <BinderClip
-          className="clip"
+          className="paper-sheet__clip"
           style={{
             position: "absolute",
             left: clipLeft,
@@ -435,7 +455,6 @@ export function RoughBox({
         />
       )}
 
-      {/* Content wrapper */}
       <div className={`relative z-1 ${bodyClassName}`}>{children}</div>
     </div>
   );

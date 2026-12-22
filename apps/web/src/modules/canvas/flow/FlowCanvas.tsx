@@ -21,7 +21,7 @@ import {
   syntaxHighlighting,
 } from "@codemirror/language";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import {
   EditorView,
   highlightActiveLine,
@@ -32,7 +32,14 @@ import {
 import { canvasCollaboration, type CanvasDetail } from "@trace/shared";
 import { MermaidWysiwygEditor } from "@visimer/core";
 import { MermaidCanvasView } from "@visimer/dom";
-import { ArrowLeft, Workflow } from "lucide-react";
+import {
+  ArrowLeft,
+  Lock,
+  LockOpen,
+  Maximize2,
+  Minimize2,
+  Workflow,
+} from "lucide-react";
 import mermaid from "mermaid";
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
 import { UndoManager } from "yjs";
@@ -67,6 +74,8 @@ export function FlowCanvas({
 }) {
   const [joining, setJoining] = useState(!initial.pending.length);
   const [joined, setJoined] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const draft = useOfflineTextDraft({
     type: "flow",
     id: canvas.id,
@@ -101,23 +110,55 @@ export function FlowCanvas({
   }, [collaboration.room, ready, unprotected]);
   const room = joined ? collaboration.room : null;
   const denied = collaboration.status === "Access denied";
-  const readOnly =
+  const accessReadOnly =
     denied ||
     canvas.access === "viewer" ||
     status === "Access changed" ||
     Boolean(room?.readOnly) ||
     Boolean(!room && local?.state && !pending.length);
+  const readOnly = accessReadOnly || locked;
   const [diagramError, setDiagramError] = useState(false);
   const [previewSettled, setPreviewSettled] = useState(false);
   const editorMount = useRef<HTMLDivElement>(null);
   const diagramMount = useRef<HTMLDivElement>(null);
   const activeEngine = useRef<MermaidWysiwygEditor>(null);
+  const editorRef = useRef<EditorView | null>(null);
+  const diagramViewRef = useRef<MermaidCanvasView | null>(null);
+  const editCompartment = useRef(new Compartment());
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
+  const diagramErrorRef = useRef(false);
   const recovering = syncing || status === "Saving on device";
+
+  const buildEditExtensions = useEffectEvent(
+    (isReadOnly: boolean, engine: MermaidWysiwygEditor) => [
+      EditorState.readOnly.of(isReadOnly),
+      EditorView.editable.of(!isReadOnly),
+      ...(isReadOnly
+        ? []
+        : [
+            closeBrackets(),
+            autocompletion({ override: [flowCompletions] }),
+            keymap.of([
+              { key: "Tab", run: acceptCompletion },
+              indentWithTab,
+              ...closeBracketsKeymap,
+              ...(room
+                ? yUndoManagerKeymap
+                : [
+                    { key: "Mod-z", run: () => engine.undo() },
+                    { key: "Mod-Shift-z", run: () => engine.redo() },
+                    { key: "Mod-y", run: () => engine.redo() },
+                  ]),
+            ]),
+          ]),
+    ],
+  );
 
   const openEditor = useEffectEvent(
     (parent: HTMLElement, diagram: HTMLElement) => {
       const text = room?.document.getText(canvasCollaboration.text);
-      const undo = text && !readOnly ? new UndoManager(text) : undefined;
+      const undo = text && !accessReadOnly ? new UndoManager(text) : undefined;
       const code = text?.toString() ?? source;
       const engine = new MermaidWysiwygEditor({ code });
       activeEngine.current = engine;
@@ -135,8 +176,9 @@ export function FlowCanvas({
           highlightSelectionMatches(),
           indentUnit.of("    "),
           indentService.of(flowIndent),
-          EditorState.readOnly.of(readOnly),
-          EditorView.editable.of(!readOnly),
+          editCompartment.current.of(
+            buildEditExtensions(readOnlyRef.current, engine),
+          ),
           EditorView.contentAttributes.of({
             "aria-label": "Mermaid source",
             tabindex: "0",
@@ -148,30 +190,7 @@ export function FlowCanvas({
                 }),
               ]
             : []),
-          ...(readOnly
-            ? []
-            : [
-                closeBrackets(),
-                autocompletion({ override: [flowCompletions] }),
-              ]),
-          keymap.of([
-            ...(readOnly
-              ? []
-              : [
-                  { key: "Tab", run: acceptCompletion },
-                  indentWithTab,
-                  ...closeBracketsKeymap,
-                  ...(room
-                    ? yUndoManagerKeymap
-                    : [
-                        { key: "Mod-z", run: () => engine.undo() },
-                        { key: "Mod-Shift-z", run: () => engine.redo() },
-                        { key: "Mod-y", run: () => engine.redo() },
-                      ]),
-                ]),
-            ...searchKeymap,
-            ...defaultKeymap,
-          ]),
+          keymap.of([...searchKeymap, ...defaultKeymap]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) {
               engine.setCode(
@@ -182,8 +201,10 @@ export function FlowCanvas({
           }),
         ],
       });
+      editorRef.current = editor;
       const offChange = engine.on("change", ({ code, origin, edits }) => {
-        if (room && (origin === "external" || readOnly)) return;
+        if (room && (origin === "external" || readOnlyRef.current)) return;
+        if (!room && readOnlyRef.current && origin !== "external") return;
         if (origin !== "code") {
           undo?.stopCapturing();
           editor.dispatch({
@@ -195,14 +216,15 @@ export function FlowCanvas({
           });
           undo?.stopCapturing();
         }
-        if (!room && origin !== "external") actions.current?.edit(code);
+        if (!room && !readOnlyRef.current && origin !== "external")
+          actions.current?.edit(code);
       });
       const view = new MermaidCanvasView({
         editor: engine,
         container: diagram,
-        readOnly,
+        readOnly: readOnlyRef.current,
         panZoom: true,
-        accentColor: "var(--coral)",
+        accentColor: "#506522",
         mermaid: {
           initialize: mermaid.initialize,
           parse: mermaid.parse,
@@ -221,16 +243,20 @@ export function FlowCanvas({
           suppressErrorRendering: true,
         },
       });
-      let diagramReadOnly = readOnly;
+      diagramViewRef.current = view;
+      let diagramReadOnly = readOnlyRef.current;
       const offRender = view.on("render", ({ ok }) => {
+        diagramErrorRef.current = !ok;
         setDiagramError(!ok);
         setPreviewSettled(true);
-        if (diagramReadOnly !== (readOnly || !ok)) {
-          diagramReadOnly = readOnly || !ok;
+        const nextReadOnly = readOnlyRef.current || !ok;
+        if (diagramReadOnly !== nextReadOnly) {
+          diagramReadOnly = nextReadOnly;
           view.setReadOnly(diagramReadOnly);
         }
       });
       const diagramHistory = (event: KeyboardEvent) => {
+        if (readOnlyRef.current) return;
         if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
         const key = event.key.toLowerCase();
         if (key !== "z" && key !== "y") return;
@@ -250,6 +276,8 @@ export function FlowCanvas({
       return () => {
         diagram.removeEventListener("keydown", diagramHistory, true);
         activeEngine.current = null;
+        editorRef.current = null;
+        diagramViewRef.current = null;
         offRender();
         offChange();
         view.destroy();
@@ -263,27 +291,57 @@ export function FlowCanvas({
     if (editorMount.current && diagramMount.current && !denied) {
       return openEditor(editorMount.current, diagramMount.current);
     }
-  }, [denied, readOnly, room]);
+  }, [denied, accessReadOnly, room]);
+
+  // Dynamically toggle lock without resetting editor scroll or diagram pan/zoom
+  useEffect(() => {
+    const editor = editorRef.current;
+    const engine = activeEngine.current;
+    if (editor && engine) {
+      editor.dispatch({
+        effects: editCompartment.current.reconfigure(
+          buildEditExtensions(readOnly, engine),
+        ),
+      });
+    }
+    diagramViewRef.current?.setReadOnly(readOnly || diagramErrorRef.current);
+  }, [readOnly]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fullscreen]);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [fullscreen]);
 
   useEffect(() => {
     if (!room) activeEngine.current?.setCode(source, "external");
   }, [room, source]);
 
   useEffect(() => {
-    if (!cacheKey || !previewSettled || readOnly) return;
+    if (!cacheKey || !previewSettled || accessReadOnly) return;
     const cache = () =>
       void cacheCanvasPage(canvasHref(canvas.id)).catch(() => {});
     cache();
     window.addEventListener("online", cache);
     return () => window.removeEventListener("online", cache);
-  }, [cacheKey, canvas.id, previewSettled, readOnly]);
+  }, [cacheKey, canvas.id, previewSettled, accessReadOnly]);
 
   return (
     <>
       <header className={canvasStyles.toolbar}>
         <Link
           href={backHref}
-          className={canvasStyles.back}
+          className={`${canvasStyles.back} paper-btn paper-btn--white paper-btn--shadow`}
           onNavigate={(event) => {
             if (
               (unprotected.current || collaboration.unprotected.current) &&
@@ -389,16 +447,91 @@ export function FlowCanvas({
           </button>
         </div>
       )}
-      <div className={styles.panes} hidden={denied}>
-        <section className={styles.pane} aria-label="Source">
+      <div
+        className={styles.panes}
+        data-fullscreen={fullscreen}
+        hidden={denied}
+      >
+        <section
+          className={`${styles.pane} ${fullscreen ? "" : "canvas-pane"}`}
+          hidden={fullscreen}
+          aria-label="Source"
+        >
           <h2>Mermaid source</h2>
           <div
             ref={editorMount}
             className={`${styles.editor} ${canvasStyles.remoteCursors}`}
           />
         </section>
-        <section className={styles.pane} aria-label="Flowchart">
-          <h2>Flowchart</h2>
+        <section
+          className={`${styles.pane} ${fullscreen ? "" : "canvas-pane"}`}
+          aria-label="Flowchart"
+        >
+          <div className={styles.paneHeader}>
+            <div className={styles.paneTitleGroup}>
+              <h2>Flowchart</h2>
+              {locked && (
+                <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                  Locked
+                </span>
+              )}
+            </div>
+
+            <div className={styles.paneActions}>
+              {!accessReadOnly && (
+                <button
+                  type="button"
+                  aria-pressed={locked}
+                  aria-label={
+                    locked ? "Unlock canvas editing" : "Lock canvas editing"
+                  }
+                  title={
+                    locked
+                      ? "Unlock editing"
+                      : "Lock editing in editor and diagram"
+                  }
+                  onClick={() => setLocked((prev) => !prev)}
+                  className={`paper-btn h-7.5 px-2.5 text-xs ${
+                    locked ? "paper-btn--lime" : "paper-btn--white"
+                  }`}
+                >
+                  {locked ? (
+                    <Lock size={13} aria-hidden="true" />
+                  ) : (
+                    <LockOpen size={13} aria-hidden="true" />
+                  )}
+                  <span>{locked ? "Locked" : "Lock"}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                aria-pressed={fullscreen}
+                aria-label={
+                  fullscreen
+                    ? "Exit diagram full screen"
+                    : "Enter diagram full screen"
+                }
+                title={
+                  fullscreen
+                    ? "Exit full screen (Esc)"
+                    : "Full screen diagram analysis"
+                }
+                onClick={() => setFullscreen((prev) => !prev)}
+                className={`paper-btn h-7.5 px-2.5 text-xs ${
+                  fullscreen ? "paper-btn--lime" : "paper-btn--white"
+                }`}
+              >
+                {fullscreen ? (
+                  <Minimize2 size={13} aria-hidden="true" />
+                ) : (
+                  <Maximize2 size={13} aria-hidden="true" />
+                )}
+                <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
+              </button>
+            </div>
+          </div>
+
           {diagramError && (
             <p className={styles.diagramError} role="status">
               Fix the Mermaid source to resume visual editing.

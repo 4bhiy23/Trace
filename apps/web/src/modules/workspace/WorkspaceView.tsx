@@ -4,14 +4,12 @@ import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   HelpCircle,
   ArrowLeft,
-  Folder,
   MoreHorizontal,
   Pencil,
   Trash2,
 } from "lucide-react";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { WorkspaceHeader } from "./WorkspaceHeader";
-import { CreateBlankCard } from "./CreateBlankCard";
 import { FilesTable } from "./FilesTable";
 import { ProjectsTable } from "./ProjectsTable";
 import { RoughBox } from "./RoughBox";
@@ -41,6 +39,7 @@ import { forgetOfflineDraft } from "@/modules/canvas/offline-drafts";
 import {
   canEditProject,
   canWorkspace,
+  canvasRenameSchema,
   projectUpdateSchema,
   type CanvasCreateInput,
   type CanvasSummary,
@@ -448,6 +447,25 @@ export function WorkspaceView() {
     showToast(`Deleted canvas "${file.name}"`);
   };
 
+  const handleCanvasRenamed = async (file: CanvasSummary, nextName: string) => {
+    const parsed = canvasRenameSchema.safeParse({ name: nextName });
+    if (!parsed.success || parsed.data.name === file.name) return;
+    try {
+      const updated = await canvasApi.rename(file.id, {
+        name: parsed.data.name,
+      });
+      const queryKey = ["canvases", updated.projectId];
+      queryClient.setQueryData<CanvasSummary[]>(queryKey, (files) =>
+        files?.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      void queryClient.invalidateQueries({ queryKey });
+      showToast(`Renamed canvas to "${updated.name}"`);
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Could not rename canvas");
+      throw err;
+    }
+  };
+
   const handleCreateProject = ({
     name,
   }: {
@@ -552,132 +570,7 @@ export function WorkspaceView() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#FFFEFC] dark:bg-[#0c0d0e] text-black dark:text-white transition-colors duration-200 font-brand-sans">
-      {/* SVG filter for organic wobbly paper buttons */}
-      <svg
-        width="0"
-        height="0"
-        className="absolute pointer-events-none"
-        aria-hidden="true"
-      >
-        <defs>
-          <filter id="pbtn-r1" x="-8%" y="-12%" width="116%" height="124%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.045 0.07"
-              numOctaves="3"
-              seed="3"
-              result="n"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="n"
-              scale="4.5"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-          <filter id="pbtn-r2" x="-8%" y="-12%" width="116%" height="124%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.05 0.08"
-              numOctaves="3"
-              seed="11"
-              result="n"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="n"
-              scale="5"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
-      </svg>
-
-      {/* Scoped styles for paper button prototype */}
-      <style>{`
-        .paper-btn {
-          position: relative;
-          isolation: isolate;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          --fill: #faf7f2;
-          --ink: #111111;
-          color: var(--ink);
-          cursor: pointer;
-          border: 0;
-          background: transparent;
-          transition: transform 0.08s ease, opacity 0.15s ease;
-        }
-        .paper-btn::before {
-          content: "";
-          position: absolute;
-          inset: 0;
-          z-index: -1;
-          background: var(--fill);
-          border: 2px solid var(--ink);
-          border-radius: 2px;
-          filter: url(#pbtn-r1);
-          pointer-events: none;
-        }
-        .paper-btn:hover {
-          opacity: 0.94;
-        }
-        .paper-btn:active {
-          transform: translate(1px, 1.5px);
-        }
-        .paper-btn--lime {
-          --fill: #e9ffa3;
-        }
-        .paper-btn--paper {
-          --fill: #faf7f2;
-        }
-        .paper-btn--help {
-          --fill: #ffffff;
-        }
-        .paper-btn--help:hover {
-          --fill: #e9ffa3;
-        }
-        .paper-btn--shadow {
-          --sx: 3.5px;
-          --sy: 4.5px;
-        }
-        .paper-btn--shadow::after {
-          content: "";
-          position: absolute;
-          inset: 0;
-          z-index: -2;
-          background: var(--ink);
-          border-radius: 2px;
-          transform: translate(var(--sx), var(--sy));
-          filter: url(#pbtn-r2);
-          pointer-events: none;
-        }
-        .paper-btn--shadow:active {
-          transform: translate(2px, 2.5px);
-          --sx: 1.5px;
-          --sy: 2px;
-        }
-        .dark .paper-btn--paper {
-          --fill: #1e1e22;
-          --ink: #ffffff;
-        }
-        .dark .paper-btn--lime {
-          --ink: #111111;
-        }
-        .dark .paper-btn--help {
-          --fill: #18191c;
-          --ink: #ffffff;
-        }
-        .dark .paper-btn--help:hover {
-          --fill: #e9ffa3;
-          --ink: #111111;
-        }
-      `}</style>
-
+    <div className="flex h-screen w-screen overflow-hidden bg-[var(--paper-desk)] text-[var(--ink)] transition-colors duration-200 font-brand-sans">
       {/* Left Sidebar */}
       <WorkspaceSidebar
         currentView={currentView}
@@ -725,43 +618,54 @@ export function WorkspaceView() {
               />
             ) : (
               <>
-                {/* Project Header Banner when a project is chosen (§12 & §13) */}
+                {/* Project Header when a project is chosen */}
                 {selectedProject && (
-                  <div className="relative pt-2 pb-1">
+                  <div className="relative pt-1">
                     <RoughBox
                       seed={9}
-                      fill="#ffffff"
-                      amp={1.25}
+                      fill="var(--paper-sheet)"
+                      amp={1.35}
                       rings="none"
                       tape="none"
-                      shadow={false}
+                      ruled={false}
+                      shadow="drop-shadow(3px 4px 0 rgba(21,20,15,0.12))"
                       className="w-full"
                     >
-                      <div className="py-5 px-6 mr-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-4 min-w-0">
-                          {/* Big Lime Folder Box */}
-                          <div className="w-14 h-14 sm:w-16 sm:h-16 border-2 border-black bg-[#E9FFA3] text-black flex items-center justify-center shrink-0 rounded-[4px] paper-texture-wash">
-                            <Folder className="w-7 h-7 sm:w-8 sm:h-8 stroke-[2.2]" />
+                      <div className="flex flex-col justify-between gap-4 px-5 py-4 sm:flex-row sm:items-center sm:px-6">
+                        <div className="min-w-0">
+                          <div className="mb-1 flex items-center gap-1.5 font-mono text-[11px] text-[var(--ink-mute)]">
+                            <button
+                              type="button"
+                              onClick={() => handleSelectView("dashboard")}
+                              className="inline-flex cursor-pointer items-center gap-1 hover:text-[var(--ink)] hover:underline"
+                            >
+                              <ArrowLeft className="h-3 w-3 stroke-[2.4]" />
+                              <span>Projects</span>
+                            </button>
+                            <span aria-hidden="true">/</span>
+                            <span className="truncate">
+                              {selectedProject.archivedAt
+                                ? "Archived"
+                                : "Active"}
+                            </span>
                           </div>
 
-                          <div className="min-w-0">
-                            <h1 className="font-brand-sans font-bold text-2xl sm:text-3xl text-black tracking-tight truncate">
-                              {selectedProject.name}
-                            </h1>
-                            {selectedProject.description && (
-                              <p className="font-brand-sans text-xs sm:text-sm text-[#636363] mt-0.5 truncate">
-                                {selectedProject.description}
-                              </p>
-                            )}
-                          </div>
+                          <h1 className="font-notebook-title truncate text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl">
+                            {selectedProject.name}
+                          </h1>
+                          {selectedProject.description && (
+                            <p className="mt-1 truncate font-mono text-xs text-[var(--ink-mute)]">
+                              {selectedProject.description}
+                            </p>
+                          )}
                         </div>
 
-                        <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-center">
+                        <div className="flex shrink-0 items-center gap-2 self-start sm:self-center">
                           {isOwnerOrAdmin && (
                             <Button
                               type="button"
                               variant="outline"
-                              className="rounded-sm"
+                              size="sm"
                               onClick={() =>
                                 openRename({
                                   kind: "project",
@@ -771,10 +675,9 @@ export function WorkspaceView() {
                               }
                             >
                               <Pencil aria-hidden="true" />
-                              Rename project
+                              Rename
                             </Button>
                           )}
-                          {/* 3-dots actions button (Owner & Admin only) */}
                           {isOwnerOrAdmin && !selectedProject.archivedAt && (
                             <div className="relative">
                               <button
@@ -785,9 +688,9 @@ export function WorkspaceView() {
                                     !isProjectHeaderMenuOpen,
                                   )
                                 }
-                                className="paper-btn paper-btn--paper w-9 h-9 text-black flex items-center justify-center cursor-pointer select-none"
+                                className="paper-btn paper-btn--white paper-btn--shadow flex h-8 w-8 cursor-pointer items-center justify-center p-0 select-none"
                               >
-                                <MoreHorizontal className="w-4 h-4 stroke-[2.2]" />
+                                <MoreHorizontal className="h-4 w-4 stroke-[2.2]" />
                               </button>
 
                               {isProjectHeaderMenuOpen && (
@@ -799,7 +702,7 @@ export function WorkspaceView() {
                                     }
                                   />
                                   <div
-                                    className="absolute right-0 top-full mt-1.5 z-50 w-44 bg-white dark:bg-[#18191c] border-2 border-black p-1.5 text-xs animate-in fade-in-50 duration-150 rounded-[2px]"
+                                    className="paper-box paper-box--notepad paper-box--shadow absolute top-full right-0 z-50 mt-2 w-48 p-1.5 text-xs animate-in fade-in-50 duration-150"
                                     onClick={(e) => e.stopPropagation()}
                                   >
                                     <button
@@ -811,9 +714,9 @@ export function WorkspaceView() {
                                         );
                                         handleSelectView("dashboard");
                                       }}
-                                      className="w-full flex items-center gap-2 px-2.5 py-1.5 text-left font-semibold text-[#E5484D] hover:bg-[#E5484D]/10 cursor-pointer font-sans rounded-[2px]"
+                                      className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--danger-ink)] hover:bg-[var(--danger-fill)]"
                                     >
-                                      <Trash2 className="w-3.5 h-3.5 stroke-[2]" />
+                                      <Trash2 className="h-3.5 w-3.5 stroke-[2]" />
                                       <span>Archive Project</span>
                                     </button>
                                   </div>
@@ -821,91 +724,83 @@ export function WorkspaceView() {
                               )}
                             </div>
                           )}
-
-                          {/* Back to Projects Button */}
-                          <button
-                            type="button"
-                            onClick={() => handleSelectView("dashboard")}
-                            className="paper-btn paper-btn--lime px-4 py-2 font-brand-sans font-bold text-xs flex items-center gap-2 cursor-pointer select-none"
-                          >
-                            <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
-                            <span>Back to Projects</span>
-                          </button>
                         </div>
                       </div>
                     </RoughBox>
                   </div>
                 )}
 
-                {/* "Create a Project" Hero Card on Dashboard - Owner & Admin only */}
-                {!selectedProject && !isArchivedView && isOwnerOrAdmin && (
-                  <CreateBlankCard
-                    title="Create a Project"
-                    subtitle="Organize canvases, specs and your work"
-                    onClick={() => setIsCreateProjectModalOpen(true)}
-                  />
-                )}
-
-                {/* "Create a Blank File" Hero Card on Project Page (§13.2) */}
-                {canCreateInProject && (
-                  <CreateBlankCard
-                    title="New Canvas"
-                    subtitle="Infinite drafting canvas & specs"
-                    tag="BLANK CANVAS"
-                    punchedHoles={true}
-                    onClick={() => setIsNewFileModalOpen(true)}
-                  />
-                )}
-
-                {/* Section Header: [01] PROJECT FILES • 4 ITEMS --- sparks */}
-                <div className="py-2">
-                  <div className="section-head flex items-center gap-3">
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <span className="px-1.5 py-0.5 bg-[#E9FFA3] text-black border border-black font-mono text-xs font-bold rounded-[2px]">
+                {/* Clean Editorial Section Header & Sort Controls */}
+                <div className="pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex shrink-0 items-baseline gap-2">
+                      <h2 className="font-notebook-title text-lg font-bold text-[var(--ink)]">
                         {selectedProject
-                          ? String(filteredAndSortedFiles.length).padStart(
-                              2,
-                              "0",
-                            )
-                          : String(filteredProjects.length).padStart(2, "0")}
-                      </span>
-                      <span className="font-mono font-bold text-xs uppercase tracking-[0.5px] text-black dark:text-white">
-                        {selectedProject
-                          ? `PROJECT FILES • ${filteredAndSortedFiles.length} ${filteredAndSortedFiles.length === 1 ? "ITEM" : "ITEMS"}`
+                          ? "Canvases"
                           : isArchivedView
-                            ? "ARCHIVED DIRECTORY • SOFT-DELETED PROJECTS"
-                            : "PROJECTS DIRECTORY • ACTIVE REPOSITORY"}
+                            ? "Archived projects"
+                            : "Projects"}
+                      </h2>
+                      <span className="font-mono text-xs text-[var(--ink-mute)] tabular-nums">
+                        (
+                        {selectedProject
+                          ? filteredAndSortedFiles.length
+                          : filteredProjects.length}
+                        )
                       </span>
                     </div>
 
-                    <div className="rule flex-1 border-t-[1.5px] border-dashed border-[#DAD1C5] dark:border-white/20" />
+                    <div className="hidden min-w-6 flex-1 border-t border-[var(--ink)]/15 sm:block" />
 
-                    {!selectedProject && (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-mono font-bold text-xs text-black/80 dark:text-white/80 uppercase tracking-[0.35px]">
-                          {isArchivedView
-                            ? `${String(filteredProjects.length).padStart(2, "0")} / ${String(archivedProjects.length).padStart(2, "0")} ARCHIVED`
-                            : `${String(filteredProjects.length).padStart(2, "0")} / ${String(activeProjects.length).padStart(2, "0")} PROJECTS`}
+                    {selectedProject && filteredAndSortedFiles.length > 1 && (
+                      <div
+                        className="flex items-center gap-1 font-mono text-[11px]"
+                        role="group"
+                        aria-label="Sort canvases"
+                      >
+                        <span className="mr-1 text-[var(--ink-faint)]">
+                          Sort:
                         </span>
+                        {(
+                          [
+                            { id: "edited", label: "Edited" },
+                            { id: "created", label: "Created" },
+                            { id: "name", label: "Name" },
+                            { id: "type", label: "Type" },
+                          ] as { id: SortField; label: string }[]
+                        ).map((opt) => {
+                          const active = sortField === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => handleSort(opt.id)}
+                              className={
+                                active
+                                  ? "paper-box paper-box--sm paper-box--cream cursor-pointer px-2 py-0.5 font-bold text-[var(--ink)]"
+                                  : "cursor-pointer px-1.5 py-0.5 text-[var(--ink-mute)] hover:text-[var(--ink)]"
+                              }
+                            >
+                              {opt.label}
+                              {active && (
+                                <span className="ml-1">
+                                  {sortDirection === "asc" ? "↑" : "↓"}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
 
-                    {/* 3 Doodle Spark Rays on the Right (§13.3) */}
-                    <svg
-                      width="20"
-                      height="20"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="#000"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      className="text-black dark:text-white shrink-0"
-                      aria-hidden="true"
-                    >
-                      <line x1="4" y1="4" x2="16" y2="1" />
-                      <line x1="2" y1="10" x2="18" y2="10" />
-                      <line x1="4" y1="16" x2="16" y2="19" />
-                    </svg>
+                    {!selectedProject && searchQuery.trim() !== "" && (
+                      <span className="shrink-0 font-mono text-xs text-[var(--ink-mute)] tabular-nums">
+                        Showing {filteredProjects.length} of{" "}
+                        {isArchivedView
+                          ? archivedProjects.length
+                          : activeProjects.length}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -935,10 +830,7 @@ export function WorkspaceView() {
                         canManageCanvases ? handleCanvasDeleted : undefined
                       }
                       onRenameCanvas={
-                        canManageCanvases
-                          ? ({ id, name }) =>
-                              openRename({ kind: "canvas", id, name })
-                          : undefined
+                        canManageCanvases ? handleCanvasRenamed : undefined
                       }
                       onOpenNewFileModal={
                         canCreateInProject
@@ -1062,7 +954,7 @@ export function WorkspaceView() {
               }
             }}
           >
-            <label className="grid gap-1.5 font-medium">
+            <label className="grid gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
               New name
               <Input
                 value={newName}
@@ -1075,11 +967,14 @@ export function WorkspaceView() {
               />
             </label>
             {rename.isError && (
-              <p role="alert" className="text-red-700 dark:text-red-300">
+              <p
+                role="alert"
+                className="paper-box paper-box--sm paper-box--danger px-3 py-2 font-mono text-xs font-bold"
+              >
                 {rename.error.message}
               </p>
             )}
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2.5 border-t border-dashed border-[var(--ink)]/25 pt-3">
               <Button
                 type="button"
                 variant="outline"
@@ -1127,7 +1022,7 @@ export function WorkspaceView() {
 
       {/* Action Toast */}
       {toastMessage && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 bg-black text-[#E9FFA3] border-2 border-black text-xs font-roboto-mono font-bold shadow-[4px_4px_0px_0px_rgba(0,0,0,0.3)] animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
+        <div className="paper-box paper-box--ink paper-box--shadow fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 text-xs font-mono font-bold animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
           {toastMessage}
         </div>
       )}

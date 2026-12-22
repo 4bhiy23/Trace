@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { Search, Shield, UserPlus } from "lucide-react";
+import { Search, Shield, UserPlus, Users, ChevronDown } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { inviteRoleSchema, type InviteRole } from "@trace/shared";
 import { Button } from "@/components/ui/button";
@@ -103,64 +103,77 @@ export function InviteModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent
-        initialFocus={title}
-        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-lg border-2 border-[#24211c] bg-[#faf5ec] p-0 text-[#24211c] shadow-xl sm:max-w-xl dark:border-[#686359] dark:bg-[#23221f] dark:text-[#faf5ec]"
-      >
-        <header className="border-b border-black/15 bg-[#f1e8d8] px-4 py-4 pr-12 sm:px-6 sm:pr-12 dark:border-white/15 dark:bg-[#2e2b25]">
-          <DialogTitle
-            ref={title}
-            tabIndex={-1}
-            className="font-brand-sans text-xl font-bold leading-tight outline-none"
-          >
-            Workspace people
-          </DialogTitle>
-          <DialogDescription className="mt-1 wrap-anywhere text-sm text-[#595146] dark:text-[#d0c4b1]">
-            {workspaceName || "Workspace"}
-          </DialogDescription>
+      <DialogContent initialFocus={title} className="sm:max-w-xl">
+        <header className="flex items-start gap-3.5 border-b border-dashed border-[var(--ink)]/35 pr-10 pb-4">
+          <div className="paper-box paper-box--lime paper-box--shadow flex h-11 w-11 shrink-0 items-center justify-center">
+            <Users className="h-5 w-5 stroke-[2.2]" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-mono text-[10.5px] font-bold uppercase tracking-[0.18em] text-[var(--ink-mute)]">
+              DIRECTORY &amp; INVITES
+            </p>
+            <DialogTitle
+              ref={title}
+              tabIndex={-1}
+              className="font-notebook-title text-2xl leading-tight font-bold outline-none"
+            >
+              Workspace people
+            </DialogTitle>
+            <DialogDescription className="mt-0.5 wrap-anywhere">
+              {workspaceName || "Workspace"}
+            </DialogDescription>
+          </div>
         </header>
 
-        <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
+        <div className="max-h-[calc(100dvh-14rem)] min-h-0 space-y-5 overflow-y-auto overscroll-contain pr-1">
           <section aria-labelledby="workspace-members-heading">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h3 id="workspace-members-heading" className="font-semibold">
+              <h3
+                id="workspace-members-heading"
+                className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--ink)]"
+              >
                 Members{" "}
                 {membersQuery.data && (
-                  <span className="ml-1 text-xs tabular-nums opacity-70">
+                  <span className="ml-1 tabular-nums opacity-70">
                     ({members.length})
                   </span>
                 )}
               </h3>
               {!canChangeMemberRoles && (
-                <p className="text-xs text-[#595146] dark:text-[#d0c4b1]">
+                <p className="font-mono text-[11px] text-[var(--ink-mute)]">
                   The workspace owner can change roles.
                 </p>
               )}
             </div>
 
             {membersQuery.isPending ? (
-              <p role="status" className="py-4">
+              <p role="status" className="py-4 font-mono text-xs">
                 Loading members…
               </p>
             ) : membersQuery.isError && !membersQuery.data ? (
               <div className="flex flex-wrap items-center gap-3 py-2">
-                <p role="alert">Could not load workspace members.</p>
+                <p role="alert" className="font-mono text-xs">
+                  Could not load workspace members.
+                </p>
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   onClick={() => void membersQuery.refetch()}
                 >
                   Retry
                 </Button>
               </div>
             ) : members.length === 0 ? (
-              <p className="py-4">There are no members to show.</p>
+              <p className="py-4 font-mono text-xs">
+                There are no members to show.
+              </p>
             ) : (
               <>
                 <div className="relative mb-3">
                   <Search
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 opacity-70"
+                    className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 opacity-70"
                   />
                   <Input
                     type="search"
@@ -168,15 +181,15 @@ export function InviteModal({
                     placeholder="Search by name, email, or role"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    className="h-10 rounded-md bg-white pl-9 dark:bg-black/20"
+                    className="h-9.5 pl-9"
                   />
                 </div>
                 {visibleMembers.length === 0 ? (
-                  <p role="status" className="py-4">
+                  <p role="status" className="py-4 font-mono text-xs">
                     No members match your search.
                   </p>
                 ) : (
-                  <ul className="divide-y divide-black/10 rounded-md border border-black/15 bg-white/75 dark:divide-white/10 dark:border-white/15 dark:bg-black/15">
+                  <ul className="space-y-2">
                     {visibleMembers.map((member) => {
                       const name = member.name || member.email;
                       const canEditRole =
@@ -184,34 +197,43 @@ export function InviteModal({
                       const isReviewing =
                         canEditRole && roleChange?.userId === member.userId;
                       return (
-                        <li key={member.userId} className="px-3 py-3">
+                        <li
+                          key={member.userId}
+                          className="paper-box paper-box--white px-3.5 py-2.5"
+                        >
                           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:flex">
                             <div
                               className={`flex min-w-0 flex-1 items-center gap-2.5 ${canEditRole ? "row-span-2" : ""}`}
                             >
                               <span
                                 aria-hidden="true"
-                                className="grid size-8 shrink-0 place-items-center rounded-full bg-[#27241f] text-xs font-bold text-[#e9ffa3]"
+                                className="grid size-8 shrink-0 place-items-center rounded-full border-2 border-[#111111] bg-[#111111] font-mono text-xs font-bold text-[#e9ffa3]"
                               >
                                 {name.slice(0, 2).toUpperCase()}
                               </span>
                               <div className="min-w-0">
-                                <p className="wrap-anywhere font-semibold">
+                                <p className="font-notebook-title wrap-anywhere text-sm font-bold">
                                   {name}{" "}
                                   {member.userId === currentUserId && (
-                                    <span className="text-xs font-normal opacity-75">
+                                    <span className="font-mono text-[11px] font-normal opacity-75">
                                       (you)
                                     </span>
                                   )}
                                 </p>
                                 {member.name && (
-                                  <p className="wrap-anywhere text-xs text-[#595146] dark:text-[#d0c4b1]">
+                                  <p className="wrap-anywhere font-mono text-[11px] text-[var(--ink-mute)]">
                                     {member.email}
                                   </p>
                                 )}
                               </div>
                             </div>
-                            <span className="justify-self-end rounded border border-black/15 bg-[#f1e8d8] px-2 py-1 text-xs font-semibold capitalize text-[#24211c] dark:border-white/15 dark:bg-[#3a3429] dark:text-[#faf5ec]">
+                            <span
+                              className={`paper-box paper-box--sm justify-self-end px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase ${
+                                member.role === "owner"
+                                  ? "paper-box--lime"
+                                  : "paper-box--tan"
+                              }`}
+                            >
                               {member.role}
                             </span>
                             {canEditRole && (
@@ -219,6 +241,7 @@ export function InviteModal({
                                 ref={isReviewing ? roleButton : undefined}
                                 type="button"
                                 variant="ghost"
+                                size="xs"
                                 aria-label={`Change role for ${name}`}
                                 aria-expanded={isReviewing}
                                 aria-disabled={roleMutation.isPending}
@@ -237,26 +260,26 @@ export function InviteModal({
                                         },
                                   );
                                 }}
-                                className="min-h-9 justify-self-end rounded-md px-2 aria-disabled:opacity-50"
+                                className="justify-self-end"
                               >
                                 Change role
                               </Button>
                             )}
                           </div>
                           {isReviewing && (
-                            <div className="mt-3 rounded-md border border-black/15 bg-[#f7f0e3] p-3 dark:border-white/15 dark:bg-[#302b23]">
-                              <p className="font-semibold">
+                            <div className="paper-box paper-box--cream mt-3 p-3">
+                              <p className="font-notebook-title text-sm font-bold">
                                 {roleChange.role === "admin"
                                   ? "Make admin"
                                   : "Make member"}
                               </p>
-                              <p className="mt-1 text-xs text-[#595146] dark:text-[#d0c4b1]">
+                              <p className="mt-1 font-mono text-xs text-[var(--ink-mute)]">
                                 {roleDescription[roleChange.role]}
                               </p>
                               {roleMutation.isError && (
                                 <p
                                   role="alert"
-                                  className="mt-2 text-sm text-red-800 dark:text-red-300"
+                                  className="paper-box paper-box--sm paper-box--danger mt-2 px-2.5 py-1.5 font-mono text-xs font-bold"
                                 >
                                   {roleMutation.error.message}
                                 </p>
@@ -265,24 +288,24 @@ export function InviteModal({
                                 <Button
                                   type="button"
                                   variant="outline"
+                                  size="sm"
                                   disabled={roleMutation.isPending}
                                   onClick={() => {
                                     roleMutation.reset();
                                     closeRoleChange();
                                   }}
-                                  className="min-h-9 rounded-md"
                                 >
                                   Cancel
                                 </Button>
                                 <Button
                                   type="button"
+                                  size="sm"
                                   disabled={roleMutation.isPending}
                                   onClick={() =>
                                     roleMutation.mutate(roleChange, {
                                       onSuccess: closeRoleChange,
                                     })
                                   }
-                                  className="min-h-9 rounded-md border-[#24211c] bg-[#e9ffa3] text-[#24211c] shadow-none hover:bg-[#ddf58f]"
                                 >
                                   {roleMutation.isPending
                                     ? "Saving…"
@@ -300,7 +323,7 @@ export function InviteModal({
             )}
 
             {roleMutation.isSuccess && (
-              <p role="status" className="mt-2 text-sm">
+              <p role="status" className="mt-2 font-mono text-xs font-bold">
                 {roleMutation.data.name || roleMutation.data.email} is now{" "}
                 {roleMutation.data.role === "admin" ? "an admin" : "a member"}.
               </p>
@@ -310,18 +333,18 @@ export function InviteModal({
           {canInviteMembers && (
             <section
               aria-labelledby="invite-member-heading"
-              className="border-t border-black/15 pt-4 dark:border-white/15"
+              className="border-t border-dashed border-[var(--ink)]/30 pt-4"
             >
               <h3
                 id="invite-member-heading"
-                className="flex items-center gap-2 font-semibold"
+                className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider"
               >
                 <UserPlus aria-hidden="true" className="size-4" />
                 Invite by email
               </h3>
               <form onSubmit={handleInvite} className="mt-3">
                 <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-                  <label className="grid min-w-0 gap-1 text-xs font-semibold">
+                  <label className="grid min-w-0 gap-1.5 font-mono text-xs font-bold uppercase tracking-wider">
                     Email address
                     <Input
                       type="email"
@@ -330,26 +353,29 @@ export function InviteModal({
                       onChange={(event) => setEmail(event.target.value)}
                       disabled={inviteMutation.isPending}
                       required
-                      className="h-10 rounded-md bg-white font-normal dark:bg-black/20"
+                      className="h-9.5"
                     />
                   </label>
                   {canChangeMemberRoles && (
-                    <label className="grid gap-1 text-xs font-semibold">
+                    <label className="grid gap-1.5 font-mono text-xs font-bold uppercase tracking-wider">
                       Workspace role
-                      <select
-                        value={selectedInviteRole}
-                        disabled={inviteMutation.isPending}
-                        onChange={(event) =>
-                          setInviteRole(
-                            inviteRoleSchema.parse(event.target.value),
-                          )
-                        }
-                        aria-describedby="invite-role-description"
-                        className="h-10 rounded-md border border-input bg-white px-2 text-sm font-normal focus-visible:ring-2 focus-visible:ring-ring dark:bg-[#2e2b25]"
-                      >
-                        <option value="member">Member</option>
-                        <option value="admin">Admin</option>
-                      </select>
+                      <div className="paper-box paper-box--white relative flex h-9.5 items-center pr-7 pl-3">
+                        <select
+                          value={selectedInviteRole}
+                          disabled={inviteMutation.isPending}
+                          onChange={(event) =>
+                            setInviteRole(
+                              inviteRoleSchema.parse(event.target.value),
+                            )
+                          }
+                          aria-describedby="invite-role-description"
+                          className="w-full cursor-pointer appearance-none bg-transparent font-mono text-xs font-bold text-[var(--ink)] outline-none"
+                        >
+                          <option value="member">Member</option>
+                          <option value="admin">Admin</option>
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 stroke-[2.4]" />
+                      </div>
                     </label>
                   )}
                   <Button
@@ -357,14 +383,14 @@ export function InviteModal({
                     disabled={
                       inviteMutation.isPending || !email.trim() || !workspaceId
                     }
-                    className="h-10 rounded-md border-[#24211c] bg-[#e9ffa3] text-[#24211c] shadow-none hover:bg-[#ddf58f]"
+                    className="h-9.5"
                   >
                     {inviteMutation.isPending ? "Sending…" : "Send invite"}
                   </Button>
                 </div>
                 <p
                   id="invite-role-description"
-                  className="mt-2 flex items-start gap-1.5 text-xs text-[#595146] dark:text-[#d0c4b1]"
+                  className="mt-2.5 flex items-start gap-1.5 font-mono text-[11px] text-[var(--ink-mute)]"
                 >
                   <Shield aria-hidden="true" className="size-3.5 shrink-0" />
                   {selectedInviteRole === "admin" ? "Admin" : "Member"} ·{" "}
@@ -373,13 +399,16 @@ export function InviteModal({
                 {inviteMutation.isError && (
                   <p
                     role="alert"
-                    className="mt-2 text-sm text-red-800 dark:text-red-300"
+                    className="paper-box paper-box--sm paper-box--danger mt-2.5 px-3 py-2 font-mono text-xs font-bold"
                   >
                     {inviteMutation.error.message}
                   </p>
                 )}
                 {inviteMutation.isSuccess && (
-                  <p role="status" className="mt-2 text-sm">
+                  <p
+                    role="status"
+                    className="paper-box paper-box--sm paper-box--lime mt-2.5 px-3 py-2 font-mono text-xs font-bold"
+                  >
                     Invitation sent to {inviteMutation.variables.email}.
                   </p>
                 )}

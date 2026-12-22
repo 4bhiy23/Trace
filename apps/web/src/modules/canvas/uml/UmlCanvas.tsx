@@ -1,11 +1,18 @@
 "use client";
 
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { MermaidWysiwygEditor } from "@visimer/core";
 import { MermaidCanvasView } from "@visimer/dom";
-import { ArrowLeft, Boxes } from "lucide-react";
+import {
+  ArrowLeft,
+  Boxes,
+  Lock,
+  LockOpen,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
 import mermaid from "mermaid";
 import Link from "next/link";
 import {
@@ -59,6 +66,8 @@ export function UmlCanvas({
   const diagramHeader = isClass ? "classDiagram" : "sequenceDiagram";
   const [joining, setJoining] = useState(!initial.pending.length);
   const [joined, setJoined] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const {
     actions,
     conflict,
@@ -89,24 +98,52 @@ export function UmlCanvas({
   }, [collaboration.room, joined, ready, unprotected]);
   const room = joined ? collaboration.room : null;
   const denied = collaboration.status === "Access denied";
-  const readOnly =
+  const accessReadOnly =
     denied ||
     canvas.access === "viewer" ||
     status === "Access changed" ||
     Boolean(room?.readOnly) ||
     Boolean(!room && local?.state && !pending.length);
+  const readOnly = accessReadOnly || locked;
   const saving = syncing || status === "Saving on device";
   const editorMount = useRef<HTMLDivElement>(null);
   const diagramMount = useRef<HTMLDivElement>(null);
   const activeEngine = useRef<MermaidWysiwygEditor>(null);
+  const editorRef = useRef<EditorView | null>(null);
+  const diagramRef = useRef<MermaidCanvasView | null>(null);
+  const editCompartment = useRef(new Compartment());
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
+  const previewOkRef = useRef(false);
   const [preview, setPreview] = useState<"loading" | "ready" | "invalid">(
     "loading",
+  );
+
+  const buildEditExtensions = useEffectEvent(
+    (isReadOnly: boolean, engine: MermaidWysiwygEditor) => [
+      EditorState.readOnly.of(isReadOnly),
+      EditorView.editable.of(!isReadOnly),
+      keymap.of(
+        isReadOnly
+          ? []
+          : [
+              indentWithTab,
+              ...(room
+                ? yUndoManagerKeymap
+                : [
+                    { key: "Mod-z", run: () => engine.undo() },
+                    { key: "Mod-Shift-z", run: () => engine.redo() },
+                    { key: "Mod-y", run: () => engine.redo() },
+                  ]),
+            ],
+      ),
+    ],
   );
 
   const mountEditor = useEffectEvent(
     (parent: HTMLElement, container: HTMLElement) => {
       const text = room?.document.getText(canvasCollaboration.text);
-      const undo = text && !readOnly ? new UndoManager(text) : undefined;
+      const undo = text && !accessReadOnly ? new UndoManager(text) : undefined;
       const code = text?.toString() ?? source;
       const engine = new MermaidWysiwygEditor({ code });
       activeEngine.current = engine;
@@ -115,8 +152,9 @@ export function UmlCanvas({
         doc: code,
         extensions: [
           EditorState.lineSeparator.of("\n"),
-          EditorState.readOnly.of(readOnly),
-          EditorView.editable.of(!readOnly),
+          editCompartment.current.of(
+            buildEditExtensions(readOnlyRef.current, engine),
+          ),
           EditorView.contentAttributes.of({
             "aria-label": `Mermaid ${subtype} source`,
             tabindex: "0",
@@ -129,21 +167,7 @@ export function UmlCanvas({
                 }),
               ]
             : []),
-          keymap.of([
-            ...(readOnly
-              ? []
-              : [
-                  indentWithTab,
-                  ...(room
-                    ? yUndoManagerKeymap
-                    : [
-                        { key: "Mod-z", run: () => engine.undo() },
-                        { key: "Mod-Shift-z", run: () => engine.redo() },
-                        { key: "Mod-y", run: () => engine.redo() },
-                      ]),
-                ]),
-            ...defaultKeymap,
-          ]),
+          keymap.of(defaultKeymap),
           EditorView.updateListener.of((update) => {
             if (update.docChanged)
               engine.setCode(
@@ -153,8 +177,10 @@ export function UmlCanvas({
           }),
         ],
       });
+      editorRef.current = editor;
       const offChange = engine.on("change", ({ code, origin, edits }) => {
-        if (room && (origin === "external" || readOnly)) return;
+        if (room && (origin === "external" || readOnlyRef.current)) return;
+        if (!room && readOnlyRef.current && origin !== "external") return;
         if (origin !== "code") {
           undo?.stopCapturing();
           editor.dispatch({
@@ -166,7 +192,7 @@ export function UmlCanvas({
           });
           undo?.stopCapturing();
         }
-        if (!room && !readOnly && origin !== "external")
+        if (!room && !readOnlyRef.current && origin !== "external")
           actions.current?.edit(code);
       });
       const diagram = new MermaidCanvasView({
@@ -174,7 +200,7 @@ export function UmlCanvas({
         container,
         readOnly: true,
         panZoom: true,
-        accentColor: "var(--coral)",
+        accentColor: "#506522",
         mermaid: {
           initialize: mermaid.initialize,
           parse: mermaid.parse,
@@ -193,19 +219,19 @@ export function UmlCanvas({
           suppressErrorRendering: true,
         },
       });
-      const stopPreview = readOnly
-        ? undefined
-        : previewUmlBoxResizing(container, subtype);
+      diagramRef.current = diagram;
       let diagramReadOnly = true;
       const offRender = diagram.on("render", ({ ok }) => {
+        previewOkRef.current = ok;
         setPreview(ok ? "ready" : "invalid");
-        const nextReadOnly = readOnly || !ok;
+        const nextReadOnly = readOnlyRef.current || !ok;
         if (diagramReadOnly !== nextReadOnly) {
           diagramReadOnly = nextReadOnly;
           diagram.setReadOnly(nextReadOnly);
         }
       });
       const diagramHistory = (event: KeyboardEvent) => {
+        if (readOnlyRef.current) return;
         const key = event.key.toLowerCase();
         if (
           !(event.metaKey || event.ctrlKey) ||
@@ -228,9 +254,10 @@ export function UmlCanvas({
       return () => {
         container.removeEventListener("keydown", diagramHistory, true);
         activeEngine.current = null;
+        editorRef.current = null;
+        diagramRef.current = null;
         offRender();
         offChange();
-        stopPreview?.();
         diagram.destroy();
         editor.destroy();
         undo?.destroy();
@@ -241,20 +268,55 @@ export function UmlCanvas({
   useEffect(() => {
     if (!denied && editorMount.current && diagramMount.current)
       return mountEditor(editorMount.current, diagramMount.current);
-  }, [denied, readOnly, room, subtype]);
+  }, [denied, accessReadOnly, room, subtype]);
+
+  // Dynamically reconfigure lock/readOnly without resetting zoom/pan or editor state
+  useEffect(() => {
+    const editor = editorRef.current;
+    const engine = activeEngine.current;
+    if (editor && engine) {
+      editor.dispatch({
+        effects: editCompartment.current.reconfigure(
+          buildEditExtensions(readOnly, engine),
+        ),
+      });
+    }
+    diagramRef.current?.setReadOnly(readOnly || !previewOkRef.current);
+  }, [readOnly]);
+
+  useEffect(() => {
+    if (denied || readOnly || !diagramMount.current) return;
+    return previewUmlBoxResizing(diagramMount.current, subtype);
+  }, [denied, readOnly, subtype]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fullscreen]);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [fullscreen]);
 
   useEffect(() => {
     if (!room) activeEngine.current?.setCode(source, "external");
   }, [room, source]);
 
   useEffect(() => {
-    if (!cacheKey || preview === "loading" || readOnly) return;
+    if (!cacheKey || preview === "loading" || accessReadOnly) return;
     const cache = () =>
       void cacheCanvasPage(canvasHref(canvas.id)).catch(() => {});
     cache();
     window.addEventListener("online", cache);
     return () => window.removeEventListener("online", cache);
-  }, [cacheKey, canvas.id, preview, readOnly]);
+  }, [cacheKey, canvas.id, preview, accessReadOnly]);
 
   function addElement() {
     const engine = activeEngine.current;
@@ -270,7 +332,7 @@ export function UmlCanvas({
       <header className={canvasStyles.toolbar}>
         <Link
           href={backHref}
-          className={canvasStyles.back}
+          className={`${canvasStyles.back} paper-btn paper-btn--white paper-btn--shadow`}
           onNavigate={(event) => {
             if (
               (unprotected.current || collaboration.unprotected.current) &&
@@ -376,28 +438,98 @@ export function UmlCanvas({
         </div>
       )}
       {!denied && (
-        <div className={styles.panes}>
-          <section className={styles.pane} aria-label="Source">
+        <div className={styles.panes} data-fullscreen={fullscreen}>
+          <section
+            className={`${styles.pane} ${fullscreen ? "" : "canvas-pane"}`}
+            hidden={fullscreen}
+            aria-label="Source"
+          >
             <h2>Mermaid source</h2>
             <div
               ref={editorMount}
               className={`${styles.editor} ${canvasStyles.remoteCursors}`}
             />
           </section>
-          <section className={styles.pane} aria-label={heading}>
-            <h2 className="flex items-center justify-between gap-2">
-              {heading}
-              {!readOnly && (
+          <section
+            className={`${styles.pane} ${fullscreen ? "" : "canvas-pane"}`}
+            aria-label={heading}
+          >
+            <div className={styles.paneHeader}>
+              <div className={styles.paneTitleGroup}>
+                <h2>{heading}</h2>
+                {locked && (
+                  <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                    Locked
+                  </span>
+                )}
+              </div>
+
+              <div className={styles.paneActions}>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className="paper-btn paper-btn--white h-7.5 px-2.5 text-xs"
+                    disabled={preview !== "ready"}
+                    onClick={addElement}
+                  >
+                    {isClass ? "Add class" : "Add participant"}
+                  </button>
+                )}
+
+                {!accessReadOnly && (
+                  <button
+                    type="button"
+                    aria-pressed={locked}
+                    aria-label={
+                      locked ? "Unlock canvas editing" : "Lock canvas editing"
+                    }
+                    title={
+                      locked
+                        ? "Unlock editing"
+                        : "Lock editing in editor and diagram"
+                    }
+                    onClick={() => setLocked((prev) => !prev)}
+                    className={`paper-btn h-7.5 px-2.5 text-xs ${
+                      locked ? "paper-btn--lime" : "paper-btn--white"
+                    }`}
+                  >
+                    {locked ? (
+                      <Lock size={13} aria-hidden="true" />
+                    ) : (
+                      <LockOpen size={13} aria-hidden="true" />
+                    )}
+                    <span>{locked ? "Locked" : "Lock"}</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  className="rounded border border-current px-2 py-1 font-medium disabled:opacity-50"
-                  disabled={preview !== "ready"}
-                  onClick={addElement}
+                  aria-pressed={fullscreen}
+                  aria-label={
+                    fullscreen
+                      ? "Exit diagram full screen"
+                      : "Enter diagram full screen"
+                  }
+                  title={
+                    fullscreen
+                      ? "Exit full screen (Esc)"
+                      : "Full screen diagram analysis"
+                  }
+                  onClick={() => setFullscreen((prev) => !prev)}
+                  className={`paper-btn h-7.5 px-2.5 text-xs ${
+                    fullscreen ? "paper-btn--lime" : "paper-btn--white"
+                  }`}
                 >
-                  {isClass ? "Add class" : "Add participant"}
+                  {fullscreen ? (
+                    <Minimize2 size={13} aria-hidden="true" />
+                  ) : (
+                    <Maximize2 size={13} aria-hidden="true" />
+                  )}
+                  <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
                 </button>
-              )}
-            </h2>
+              </div>
+            </div>
+
             {preview === "invalid" && (
               <p className={styles.diagramError} role="status">
                 Fix the Mermaid {subtype} source to resume visual editing.

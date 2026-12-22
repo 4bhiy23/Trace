@@ -1,13 +1,27 @@
 .panes {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 1px;
+  gap: 1.15rem;
   min-height: 28rem;
-  height: calc(100dvh - 7rem);
+  height: calc(100dvh - 7.5rem);
   width: min(calc(100% - 2 * var(--canvas-gutter)), 90rem);
-  margin: 1rem auto;
-  border: 1px solid var(--canvas-rule);
-  background: var(--canvas-rule);
+  margin: 1.1rem auto;
+  background: transparent;
+}
+
+.panes[data-fullscreen="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  width: 100vw;
+  height: 100dvh;
+  min-height: 100dvh;
+  margin: 0;
+  border: 0;
+  background: var(--canvas-paper);
 }
 
 .pane {
@@ -18,12 +32,47 @@
   background: var(--canvas-paper);
 }
 
-.pane h2 {
-  padding: 0.65rem 0.9rem;
-  border-bottom: 1px solid var(--canvas-rule);
+.pane[hidden] {
+  display: none;
+}
+
+.pane > h2,
+.paneHeader {
+  position: relative;
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--ink);
   background: var(--canvas-toolbar);
   font-size: 0.85rem;
   font-weight: 700;
+}
+
+.paneHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.85rem;
+}
+
+.paneHeader h2 {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.paneTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.paneActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .editor,
@@ -53,7 +102,7 @@
 }
 
 @media (max-width: 45rem) {
-  .panes {
+  .panes:not([data-fullscreen="true"]) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(14rem, 2fr) minmax(18rem, 3fr);
     height: auto;

@@ -1,8 +1,15 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, FileText } from "lucide-react";
+import {
+  ArrowLeft,
+  FileText,
+  Lock,
+  LockOpen,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
 import {
   acceptCompletion,
   autocompletion,
@@ -20,13 +27,12 @@ import {
   syntaxTree,
 } from "@codemirror/language";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { GFM } from "@lezer/markdown";
 import { canvasCollaboration } from "@trace/shared";
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
 import * as Y from "yjs";
-import { RoughBox } from "@/modules/workspace/RoughBox";
 import { markdownPreview } from "./markdown-preview";
 import type { OfflineCanvas, OfflineDraft } from "../offline-drafts";
 import { CanvasParticipants } from "../CanvasParticipants";
@@ -86,6 +92,10 @@ export function MarkdownCanvas({
 }) {
   const router = useRouter();
   const mount = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const editCompartment = useRef(new Compartment());
+  const [locked, setLocked] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const { room, status, people, selfId, unprotected } = useCanvasRoom(
     canvas,
     local,
@@ -93,6 +103,10 @@ export function MarkdownCanvas({
       recoverReadOnly: true,
     },
   );
+  const accessReadOnly = room?.readOnly ?? true;
+  const readOnly = accessReadOnly || locked;
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
 
   useEffect(() => {
     if (!room || !mount.current) return;
@@ -116,7 +130,7 @@ export function MarkdownCanvas({
           indentUnit.of("  "),
           keymap.of([...searchKeymap, ...defaultKeymap]),
           EditorView.lineWrapping,
-          editAccess(room.readOnly),
+          editCompartment.current.of(editAccess(readOnlyRef.current)),
           EditorView.contentAttributes.of({
             "aria-label": "Markdown document",
             "aria-multiline": "true",
@@ -126,13 +140,37 @@ export function MarkdownCanvas({
         ],
       }),
     });
-    if (!room.readOnly) view.focus();
+    viewRef.current = view;
+    if (!readOnlyRef.current) view.focus();
 
     return () => {
+      viewRef.current = null;
       view.destroy();
       undoManager.destroy();
     };
   }, [room]);
+
+  // Dynamically toggle read-only preview mode (hides raw Markdown source & locks edits)
+  const effectivePreviewOnly = readOnly || fullscreen;
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    if (effectivePreviewOnly) view.contentDOM.blur();
+    view.dispatch({
+      effects: editCompartment.current.reconfigure(
+        editAccess(effectivePreviewOnly),
+      ),
+    });
+  }, [effectivePreviewOnly]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fullscreen]);
 
   const label =
     status === "Draft saved"
@@ -145,10 +183,10 @@ export function MarkdownCanvas({
 
   return (
     <>
-      <header className={canvasStyles.toolbar}>
+      <header className={canvasStyles.toolbar} hidden={fullscreen}>
         <button
           type="button"
-          className={canvasStyles.back}
+          className={`${canvasStyles.back} paper-btn paper-btn--white paper-btn--shadow`}
           onClick={() => {
             if (
               !unprotected.current ||
@@ -174,7 +212,7 @@ export function MarkdownCanvas({
           </span>
         </div>
       </header>
-      <div className={styles.desk}>
+      <div className={`${styles.desk} grid-paper`} data-fullscreen={fullscreen}>
         {status === "Draft unsaved" && (
           <div className={canvasStyles.saveError} role="alert">
             Your edits are still in the editor.
@@ -189,16 +227,78 @@ export function MarkdownCanvas({
             check your permissions.
           </p>
         )}
-        <RoughBox
-          className={styles.notebook}
-          fill="var(--canvas-paper)"
-          step={20}
-        >
+
+        <div className={styles.sheetBar}>
+          <div className={styles.sheetBarTitle}>
+            {fullscreen && (
+              <span className="font-notebook-title text-base font-bold">
+                {canvas.name}
+              </span>
+            )}
+            {(locked || fullscreen) && (
+              <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                {locked ? "Locked" : "Preview"}
+              </span>
+            )}
+          </div>
+
+          <div className={styles.sheetBarActions}>
+            {!accessReadOnly && (
+              <button
+                type="button"
+                aria-pressed={locked}
+                aria-label={
+                  locked ? "Unlock canvas editing" : "Lock canvas editing"
+                }
+                title={locked ? "Unlock editing" : "Lock document & diagrams"}
+                onClick={() => setLocked((prev) => !prev)}
+                className={`paper-btn h-7.5 px-2.5 text-xs ${
+                  locked ? "paper-btn--lime" : "paper-btn--white"
+                }`}
+              >
+                {locked ? (
+                  <Lock size={13} aria-hidden="true" />
+                ) : (
+                  <LockOpen size={13} aria-hidden="true" />
+                )}
+                <span>{locked ? "Locked" : "Lock"}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              aria-pressed={fullscreen}
+              aria-label={
+                fullscreen
+                  ? "Exit rendered full screen"
+                  : "Enter rendered full screen"
+              }
+              title={
+                fullscreen
+                  ? "Exit full screen (Esc)"
+                  : "Full screen rendered view"
+              }
+              onClick={() => setFullscreen((prev) => !prev)}
+              className={`paper-btn h-7.5 px-2.5 text-xs ${
+                fullscreen ? "paper-btn--lime" : "paper-btn--white"
+              }`}
+            >
+              {fullscreen ? (
+                <Minimize2 size={13} aria-hidden="true" />
+              ) : (
+                <Maximize2 size={13} aria-hidden="true" />
+              )}
+              <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className={`${styles.notebook} canvas-pane`}>
           <div
             className={`${styles.sheet} ${canvasStyles.remoteCursors}`}
             ref={mount}
           />
-        </RoughBox>
+        </div>
       </div>
     </>
   );

@@ -30,7 +30,12 @@ import {
   openSearchPanel,
   searchKeymap,
 } from "@codemirror/search";
-import { EditorState, Transaction, type Text } from "@codemirror/state";
+import {
+  Compartment,
+  EditorState,
+  Transaction,
+  type Text,
+} from "@codemirror/state";
 import {
   EditorView,
   highlightActiveLine,
@@ -58,6 +63,10 @@ import {
   ChevronLeft,
   Code2,
   Database,
+  Lock,
+  LockOpen,
+  Maximize2,
+  Minimize2,
   Plus,
   Search,
   WandSparkles,
@@ -198,7 +207,7 @@ function DiagramTable({ data, id, selected }: NodeProps<TableNode>) {
 
   return (
     <article
-      className={styles.table}
+      className={`${styles.table} canvas-pane`}
       data-selected={selected}
       data-moving={Boolean(data.movedBy)}
       style={{ outlineColor: data.movedBy?.color }}
@@ -317,7 +326,10 @@ export function DbmlCanvas({
     local,
   );
   const self = people.find(({ id }) => id === selfId);
-  const readOnly = room?.readOnly ?? true;
+  const accessReadOnly = room?.readOnly ?? true;
+  const [locked, setLocked] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const readOnly = accessReadOnly || locked;
   const [draft, setDraft] = useState<Draft>({ source: "", layout: {} });
   const [preview, setPreview] = useState<{
     source: string | null;
@@ -339,6 +351,9 @@ export function DbmlCanvas({
   const [inlineEdit, setInlineEdit] = useState<InlineEdit | null>(null);
   const editorElement = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
+  const editCompartment = useRef(new Compartment());
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
   const initialSource = useRef(draft.source);
   const worker = useRef<Worker | null>(null);
   const completionModel = useRef(emptyModel);
@@ -418,6 +433,36 @@ export function DbmlCanvas({
     );
   }, [preview]);
 
+  const buildEditExtensions = useCallback(
+    (isReadOnly: boolean) => [
+      EditorState.readOnly.of(isReadOnly),
+      EditorView.editable.of(!isReadOnly),
+      EditorView.contentAttributes.of({
+        "aria-label": "DBML source",
+        ...(isReadOnly ? { tabindex: "0" } : {}),
+      }),
+      ...(isReadOnly
+        ? []
+        : [
+            closeBrackets(),
+            autocompletion({
+              override: [
+                (context) => dbmlCompletions(context, completionModel.current),
+              ],
+              maxRenderedOptions: 12,
+              interactionDelay: 0,
+            }),
+            keymap.of([
+              { key: "Tab", run: acceptCompletion },
+              ...closeBracketsKeymap,
+              indentWithTab,
+              ...yUndoManagerKeymap,
+            ]),
+          ]),
+    ],
+    [],
+  );
+
   useEffect(() => {
     if (!room || !editorElement.current) return;
     const text = room.document.getText(canvasCollaboration.text);
@@ -445,12 +490,7 @@ export function DbmlCanvas({
           syntaxHighlighting(defaultHighlightStyle),
           lineNumbers(),
           EditorView.lineWrapping,
-          EditorState.readOnly.of(readOnly),
-          EditorView.editable.of(!readOnly),
-          EditorView.contentAttributes.of({
-            "aria-label": "DBML source",
-            ...(readOnly ? { tabindex: "0" } : {}),
-          }),
+          editCompartment.current.of(buildEditExtensions(readOnlyRef.current)),
           placeholder("Table users {\n  id int [pk]\n}"),
           EditorState.lineSeparator.of("\n"),
           yCollab(text, room.provider.awareness, { undoManager: undo }),
@@ -478,32 +518,7 @@ export function DbmlCanvas({
           }),
           indentUnit.of("  "),
           indentService.of(dbmlIndent),
-          ...(readOnly
-            ? []
-            : [
-                closeBrackets(),
-                autocompletion({
-                  override: [
-                    (context) =>
-                      dbmlCompletions(context, completionModel.current),
-                  ],
-                  maxRenderedOptions: 12,
-                  interactionDelay: 0,
-                }),
-              ]),
-          keymap.of([
-            ...(readOnly
-              ? []
-              : [
-                  { key: "Tab", run: acceptCompletion },
-                  ...closeBracketsKeymap,
-                  indentWithTab,
-                  ...yUndoManagerKeymap,
-                ]),
-            ...searchKeymap,
-            ...foldKeymap,
-            ...defaultKeymap,
-          ]),
+          keymap.of([...searchKeymap, ...foldKeymap, ...defaultKeymap]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) {
               const source = update.state.doc.toString();
@@ -531,7 +546,33 @@ export function DbmlCanvas({
       view.destroy();
       undo.destroy();
     };
-  }, [readOnly, room]);
+  }, [accessReadOnly, buildEditExtensions, room]);
+
+  useEffect(() => {
+    editor.current?.dispatch({
+      effects: editCompartment.current.reconfigure(
+        buildEditExtensions(readOnly),
+      ),
+    });
+  }, [buildEditExtensions, readOnly]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !form && !inlineEdit) {
+        setFullscreen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [form, fullscreen, inlineEdit]);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [fullscreen]);
 
   const fresh = preview.source === draft.source && preview.errors.length === 0;
   const editable = !readOnly && fresh;
@@ -829,7 +870,7 @@ export function DbmlCanvas({
   }, [nodes, references, selectedRef]);
 
   return (
-    <section className={styles.shell}>
+    <section className={styles.shell} data-fullscreen={fullscreen}>
       <header className={styles.header}>
         <Link
           href={`/workspace/${canvas.workspaceId}/project/${canvas.projectId}`}
@@ -840,7 +881,7 @@ export function DbmlCanvas({
             )
               event.preventDefault();
           }}
-          className={styles.back}
+          className={`${styles.back} paper-btn paper-btn--white paper-btn--shadow`}
           aria-label="Back to project"
         >
           <ArrowLeft size={17} aria-hidden="true" />
@@ -857,7 +898,7 @@ export function DbmlCanvas({
         )}
         <button
           type="button"
-          className={styles.panelToggle}
+          className={`${styles.panelToggle} paper-btn paper-btn--white`}
           disabled={!room}
           aria-controls="dbml-source-pane"
           aria-expanded={panelOpen}
@@ -899,11 +940,14 @@ export function DbmlCanvas({
             : "Connecting to the DBML canvas…"}
         </p>
       ) : (
-        <div className={styles.panes} data-editor-open={panelOpen}>
+        <div
+          className={styles.panes}
+          data-editor-open={panelOpen && !fullscreen}
+        >
           <section
             id="dbml-source-pane"
             className={styles.panel}
-            hidden={!panelOpen}
+            hidden={fullscreen || !panelOpen}
             aria-label="DBML source pane"
           >
             <div className={styles.paneHeading}>
@@ -957,81 +1001,151 @@ export function DbmlCanvas({
             className={styles.diagram}
             aria-label="Entity relationship diagram"
           >
-            {/* ── Diagram actions toolbar ── */}
-            {!readOnly && (
-              <div className={styles.tools} aria-label="Diagram actions">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!editable}
-                  onClick={() => openForm("add-table")}
-                >
-                  <Plus aria-hidden="true" /> Add table
-                </Button>
-                {selection.table && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openForm("rename-table")}
-                  >
-                    Rename table
-                  </Button>
+            {/* ── Diagram header & actions toolbar ── */}
+            <div className={styles.diagramHeader}>
+              <div className={styles.diagramTitleGroup}>
+                <h2>Schema diagram</h2>
+                {locked && (
+                  <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                    Locked
+                  </span>
                 )}
-                {selection.table && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openForm("add-column")}
-                  >
-                    Add column
-                  </Button>
-                )}
-                {selection.column && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openForm("rename-column")}
-                  >
-                    Rename column
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!editable || endpoints.length < 2}
-                  onClick={() => openForm("connect")}
-                >
-                  Add relationship
-                </Button>
-                {selection.reference?.standalone &&
-                  selection.reference.endpoints.every(
-                    ({ columns }) => columns.length === 1,
-                  ) && (
+
+                {!readOnly && (
+                  <div className={styles.tools} aria-label="Diagram actions">
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        if (selection.reference)
-                          apply({
-                            kind: "remove-reference",
-                            reference: selection.reference.key,
-                          });
-                      }}
+                      size="xs"
+                      disabled={!editable}
+                      onClick={() => openForm("add-table")}
                     >
-                      Remove relationship
+                      <Plus aria-hidden="true" /> Add table
                     </Button>
-                  )}
+                    {selection.table && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => openForm("rename-table")}
+                      >
+                        Rename table
+                      </Button>
+                    )}
+                    {selection.table && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => openForm("add-column")}
+                      >
+                        Add column
+                      </Button>
+                    )}
+                    {selection.column && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => openForm("rename-column")}
+                      >
+                        Rename column
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={!editable || endpoints.length < 2}
+                      onClick={() => openForm("connect")}
+                    >
+                      Add relationship
+                    </Button>
+                    {selection.reference?.standalone &&
+                      selection.reference.endpoints.every(
+                        ({ columns }) => columns.length === 1,
+                      ) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={() => {
+                            if (selection.reference)
+                              apply({
+                                kind: "remove-reference",
+                                reference: selection.reference.key,
+                              });
+                          }}
+                        >
+                          Remove relationship
+                        </Button>
+                      )}
+                  </div>
+                )}
               </div>
-            )}
+
+              <div className={styles.diagramControls}>
+                {!accessReadOnly && (
+                  <button
+                    type="button"
+                    aria-pressed={locked}
+                    aria-label={
+                      locked ? "Unlock canvas editing" : "Lock canvas editing"
+                    }
+                    title={
+                      locked
+                        ? "Unlock editing"
+                        : "Lock editing in editor and diagram"
+                    }
+                    onClick={() => {
+                      setForm(null);
+                      setInlineEdit(null);
+                      setActionError("");
+                      setLocked((prev) => !prev);
+                    }}
+                    className={`paper-btn h-7.5 px-2.5 text-xs ${
+                      locked ? "paper-btn--lime" : "paper-btn--white"
+                    }`}
+                  >
+                    {locked ? (
+                      <Lock size={13} aria-hidden="true" />
+                    ) : (
+                      <LockOpen size={13} aria-hidden="true" />
+                    )}
+                    <span>{locked ? "Locked" : "Lock"}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  aria-pressed={fullscreen}
+                  aria-label={
+                    fullscreen
+                      ? "Exit diagram full screen"
+                      : "Enter diagram full screen"
+                  }
+                  title={
+                    fullscreen
+                      ? "Exit full screen (Esc)"
+                      : "Full screen diagram analysis"
+                  }
+                  onClick={() => setFullscreen((prev) => !prev)}
+                  className={`paper-btn h-7.5 px-2.5 text-xs ${
+                    fullscreen ? "paper-btn--lime" : "paper-btn--white"
+                  }`}
+                >
+                  {fullscreen ? (
+                    <Minimize2 size={13} aria-hidden="true" />
+                  ) : (
+                    <Maximize2 size={13} aria-hidden="true" />
+                  )}
+                  <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
+                </button>
+              </div>
+            </div>
 
             {/* ── Action form ── */}
-            {form && (
+            {!readOnly && form && (
               <form
                 key={`${form.kind}/${form.table}/${form.column}`}
                 className={styles.form}

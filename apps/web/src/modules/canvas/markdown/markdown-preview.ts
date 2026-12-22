@@ -78,7 +78,7 @@ class ListBullet extends WidgetType {
 
 function previewBlock(view: EditorView, offset: number, indent: number) {
   const block = document.createElement("div");
-  block.className = "cm-md-block";
+  block.className = "cm-md-block paper-box paper-box--white paper-box--shadow";
   if (indent) block.style.marginInlineStart = `${indent}ch`;
   if (!view.state.readOnly) {
     const button = document.createElement("button");
@@ -437,6 +437,7 @@ export const markdownPreview = [
     update(value, transaction) {
       return transaction.docChanged ||
         transaction.selection ||
+        transaction.startState.readOnly !== transaction.state.readOnly ||
         syntaxTree(transaction.startState) !== syntaxTree(transaction.state)
         ? decorations(transaction.state)
         : value;

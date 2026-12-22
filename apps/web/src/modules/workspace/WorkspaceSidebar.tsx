@@ -19,6 +19,8 @@ import {
 import { useAuth } from "@/modules/auth/AuthGuard";
 import { useLeaveWorkspace } from "@/features/workspaces/queries/workspace.mutations";
 import { WorkspaceProject, WorkspaceItem } from "./types";
+import { RoughBox } from "./RoughBox";
+import { SpiralBinding } from "./SpiralBinding";
 import { cn } from "@/lib/utils";
 
 interface WorkspaceSidebarProps {
@@ -83,92 +85,12 @@ export function WorkspaceSidebar({
   };
 
   return (
-    <aside className="w-[296px] shrink-0 flex flex-col h-screen border-r-2 border-black bg-[#FAF7F2] dark:bg-[#141416] grid-paper text-black dark:text-white select-none transition-colors duration-200 font-brand-sans">
-      <svg
-        width="0"
-        height="0"
-        className="absolute pointer-events-none"
-        aria-hidden="true"
-      >
-        <defs>
-          <filter id="sb-r1" x="-5%" y="-10%" width="110%" height="120%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.045 0.07"
-              numOctaves="3"
-              seed="5"
-              result="n"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="n"
-              scale="2.8"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-          <filter id="sb-r2" x="-5%" y="-10%" width="110%" height="120%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.05 0.08"
-              numOctaves="3"
-              seed="13"
-              result="n"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="n"
-              scale="3.2"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
-      </svg>
-
-      <style>{`
-        .sb-rough {
-          position: relative;
-          isolation: isolate;
-          --fill: #ffffff;
-          --sx: 3px;
-          --sy: 3px;
-        }
-        .sb-rough::before {
-          content: "";
-          position: absolute;
-          inset: 0;
-          z-index: -1;
-          background: var(--fill);
-          border: 2px solid #111;
-          border-radius: 2px;
-          filter: url(#sb-r1);
-        }
-        .sb-rough::after {
-          content: "";
-          position: absolute;
-          inset: 0;
-          z-index: -2;
-          background: #111;
-          border-radius: 2px;
-          transform: translate(var(--sx), var(--sy));
-          filter: url(#sb-r2);
-        }
-        .sb-rough-lime {
-          --fill: #e9ffa3;
-        }
-        .sb-rough:active {
-          transform: translate(1.5px, 1.5px);
-          --sx: 1.5px;
-          --sy: 1.5px;
-        }
-      `}</style>
-
-      <div className="h-14 px-4 border-b-2 border-black dark:border-white/20 flex items-center justify-start shrink-0">
+    <aside className="ink-divider-right grid-paper flex h-screen w-[296px] shrink-0 flex-col bg-[var(--paper-cream)] text-[var(--ink)] transition-colors duration-200 select-none">
+      <div className="ink-divider-bottom flex h-14 shrink-0 items-center justify-start px-4">
         <button
           type="button"
           onClick={() => onSelectView("dashboard")}
-          className="flex items-center cursor-pointer focus:outline-none transition-opacity hover:opacity-80 active:opacity-60"
+          className="flex cursor-pointer items-center transition-opacity hover:opacity-80 focus:outline-none active:opacity-60"
           aria-label="Trace Home"
         >
           <Image
@@ -183,26 +105,19 @@ export function WorkspaceSidebar({
       </div>
 
       {/* 1. TOP: WORKSPACE SWITCHER CARD */}
-      <div className="pt-5 px-3.5 pb-2 shrink-0">
+      <div className="shrink-0 px-3.5 pt-5 pb-2">
         <div className="relative">
           <button
             type="button"
             onClick={() => setTeamMenuOpen(!teamMenuOpen)}
-            className="sb-rough w-full flex items-center justify-between px-2.5 py-2.5 cursor-pointer text-black"
-            style={
-              {
-                "--fill": "#ffffff",
-                "--sx": "2.5px",
-                "--sy": "2.5px",
-              } as React.CSSProperties
-            }
+            className="paper-btn paper-btn--white paper-btn--shadow flex w-full items-center justify-between px-3 py-2.5 text-left"
           >
-            <div className="flex items-center gap-2 min-w-0 flex-1 mr-1">
-              <Layers className="w-4 h-4 shrink-0 stroke-[2.2]" />
-              <span className="font-sans font-bold text-xs truncate text-black">
+            <div className="mr-1 flex min-w-0 flex-1 items-center gap-2">
+              <Layers className="h-4 w-4 shrink-0 stroke-[2.2]" />
+              <span className="font-notebook-title truncate text-sm font-bold text-[var(--ink)]">
                 {activeWorkspace?.name || user?.name || "Workspace"}
               </span>
-              <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase bg-[#ECE7E0] text-black shrink-0 border border-black/30 rounded-[2px] ml-auto">
+              <span className="paper-box paper-box--sm paper-box--tan ml-auto shrink-0 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase">
                 {activeWorkspace?.isDefault &&
                 activeWorkspace.ownerId === user?.id
                   ? "PRIVATE"
@@ -213,7 +128,7 @@ export function WorkspaceSidebar({
             </div>
             <ChevronDown
               className={cn(
-                "w-3.5 h-3.5 text-black transition-transform duration-200 shrink-0",
+                "h-3.5 w-3.5 shrink-0 text-[var(--ink)] transition-transform duration-200",
                 teamMenuOpen && "rotate-180",
               )}
             />
@@ -226,12 +141,11 @@ export function WorkspaceSidebar({
                 className="fixed inset-0 z-40"
                 onClick={() => setTeamMenuOpen(false)}
               />
-              <div className="absolute left-0 right-0 top-full mt-2 z-50 bg-[#FAF5EC] dark:bg-[#18191c] border-2 border-black dark:border-white/30 shadow-[5px_6px_0px_#000000] p-2.5 animate-in fade-in-50 zoom-in-95 duration-150 rounded-[3px]">
-                <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#636056] dark:text-white/60 px-2 py-1 font-bold">
+              <div className="paper-box paper-box--notepad paper-box--shadow absolute top-full right-0 left-0 z-50 mt-2.5 p-2.5 animate-in fade-in-50 zoom-in-95 duration-150">
+                <div className="px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--ink-mute)]">
                   WORKSPACES
                 </div>
 
-                {/* Default User Private Workspace */}
                 {defaultWorkspace && (
                   <div className="mb-1.5">
                     <button
@@ -241,28 +155,27 @@ export function WorkspaceSidebar({
                         setTeamMenuOpen(false);
                       }}
                       className={cn(
-                        "w-full flex items-center justify-between px-2.5 py-1.5 text-xs font-bold transition-all cursor-pointer border-2 rounded-[2px]",
+                        "paper-box paper-box--sm flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 font-mono text-xs font-bold transition-all",
                         activeWorkspaceId === defaultWorkspace.id
-                          ? "bg-[#E9FFA3] text-black border-black shadow-[2px_2px_0px_#000000]"
-                          : "bg-white dark:bg-[#1f2024] text-black/80 dark:text-white/80 hover:bg-[#E9FFA3]/40 border-black/30 hover:border-black",
+                          ? "paper-box--lime paper-box--shadow"
+                          : "paper-box--white hover:paper-box--tan",
                       )}
                     >
                       <div className="flex items-center gap-2 truncate">
-                        <User className="w-3.5 h-3.5 shrink-0 stroke-[2.2]" />
+                        <User className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" />
                         <span className="truncate">
                           {defaultWorkspace.name}
                         </span>
                       </div>
                       {activeWorkspaceId === defaultWorkspace.id && (
-                        <span className="w-2 h-2 bg-black shrink-0" />
+                        <span className="h-2 w-2 shrink-0 bg-[#111111]" />
                       )}
                     </button>
                   </div>
                 )}
 
-                {/* Collaboration Workspaces */}
                 {collabWorkspaces.length > 0 && (
-                  <div className="space-y-1 mb-1.5">
+                  <div className="mb-1.5 space-y-1.5">
                     {collabWorkspaces.map((ws) => {
                       const isActive = activeWorkspaceId === ws.id;
                       const isOwner = ws.role === "owner";
@@ -270,10 +183,10 @@ export function WorkspaceSidebar({
                         <div
                           key={ws.id}
                           className={cn(
-                            "group/ws w-full flex items-center justify-between px-2 py-1.5 text-xs font-bold transition-all border-2 rounded-[2px]",
+                            "group/ws paper-box paper-box--sm flex w-full items-center justify-between px-2.5 py-1.5 font-mono text-xs font-bold transition-all",
                             isActive
-                              ? "bg-[#E9FFA3] text-black border-black shadow-[2px_2px_0px_#000000]"
-                              : "bg-white dark:bg-[#1f2024] text-black/80 dark:text-white/80 hover:bg-[#E9FFA3]/40 border-black/30 hover:border-black",
+                              ? "paper-box--lime paper-box--shadow"
+                              : "paper-box--white hover:paper-box--tan",
                           )}
                         >
                           <button
@@ -282,13 +195,13 @@ export function WorkspaceSidebar({
                               onSelectWorkspace(ws.id);
                               setTeamMenuOpen(false);
                             }}
-                            className="flex items-center gap-2 truncate flex-1 text-left cursor-pointer min-w-0"
+                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 truncate text-left"
                           >
-                            <Users className="w-3.5 h-3.5 shrink-0 stroke-[2.2]" />
+                            <Users className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" />
                             <span className="truncate">{ws.name}</span>
                           </button>
 
-                          <div className="flex items-center gap-1.5 shrink-0 ml-1.5">
+                          <div className="ml-1.5 flex shrink-0 items-center gap-1.5">
                             {isOwner && onDeleteWorkspace && (
                               <button
                                 type="button"
@@ -299,13 +212,13 @@ export function WorkspaceSidebar({
                                 }}
                                 title="Delete workspace (owner only)"
                                 aria-label={`Delete ${ws.name}`}
-                                className="opacity-0 group-hover/ws:opacity-100 hover:!opacity-100 p-0.5 rounded text-black/50 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-all cursor-pointer"
+                                className="cursor-pointer p-0.5 opacity-0 transition-all group-hover/ws:opacity-100 hover:opacity-100! hover:text-[var(--danger-strong)]"
                               >
-                                <Trash2 className="w-3.5 h-3.5 stroke-[2.2]" />
+                                <Trash2 className="h-3.5 w-3.5 stroke-[2.2]" />
                               </button>
                             )}
                             {isActive && (
-                              <span className="w-2 h-2 bg-black shrink-0" />
+                              <span className="h-2 w-2 shrink-0 bg-[#111111]" />
                             )}
                           </div>
                         </div>
@@ -314,7 +227,7 @@ export function WorkspaceSidebar({
                   </div>
                 )}
 
-                <div className="border-t-[1.5px] border-black/30 dark:border-white/20 my-1.5" />
+                <div className="my-2 border-t border-dashed border-[var(--ink)]/30" />
 
                 <button
                   type="button"
@@ -322,15 +235,15 @@ export function WorkspaceSidebar({
                     setTeamMenuOpen(false);
                     onOpenNewWorkspaceModal();
                   }}
-                  className="w-full flex items-center justify-center gap-2 px-2.5 py-1.5 text-xs font-mono font-bold uppercase tracking-wider text-black bg-[#E9FFA3] hover:bg-[#ddfc78] border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer rounded-[2px]"
+                  className="paper-btn paper-btn--lime paper-btn--shadow paper-btn--fold flex w-full items-center justify-center gap-2 px-2.5 py-2 text-xs uppercase"
                 >
-                  <Plus className="w-3.5 h-3.5 stroke-[2.8]" />
+                  <Plus className="h-3.5 w-3.5 stroke-[2.8]" />
                   <span>Add Workspace</span>
                 </button>
 
                 {canLeaveActiveWorkspace && (
                   <>
-                    <div className="border-t-[1.5px] border-black/30 dark:border-white/20 my-1.5" />
+                    <div className="my-2 border-t border-dashed border-[var(--ink)]/30" />
                     <button
                       type="button"
                       onClick={() => {
@@ -338,16 +251,16 @@ export function WorkspaceSidebar({
                         setLeaveError(null);
                         setIsLeaveOpen(true);
                       }}
-                      className="w-full flex items-center justify-center gap-2 px-2.5 py-1.5 text-xs font-mono font-bold uppercase tracking-wider text-[#A11B1B] hover:bg-[#FFEEEE] border-2 border-transparent hover:border-[#A11B1B] transition-all cursor-pointer rounded-[2px]"
+                      className="paper-btn paper-btn--ghost flex w-full items-center justify-center gap-2 px-2.5 py-1.5 text-xs uppercase text-[var(--danger-ink)]"
                     >
-                      <LogOut className="w-3.5 h-3.5 stroke-[2.4]" />
+                      <LogOut className="h-3.5 w-3.5 stroke-[2.4]" />
                       <span>Leave {activeWorkspace.name}</span>
                     </button>
                   </>
                 )}
                 {activeWorkspace?.role === "owner" &&
                   !activeWorkspace.isDefault && (
-                    <p className="px-2.5 pt-2 text-center font-mono text-[10px] text-black/55 dark:text-white/55">
+                    <p className="px-2.5 pt-2 text-center font-mono text-[10px] text-[var(--ink-mute)]">
                       Transfer ownership to leave this workspace.
                     </p>
                   )}
@@ -363,204 +276,132 @@ export function WorkspaceSidebar({
             type="button"
             aria-haspopup="dialog"
             onClick={onOpenPeople}
-            className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-[2px] px-3 text-left text-xs font-medium hover:bg-black/5 focus-visible:outline-2 focus-visible:-outline-offset-2 dark:hover:bg-white/10"
+            className="paper-btn paper-btn--ghost flex min-h-9 w-full items-center justify-start gap-2.5 px-3 text-left font-mono text-xs font-bold"
           >
             <Users aria-hidden="true" className="size-4 stroke-2" />
-            People
+            <span>People</span>
           </button>
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-6">
+      <div className="flex-1 space-y-6 overflow-y-auto px-3.5 py-3">
         <div>
-          <div className="flex items-center gap-2 mb-2.5 px-0.5">
-            <span className="font-mono text-xs font-bold uppercase tracking-wider text-black dark:text-white shrink-0">
+          <div className="mb-2.5 flex items-center gap-2 px-0.5">
+            <span className="shrink-0 font-mono text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
               OVERVIEW
             </span>
-            <div className="flex-1 border-b-2 border-dashed border-black/40 dark:border-white/40 h-0" />
+            <div className="h-0 flex-1 border-b-2 border-dashed border-[var(--ink)]/35" />
           </div>
 
           <div className="space-y-1.5">
-            {currentView === "dashboard" || currentView === "all" ? (
-              <button
-                type="button"
-                onClick={() => onSelectView("dashboard")}
-                className="sb-rough sb-rough-lime w-full flex items-center justify-between px-3 py-2.5 cursor-pointer font-sans text-xs font-bold text-black"
-                style={
-                  {
-                    "--sx": "2.5px",
-                    "--sy": "2.5px",
-                  } as React.CSSProperties
-                }
-              >
-                <div className="flex items-center gap-2.5">
-                  <LayoutGrid className="w-4 h-4 stroke-[2.2]" />
-                  <span>Dashboard</span>
-                </div>
-                <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white text-black border border-black shadow-[1px_1px_0px_#000000] rounded-[2px]">
-                  D
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onSelectView("dashboard")}
-                className="w-full flex items-center justify-between px-3 py-2 text-xs transition-all duration-150 cursor-pointer font-sans font-medium text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/10 rounded-[2px]"
-              >
-                <div className="flex items-center gap-2.5">
-                  <LayoutGrid className="w-4 h-4 stroke-[2]" />
-                  <span>Dashboard</span>
-                </div>
-                <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white text-black border border-black shadow-[1px_1px_0px_#000000] rounded-[2px]">
-                  D
-                </span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => onSelectView("dashboard")}
+              className={cn(
+                "paper-btn flex w-full items-center justify-between px-3 py-2 text-left text-xs",
+                currentView === "dashboard" || currentView === "all"
+                  ? "paper-btn--lime paper-btn--shadow paper-btn--fold"
+                  : "paper-btn--ghost font-medium",
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <LayoutGrid className="h-4 w-4 stroke-[2.2]" />
+                <span>Dashboard</span>
+              </div>
+              <span className="paper-box paper-box--sm paper-box--white paper-box--shadow px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                D
+              </span>
+            </button>
 
-            {currentView === "collaborators" ? (
-              <button
-                type="button"
-                onClick={() => onSelectView("collaborators")}
-                className="sb-rough sb-rough-lime w-full flex items-center justify-between px-3 py-2.5 cursor-pointer font-sans text-xs font-bold text-black"
-                style={
-                  { "--sx": "2.5px", "--sy": "2.5px" } as React.CSSProperties
-                }
-              >
-                <div className="flex items-center gap-2.5">
-                  <Users className="w-4 h-4 stroke-[2.2]" />
-                  <span>Collaborators</span>
-                </div>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onSelectView("collaborators")}
-                className="w-full flex items-center px-3 py-2 text-xs transition-all duration-150 cursor-pointer font-sans font-medium text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/10 rounded-[2px]"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Users className="w-4 h-4 stroke-[2]" />
-                  <span>Collaborators</span>
-                </div>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => onSelectView("collaborators")}
+              className={cn(
+                "paper-btn flex w-full items-center justify-start px-3 py-2 text-left text-xs",
+                currentView === "collaborators"
+                  ? "paper-btn--lime paper-btn--shadow paper-btn--fold"
+                  : "paper-btn--ghost font-medium",
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <Users className="h-4 w-4 stroke-[2.2]" />
+                <span>Collaborators</span>
+              </div>
+            </button>
 
-            {/* Archived Tab Button */}
-            {currentView === "archived" ? (
-              <button
-                type="button"
-                onClick={() => onSelectView("archived")}
-                className="sb-rough sb-rough-lime w-full flex items-center justify-between px-3 py-2.5 cursor-pointer font-sans text-xs font-bold text-black"
-                style={
-                  {
-                    "--sx": "2.5px",
-                    "--sy": "2.5px",
-                  } as React.CSSProperties
-                }
-              >
-                <div className="flex items-center gap-2.5">
-                  <Archive className="w-4 h-4 stroke-[2.2]" />
-                  <span>Archived</span>
-                </div>
-                <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white text-black border border-black shadow-[1px_1px_0px_#000000] rounded-[2px]">
-                  {String(archivedProjectsCount).padStart(2, "0")}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onSelectView("archived")}
-                className="w-full flex items-center justify-between px-3 py-2 text-xs transition-all duration-150 cursor-pointer font-sans font-medium text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/10 rounded-[2px]"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Archive className="w-4 h-4 stroke-[2]" />
-                  <span>Archived</span>
-                </div>
-                <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white dark:bg-[#252528] text-black dark:text-white border border-black shadow-[1px_1px_0px_#000000] rounded-[2px]">
-                  {String(archivedProjectsCount).padStart(2, "0")}
-                </span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => onSelectView("archived")}
+              className={cn(
+                "paper-btn flex w-full items-center justify-between px-3 py-2 text-left text-xs",
+                currentView === "archived"
+                  ? "paper-btn--lime paper-btn--shadow paper-btn--fold"
+                  : "paper-btn--ghost font-medium",
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <Archive className="h-4 w-4 stroke-[2.2]" />
+                <span>Archived</span>
+              </div>
+              <span className="paper-box paper-box--sm paper-box--white paper-box--shadow px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                {String(archivedProjectsCount).padStart(2, "0")}
+              </span>
+            </button>
           </div>
         </div>
 
         {/* PROJECTS SECTION */}
         <div>
-          <div className="flex items-center gap-2 mb-2.5 px-0.5">
+          <div className="mb-2.5 flex items-center gap-2 px-0.5">
             <button
               type="button"
               onClick={() => onSelectView("project")}
               className={cn(
-                "font-mono text-xs font-bold uppercase tracking-wider shrink-0 transition-colors cursor-pointer",
+                "shrink-0 cursor-pointer font-mono text-xs font-bold uppercase tracking-wider transition-colors",
                 currentView === "project"
-                  ? "text-black bg-[#E9FFA3] px-1.5 py-0.5 border border-black shadow-[1px_1px_0px_#000] rounded-[2px]"
-                  : "text-black dark:text-white hover:underline",
+                  ? "paper-box paper-box--sm paper-box--lime paper-box--shadow px-2 py-0.5"
+                  : "text-[var(--ink)] hover:underline",
               )}
               title="View Projects"
             >
               PROJECTS
             </button>
-            <div className="flex-1 border-b-2 border-dashed border-black/40 dark:border-white/40 h-0" />
+            <div className="h-0 flex-1 border-b-2 border-dashed border-[var(--ink)]/35" />
             {activeWorkspace?.role !== "member" && onOpenNewProjectModal && (
               <button
                 type="button"
                 onClick={onOpenNewProjectModal}
-                className="sb-rough w-6 h-6 flex items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95 shrink-0"
-                style={
-                  {
-                    "--fill": "#ffffff",
-                    "--sx": "2px",
-                    "--sy": "2px",
-                  } as React.CSSProperties
-                }
+                className="paper-btn paper-btn--white paper-btn--shadow flex h-6.5 w-6.5 shrink-0 items-center justify-center p-0"
                 title="Create New Project"
               >
-                <Plus className="w-3.5 h-3.5 stroke-[2.8] text-black" />
+                <Plus className="h-3.5 w-3.5 stroke-[2.8]" />
               </button>
             )}
           </div>
 
-          {/* Project items */}
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             {projects.map((project) => {
               const isSelected = currentView === `project:${project.id}`;
 
-              return isSelected ? (
+              return (
                 <button
                   key={project.id}
                   type="button"
                   onClick={() => onSelectView(`project:${project.id}`)}
-                  className="sb-rough sb-rough-lime w-full flex items-center justify-between px-3 py-2 text-xs cursor-pointer font-sans font-bold text-black mb-1"
-                  style={
-                    {
-                      "--sx": "2.5px",
-                      "--sy": "2.5px",
-                    } as React.CSSProperties
-                  }
+                  className={cn(
+                    "paper-btn flex w-full items-center justify-between px-3 py-2 text-left text-xs",
+                    isSelected
+                      ? "paper-btn--lime paper-btn--shadow paper-btn--fold"
+                      : "paper-btn--ghost font-medium",
+                  )}
                 >
-                  <div className="flex items-center gap-2.5 truncate">
-                    <Folder className="w-4 h-4 stroke-[2.2] shrink-0" />
-                    <span className="truncate font-mono lowercase">
+                  <div className="flex min-w-0 items-center gap-2.5 truncate">
+                    <Folder className="h-4 w-4 shrink-0 stroke-[2.1]" />
+                    <span className="truncate font-mono text-xs lowercase">
                       {project.name.toLowerCase()}
                     </span>
                   </div>
-                  <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white text-black border border-black shadow-[1px_1px_0px_#000000] rounded-[2px]">
-                    {project.count}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  key={project.id}
-                  type="button"
-                  onClick={() => onSelectView(`project:${project.id}`)}
-                  className="w-full flex items-center justify-between px-3 py-2 text-xs transition-all rounded-[2px] bg-transparent cursor-pointer text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/10"
-                >
-                  <div className="flex items-center gap-2.5 truncate">
-                    <Folder className="w-4 h-4 stroke-[2] shrink-0" />
-                    <span className="truncate font-mono lowercase text-xs">
-                      {project.name.toLowerCase()}
-                    </span>
-                  </div>
-                  <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white dark:bg-[#252528] text-black dark:text-white border border-black shadow-[1px_1px_0px_#000000] rounded-[2px]">
+                  <span className="paper-box paper-box--sm paper-box--white paper-box--shadow px-1.5 py-0.5 font-mono text-[10px] font-bold">
                     {project.count}
                   </span>
                 </button>
@@ -570,8 +411,8 @@ export function WorkspaceSidebar({
         </div>
       </div>
 
-      {/* HAND-DRAWN DIVIDER + NEW FILEE + USER PROFILE */}
-      <div className="px-3.5 pb-4 pt-1 space-y-3 shrink-0">
+      {/* HAND-DRAWN DIVIDER + NEW CANVAS + USER PROFILE */}
+      <div className="shrink-0 space-y-3 px-3.5 pt-1 pb-4">
         <div className="w-full px-0.5 py-1">
           <svg
             width="100%"
@@ -579,13 +420,13 @@ export function WorkspaceSidebar({
             viewBox="0 0 260 4"
             fill="none"
             preserveAspectRatio="none"
-            className="text-black dark:text-white"
+            className="text-[var(--ink)]"
             aria-hidden="true"
           >
             <path
               d="M2 2 C 60 1.2, 120 2.8, 180 1.8 C 210 2.2, 240 1.6, 258 2"
               stroke="currentColor"
-              strokeWidth="1.8"
+              strokeWidth="1.9"
               strokeLinecap="round"
             />
           </svg>
@@ -595,41 +436,25 @@ export function WorkspaceSidebar({
           <button
             type="button"
             onClick={onOpenNewFileModal}
-            className="sb-rough sb-rough-lime w-full h-12 flex items-center justify-center gap-2.5 font-mono font-bold text-xs uppercase tracking-wider text-black cursor-pointer transition-transform hover:-translate-y-0.5"
-            style={
-              {
-                "--sx": "3px",
-                "--sy": "3px",
-              } as React.CSSProperties
-            }
+            className="paper-btn paper-btn--lime paper-btn--shadow paper-btn--fold flex h-12 w-full items-center justify-center gap-2.5 font-mono text-xs font-bold uppercase tracking-wider"
           >
-            <Send className="w-4 h-4 stroke-[2.6]" />
+            <Send className="h-4 w-4 stroke-[2.6]" />
             <span>NEW CANVAS</span>
           </button>
         )}
 
-        {/* USER PROFILE CARD */}
         {user && (
-          <div
-            className="sb-rough flex items-center justify-between p-2.5 text-black cursor-default"
-            style={
-              {
-                "--fill": "#ffffff",
-                "--sx": "2.5px",
-                "--sy": "2.5px",
-              } as React.CSSProperties
-            }
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-full border-2 border-black bg-black text-[#E9FFA3] font-mono flex items-center justify-center text-xs font-bold shrink-0">
+          <div className="paper-box paper-box--white paper-box--shadow flex cursor-default items-center justify-between p-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#111111] bg-[#111111] font-mono text-xs font-bold text-[#E9FFA3]">
                 {(user.name || user.email || "S")[0].toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-sans font-bold text-black truncate">
-                  {user.name || "Sarthak Gupta"}
+                <div className="font-notebook-title truncate text-sm leading-tight font-bold text-[var(--ink)]">
+                  {user.name || "Workspace Author"}
                 </div>
-                <div className="text-[10px] font-sans text-[#636363] truncate">
-                  {user.email || "guptasarthak229@gmail.com"}
+                <div className="truncate font-mono text-[10px] text-[var(--ink-mute)]">
+                  {user.email || ""}
                 </div>
               </div>
             </div>
@@ -637,9 +462,9 @@ export function WorkspaceSidebar({
               type="button"
               onClick={signOut}
               title="Sign Out"
-              className="w-7 h-7 border-2 border-black bg-white hover:bg-black hover:text-[#E9FFA3] text-black flex items-center justify-center shadow-[1px_1px_0px_#000000] rounded-[2px] transition-all cursor-pointer shrink-0 ml-2"
+              className="paper-btn paper-btn--white paper-btn--shadow ml-2 flex h-7 w-7 shrink-0 items-center justify-center p-0"
             >
-              <LogOut className="w-3.5 h-3.5 stroke-[2.2]" />
+              <LogOut className="h-3.5 w-3.5 stroke-[2.2]" />
             </button>
           </div>
         )}
@@ -647,62 +472,76 @@ export function WorkspaceSidebar({
 
       {isLeaveOpen && activeWorkspace && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
           onClick={() => !leaveWorkspace.isPending && setIsLeaveOpen(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="leave-workspace-title"
-            className="relative w-full max-w-md border-2 border-black bg-[#FAF5EC] p-6 pt-10 text-black shadow-[5px_6px_0px_#000]"
+            className="relative w-full max-w-md pt-5"
             onClick={(event) => event.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => setIsLeaveOpen(false)}
-              disabled={leaveWorkspace.isPending}
-              aria-label="Close dialog"
-              className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center border-2 border-black bg-white disabled:opacity-50"
+            <div className="pointer-events-none absolute top-0 right-6 left-6 z-20">
+              <SpiralBinding seed={15} />
+            </div>
+            <RoughBox
+              seed={17}
+              fill="var(--paper-notepad)"
+              rings="none"
+              ruled={true}
+              marginRule={false}
+              underSheet={true}
+              className="w-full"
+              bodyClassName="p-6 pt-10"
             >
-              <X className="h-4 w-4 stroke-[2.4]" />
-            </button>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#A11B1B]">
-              Leave workspace
-            </p>
-            <h2
-              id="leave-workspace-title"
-              className="mt-1 font-brand-sans text-xl font-bold"
-            >
-              Leave {activeWorkspace.name}?
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-[#524F46]">
-              You will lose access to this workspace and any project-editor
-              grants. You can rejoin only if someone invites you again.
-            </p>
-            {leaveError && (
-              <p className="mt-4 border-2 border-[#A11B1B] bg-[#FFEEEE] p-2 font-mono text-xs text-[#A11B1B]">
-                {leaveError}
-              </p>
-            )}
-            <div className="mt-6 flex justify-end gap-3 border-t border-black/20 pt-4">
               <button
                 type="button"
                 onClick={() => setIsLeaveOpen(false)}
                 disabled={leaveWorkspace.isPending}
-                className="border-2 border-black bg-white px-3 py-2 font-mono text-xs font-bold uppercase disabled:opacity-50"
+                aria-label="Close dialog"
+                className="paper-btn paper-btn--white paper-btn--shadow absolute top-8 right-5 flex h-8 w-8 items-center justify-center p-0"
               >
-                Stay
+                <X className="h-4 w-4 stroke-[2.4]" />
               </button>
-              <button
-                type="button"
-                onClick={() => void handleLeaveWorkspace()}
-                disabled={leaveWorkspace.isPending}
-                className="flex items-center gap-2 border-2 border-black bg-[#A11B1B] px-3 py-2 font-mono text-xs font-bold uppercase text-white shadow-[2px_2px_0px_#000] disabled:opacity-50"
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--danger-ink)]">
+                Leave workspace
+              </p>
+              <h2
+                id="leave-workspace-title"
+                className="font-notebook-title mt-1 text-2xl font-bold text-[var(--ink)]"
               >
-                <LogOut className="h-4 w-4" />
-                {leaveWorkspace.isPending ? "Leaving…" : "Leave workspace"}
-              </button>
-            </div>
+                Leave {activeWorkspace.name}?
+              </h2>
+              <p className="mt-3 font-mono text-xs leading-relaxed text-[var(--ink-mute)]">
+                You will lose access to this workspace and any project-editor
+                grants. You can rejoin only if someone invites you again.
+              </p>
+              {leaveError && (
+                <p className="paper-box paper-box--sm paper-box--danger mt-4 p-2.5 font-mono text-xs font-bold">
+                  {leaveError}
+                </p>
+              )}
+              <div className="mt-6 flex justify-end gap-3 border-t border-dashed border-[var(--ink)]/25 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setIsLeaveOpen(false)}
+                  disabled={leaveWorkspace.isPending}
+                  className="paper-btn paper-btn--white paper-btn--shadow paper-btn--fold h-9 px-3.5 text-xs uppercase"
+                >
+                  Stay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleLeaveWorkspace()}
+                  disabled={leaveWorkspace.isPending}
+                  className="paper-btn paper-btn--danger paper-btn--shadow paper-btn--fold h-9 px-3.5 text-xs uppercase"
+                >
+                  <LogOut className="h-4 w-4" />
+                  {leaveWorkspace.isPending ? "Leaving…" : "Leave workspace"}
+                </button>
+              </div>
+            </RoughBox>
           </div>
         </div>
       )}

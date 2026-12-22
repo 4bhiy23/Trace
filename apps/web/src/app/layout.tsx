@@ -8,6 +8,7 @@ import {
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { QueryProvider } from "@/components/providers/query-provider";
+import { PaperBorderEngine } from "@/components/providers/paper-border-engine";
 
 const inter = Inter({
   variable: "--font-sans",
@@ -71,6 +72,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col font-sans bg-[var(--background)] text-[var(--foreground)] relative z-[2]">
+        <PaperBorderEngine />
         <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
