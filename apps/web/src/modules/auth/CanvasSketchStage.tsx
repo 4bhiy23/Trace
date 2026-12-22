@@ -24,7 +24,7 @@ export function CanvasSketchStage() {
       {/* Top Header - Justified Between: Logo on far left, CANVAS / STUDIO on far right */}
       <header className="relative z-20 pt-8 sm:pt-10 px-8 sm:px-12 flex items-center justify-between w-full shrink-0">
         <TraceLogo size={44} className="text-black" />
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 border-[1.5px] border-black rounded-[2px] bg-white font-roboto-mono text-[12px] font-medium leading-[1.4] tracking-[0.5px] text-black uppercase shadow-xs">
+        <div className="paper-box paper-box--sm paper-box--white paper-box--shadow inline-flex items-center gap-1.5 px-3 py-1 font-mono text-[12px] font-bold leading-[1.4] tracking-[0.5px] text-black uppercase">
           <span>CANVAS</span>
           <span className="text-[#E03E2D] font-bold">/</span>
           <span>STUDIO</span>
@@ -870,14 +870,14 @@ export function CanvasSketchStage() {
           <span>MULTI-USER EDITING</span>
         </div>
 
-        <h1 className="brand-display-bold text-[clamp(28px,3.2vw,44px)] text-black leading-[1.05] max-w-lg">
+        <h1 className="font-notebook-title font-bold text-[clamp(30px,3.4vw,46px)] text-black leading-[1.08] max-w-lg">
           Where thoughts
           <br />
           take shape
-          <span className="text-[#E03E2D]">.</span>
+          <span className="text-[#D92D20]">.</span>
         </h1>
 
-        <p className="font-brand-sans text-[14px] sm:text-[15px] font-normal leading-[1.4] tracking-normal text-[#555555] mt-2 max-w-md">
+        <p className="font-mono text-xs sm:text-[13px] font-normal leading-[1.5] text-[#524F46] mt-2.5 max-w-md">
           An infinite collaborative canvas for engineering diagrams, wireframes,
           and living visual systems.
         </p>

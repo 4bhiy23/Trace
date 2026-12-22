@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -13,6 +13,10 @@ import {
   Focus,
   FolderPlus,
   Link2,
+  Lock,
+  LockOpen,
+  Maximize2,
+  Minimize2,
   Minus,
   Plus,
   X,
@@ -96,6 +100,11 @@ export function ArchitectureDiagram({
   paused,
   invalid,
   readOnly,
+  locked = false,
+  canLock = false,
+  onToggleLock,
+  fullscreen = false,
+  onToggleFullscreen,
   error,
   applyEdit,
 }: {
@@ -103,6 +112,11 @@ export function ArchitectureDiagram({
   paused: boolean;
   invalid: boolean;
   readOnly: boolean;
+  locked?: boolean;
+  canLock?: boolean;
+  onToggleLock?: () => void;
+  fullscreen?: boolean;
+  onToggleFullscreen?: () => void;
   error?: string;
   applyEdit: (change: (source: string) => ChangeSpec) => boolean;
 }) {
@@ -120,17 +134,29 @@ export function ArchitectureDiagram({
     () => preview && architectureGeometry(preview.svg, items),
     [preview, items],
   );
+  const activeMode = readOnly ? undefined : mode;
   const activeId =
-    mode?.type === "inspect"
-      ? mode.id
-      : mode?.type === "connect"
-        ? mode.from
+    activeMode?.type === "inspect"
+      ? activeMode.id
+      : activeMode?.type === "connect"
+        ? activeMode.from
         : undefined;
   const active = items.find(({ id }) => id === activeId);
-  const connecting = mode?.type === "connect";
+  const connecting = activeMode?.type === "connect";
   const canEdit = !readOnly && !paused;
   const services = items.filter(({ kind }) => kind === "service");
   const groups = items.filter(({ kind }) => kind === "group");
+
+  useEffect(() => {
+    if (!fullscreen || !onToggleFullscreen) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape" && !activeMode) {
+        onToggleFullscreen();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeMode, fullscreen, onToggleFullscreen]);
 
   function open(next?: Mode) {
     setActionError("");
@@ -224,66 +250,134 @@ export function ArchitectureDiagram({
 
   return (
     <section
-      className={`${styles.panel} ${styles.diagram}`}
+      className={`${styles.panel} ${styles.diagram} ${fullscreen ? "" : "canvas-pane"}`}
       aria-label="Diagram pane"
       onKeyDown={(event) => {
-        if (event.key === "Escape" && mode) {
+        if (event.key === "Escape" && activeMode) {
           event.preventDefault();
           open();
         }
       }}
     >
       <header className={styles.diagramHeader}>
-        <h2>Architecture diagram</h2>
-        {!readOnly && (
-          <div
-            className={styles.toolGroup}
-            role="group"
-            aria-label="Diagram editing tools"
-          >
-            <button
-              type="button"
-              className={styles.tool}
-              disabled={!canEdit}
-              onClick={() =>
-                add("service", active?.kind === "group" ? active.id : "")
-              }
+        <div className={styles.diagramTitleGroup}>
+          <h2>Architecture diagram</h2>
+          {locked && (
+            <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+              Locked
+            </span>
+          )}
+        </div>
+
+        <div className={styles.headerControls}>
+          {!readOnly && (
+            <div
+              className={styles.toolGroup}
+              role="group"
+              aria-label="Diagram editing tools"
             >
-              <Plus size={15} aria-hidden="true" /> Service
-            </button>
+              <button
+                type="button"
+                className="paper-btn paper-btn--white h-7.5 px-2.5 text-xs"
+                disabled={!canEdit}
+                onClick={() =>
+                  add("service", active?.kind === "group" ? active.id : "")
+                }
+              >
+                <Plus size={14} aria-hidden="true" /> Service
+              </button>
+              <button
+                type="button"
+                className="paper-btn paper-btn--white h-7.5 px-2.5 text-xs"
+                disabled={!canEdit}
+                onClick={() =>
+                  add("group", active?.kind === "group" ? active.id : "")
+                }
+              >
+                <FolderPlus size={14} aria-hidden="true" /> Group
+              </button>
+              <button
+                type="button"
+                className={`paper-btn h-7.5 px-2.5 text-xs ${
+                  connecting ? "paper-btn--lime" : "paper-btn--white"
+                }`}
+                disabled={!canEdit || services.length < 2}
+                title={
+                  services.length < 2
+                    ? "Add two services to connect"
+                    : "Connect two services"
+                }
+                aria-pressed={connecting}
+                onClick={() =>
+                  connecting
+                    ? open()
+                    : open({
+                        type: "connect",
+                        from:
+                          active?.kind === "service" ? active.id : undefined,
+                      })
+                }
+              >
+                <Link2 size={15} aria-hidden="true" /> Connect
+              </button>
+            </div>
+          )}
+
+          {canLock && onToggleLock && (
             <button
               type="button"
-              className={styles.tool}
-              disabled={!canEdit}
-              onClick={() =>
-                add("group", active?.kind === "group" ? active.id : "")
+              aria-pressed={locked}
+              aria-label={
+                locked ? "Unlock canvas editing" : "Lock canvas editing"
               }
-            >
-              <FolderPlus size={15} aria-hidden="true" /> Group
-            </button>
-            <button
-              type="button"
-              className={styles.tool}
-              disabled={!canEdit || services.length < 2}
               title={
-                services.length < 2
-                  ? "Add two services to connect"
-                  : "Connect two services"
+                locked ? "Unlock editing" : "Lock editing in editor and diagram"
               }
-              aria-pressed={connecting}
-              onClick={() =>
-                connecting
-                  ? open()
-                  : open({
-                      type: "connect",
-                      from: active?.kind === "service" ? active.id : undefined,
-                    })
-              }
+              onClick={() => {
+                open();
+                onToggleLock();
+              }}
+              className={`paper-btn h-7.5 px-2.5 text-xs ${
+                locked ? "paper-btn--lime" : "paper-btn--white"
+              }`}
             >
-              <Link2 size={15} aria-hidden="true" /> Connect
+              {locked ? (
+                <Lock size={13} aria-hidden="true" />
+              ) : (
+                <LockOpen size={13} aria-hidden="true" />
+              )}
+              <span>{locked ? "Locked" : "Lock"}</span>
             </button>
-          </div>
-        )}
+          )}
+
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              aria-pressed={fullscreen}
+              aria-label={
+                fullscreen
+                  ? "Exit diagram full screen"
+                  : "Enter diagram full screen"
+              }
+              title={
+                fullscreen
+                  ? "Exit full screen (Esc)"
+                  : "Full screen diagram analysis"
+              }
+              onClick={onToggleFullscreen}
+              className={`paper-btn h-7.5 px-2.5 text-xs ${
+                fullscreen ? "paper-btn--lime" : "paper-btn--white"
+              }`}
+            >
+              {fullscreen ? (
+                <Minimize2 size={13} aria-hidden="true" />
+              ) : (
+                <Maximize2 size={13} aria-hidden="true" />
+              )}
+              <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
+            </button>
+          )}
+        </div>
       </header>
       <div
         className={styles.stage}
@@ -298,7 +392,7 @@ export function ArchitectureDiagram({
           onInit={setFlow}
           onMove={(_, viewport) => setZoom(viewport.zoom)}
           onPaneClick={() => {
-            if (mode?.type === "inspect") open();
+            if (activeMode?.type === "inspect") open();
           }}
           fitView
           fitViewOptions={fitOptions}
@@ -332,7 +426,7 @@ export function ArchitectureDiagram({
           </div>
         )}
         <div
-          className={styles.zoomTools}
+          className={`${styles.zoomTools} paper-box paper-box--sm paper-box--white paper-box--shadow`}
           role="group"
           aria-label="Zoom controls"
         >
@@ -416,10 +510,10 @@ export function ArchitectureDiagram({
               Cancel
             </button>
           </>
-        ) : canEdit && mode?.type === "add" ? (
+        ) : canEdit && activeMode?.type === "add" ? (
           <AddItemForm
-            key={`${mode.kind}/${mode.parent}`}
-            mode={mode}
+            key={`${activeMode.kind}/${activeMode.parent}`}
+            mode={activeMode}
             groups={groups}
             close={() => open()}
             submit={(name, icon, parent) => {
@@ -428,7 +522,7 @@ export function ArchitectureDiagram({
                 apply((source) => {
                   const change = addArchitectureItem(
                     source,
-                    mode.kind,
+                    activeMode.kind,
                     name,
                     parent,
                     icon,
@@ -528,7 +622,7 @@ export function ArchitectureDiagram({
                   : "Add a service to start drawing.")}
           </p>
         )}
-        {message && mode && <span className="sr-only">{message}</span>}
+        {message && activeMode && <span className="sr-only">{message}</span>}
         {actionError && canEdit && (
           <p className={styles.actionError} role="alert">
             {actionError}

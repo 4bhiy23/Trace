@@ -25,13 +25,24 @@
   --line: #534a3c;
 }
 
+.shell[data-fullscreen="true"] .header {
+  display: none;
+}
+
 .header {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.65rem;
   padding: 0.5rem 0.85rem;
-  border-bottom: 1px solid var(--line);
   background: var(--bar);
+}
+
+.header,
+.paneHeading,
+.diagramHeader,
+.form {
+  border-bottom: 1px solid var(--line);
 }
 
 .back {
@@ -40,9 +51,6 @@
   height: 2rem;
   flex: none;
   place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--sheet);
 }
 
 .title {
@@ -91,9 +99,13 @@
 }
 
 .panel {
-  border-right: 1px solid var(--line);
+  position: relative;
   background: var(--sheet);
   overflow: hidden;
+}
+
+.panel {
+  border-right: 1px solid var(--line);
 }
 
 .panel[hidden] {
@@ -112,23 +124,20 @@
   place-items: center;
   width: 2rem;
   height: 2rem;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--sheet);
   cursor: pointer;
 }
 
 .panelToggle:hover {
-  background: var(--accent);
+  --paper-fill: var(--accent);
   color: #292720;
 }
 
 .paneHeading {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0.6rem 0.85rem;
-  border-bottom: 1px solid var(--line);
   background: var(--bar);
 }
 
@@ -233,14 +242,44 @@
   color: var(--ink);
 }
 
+.diagramHeader {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.85rem;
+  padding: 0.4rem 0.75rem;
+  background: var(--bar);
+}
+
+.diagramTitleGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.diagramTitleGroup h2 {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.diagramControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
 .tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.4rem 0.65rem;
-  border-bottom: 1px solid var(--line);
-  background: var(--bar);
+  gap: 0.4rem;
 }
 
 .tools button,
@@ -249,10 +288,10 @@
 }
 
 .form {
+  position: relative;
   display: grid;
   gap: 0.6rem;
   padding: 0.75rem;
-  border-bottom: 1px solid var(--line);
   background: var(--bar);
   font-size: 0.82rem;
 }
@@ -336,11 +375,9 @@
 .table {
   position: relative;
   width: 240px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--sheet);
+  --canvas-paper: var(--sheet);
+  border-color: var(--line) !important;
   color: var(--ink);
-  box-shadow: 0 4px 15px #221a1715;
 }
 
 .table[data-selected="true"] {

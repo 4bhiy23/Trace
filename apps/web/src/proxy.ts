@@ -14,14 +14,6 @@ export function proxy(request: NextRequest) {
 
   const isAuthRoute = pathname === "/login" || pathname === "/signup";
 
-  // Root redirect
-  if (pathname === "/") {
-    if (sessionToken) {
-      return NextResponse.redirect(new URL("/workspace", request.url));
-    }
-    return NextResponse.redirect(new URL("/login", request.url));
-  }
-
   // Protected routes require authentication
   if (isProtectedRoute && !sessionToken) {
     const loginUrl = new URL("/login", request.url);
@@ -39,7 +31,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/",
     "/workspace/:path*",
     "/dashboard/:path*",
     "/canvas/:path*",

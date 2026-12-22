@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import {
   Folder,
-  ArrowRight,
   MoreHorizontal,
   Edit3,
   Archive,
@@ -11,9 +10,11 @@ import {
   FolderOpen,
   Plus,
   Shield,
+  X,
 } from "lucide-react";
 import { WorkspaceProject } from "./types";
 import { RoughBox } from "./RoughBox";
+import { SpiralBinding } from "./SpiralBinding";
 import { cn } from "@/lib/utils";
 import { ProjectPermissionsModal } from "./ProjectPermissionsModal";
 
@@ -67,254 +68,237 @@ export function ProjectsTable({
     }
   };
 
+  const canCreate = !isArchived && Boolean(onOpenNewProjectModal);
+
   return (
-    <div className="relative pt-3 pb-8 select-none">
-      {/* Binder Sheet using RoughBox (§12 & §13.1) */}
-      <RoughBox
-        seed={7}
-        fill="#ffffff"
-        amp={1.25}
-        rings="full"
-        tape="tr"
-        tilt={0}
-        className="w-full"
-      >
-        {/* Inner Table Frame:
-            left: clearance for rings (width: 42px)
-            right: clearance for right wobbly paper edge
-            top and bottom: balanced margins */}
-        <div className="my-[32px] sm:my-[36px] ml-[48px] sm:ml-[50px] mr-[8px] sm:mr-[14px] relative">
-          <div className="grid grid-cols-12 gap-2 sm:gap-3 px-3 sm:px-4 min-h-[46px] items-center bg-[#ece7e0] dark:bg-[#202227] text-xs sm:text-[13px] font-mono font-bold uppercase tracking-[0.5px] text-black dark:text-white select-none">
-            <div className="col-span-6 sm:col-span-5 md:col-span-5 lg:col-span-4 flex items-center gap-1.5 min-w-0">
-              <span className="truncate">PROJECT NAME</span>
-            </div>
-            <div className="col-span-2 hidden sm:flex items-center gap-1.5 min-w-0">
-              <span>CANVASES</span>
-            </div>
-            <div className="col-span-2 hidden md:flex items-center gap-1.5 min-w-0">
-              <span>ACCESS LEVEL</span>
-            </div>
-            <div className="col-span-2 hidden lg:flex items-center gap-1.5 min-w-0">
-              <span>LAST UPDATED</span>
-            </div>
-            <div className="col-span-6 sm:col-span-5 md:col-span-3 lg:col-span-2 text-right pr-1 shrink-0">
-              ACTION
-            </div>
+    <div className="relative pt-1 pb-8 select-none">
+      {projects.length === 0 && !canCreate ? (
+        <RoughBox
+          seed={7}
+          fill="var(--paper-sheet)"
+          rings="none"
+          className="w-full"
+        >
+          <div className="px-6 py-14 text-center">
+            <Folder className="mx-auto mb-3 h-7 w-7 stroke-[1.6] text-[var(--ink-mute)]" />
+            <p className="font-notebook-title text-xl font-bold text-[var(--ink)]">
+              {isArchived ? "No archived projects" : "No projects yet"}
+            </p>
+            <p className="mt-1 font-mono text-xs text-[var(--ink-mute)]">
+              {isArchived
+                ? "Archived projects will appear here."
+                : "Projects shared with you will appear here."}
+            </p>
           </div>
-
-          {/* Table Rows:*/}
-          {projects.length === 0 ? (
-            <div className="py-16 text-center text-xs text-[#636363] dark:text-white/60">
-              <p className="font-bold text-base text-black dark:text-white">
-                {isArchived ? "No archived projects" : "No projects found"}
-              </p>
-              <p className="text-xs font-mono mt-1 text-[#636363] dark:text-white/60">
-                {isArchived
-                  ? "Projects that are deleted or archived will appear here."
-                  : "Create a project to start organizing your canvases."}
-              </p>
-              {!isArchived && onOpenNewProjectModal && (
-                <button
-                  type="button"
-                  onClick={onOpenNewProjectModal}
-                  className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#E9FFA3] text-black border-2 border-black font-mono font-bold text-xs shadow-[0_3px_0_0_#000] hover:bg-black hover:text-[#E9FFA3] transition-all cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>CREATE FIRST PROJECT</span>
-                </button>
-              )}
-            </div>
-          ) : (
-            <div>
-              {projects.map((project, idx) => {
-                const isMenuOpen = activeMenuId === project.id;
-                const isNearBottom = idx >= Math.max(1, projects.length - 2);
-                const count = project.count;
-                const accessLevel = isOwnerOrAdmin
-                  ? "ADMIN"
-                  : project.access === "editor"
-                    ? "EDITOR"
-                    : "VIEWER";
-
-                return (
-                  <div
-                    key={project.id}
-                    className={cn(
-                      "group grid grid-cols-12 gap-2 sm:gap-3 px-3 sm:px-4 min-h-[68px] sm:min-h-[72px] items-center text-xs border-b border-[#dad1c5] dark:border-white/10 transition-colors duration-100 cursor-pointer hover:bg-black/[0.02] dark:hover:bg-white/[0.03]",
-                      isMenuOpen ? "z-30 relative" : "relative",
-                    )}
-                    onClick={() => onSelectProject(project.id)}
-                  >
-                    <div className="col-span-6 sm:col-span-5 md:col-span-5 lg:col-span-4 flex items-center gap-3.5 min-w-0 pr-2">
-                      <div className="shrink-0 w-9 h-9 border rounded-[4px] flex items-center justify-center transition-colors border-black dark:border-white/40 bg-transparent text-black dark:text-white group-hover:bg-[#E9FFA3] group-hover:text-black">
-                        <Folder className="w-4 h-4 stroke-[1.8]" />
-                      </div>
-
-                      <div className="min-w-0 flex-1 truncate">
-                        <div className="font-semibold text-sm sm:text-[15px] truncate font-sans text-black dark:text-white group-hover:underline">
-                          {project.name}
-                        </div>
-                      </div>
+        </RoughBox>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+          {/* Skeleton card to create a new project */}
+          {canCreate && (
+            <RoughBox
+              seed={5}
+              fill="color-mix(in srgb, var(--paper-notepad) 52%, transparent)"
+              amp={1.45}
+              rings="none"
+              dashed
+              shadow={false}
+              className="group transition-transform duration-150 hover:-translate-y-0.5"
+              bodyClassName="h-full"
+            >
+              <button
+                type="button"
+                onClick={onOpenNewProjectModal}
+                className="flex h-full min-h-[178px] w-full cursor-pointer flex-col justify-between p-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
+              >
+                <div>
+                  <div className="mb-3 flex h-20 items-center justify-center border border-dashed border-[var(--ink)]/20 bg-[var(--paper-cream)]/60 transition-colors group-hover:border-[var(--ink)]/40 group-hover:bg-[#e9ffa3]/22">
+                    <div className="paper-box paper-box--sm paper-box--white group-hover:paper-box--lime paper-box--shadow flex h-9 w-9 items-center justify-center">
+                      <Plus className="h-4 w-4 stroke-[2.6]" />
                     </div>
+                  </div>
+                  <span className="font-notebook-title text-base leading-snug font-bold text-[var(--ink-mute)] transition-colors group-hover:text-[var(--ink)] sm:text-[17px]">
+                    New project
+                  </span>
+                </div>
+                <div className="mt-3 border-t border-dashed border-[var(--ink)]/15 pt-2.5 font-mono text-[11px] text-[var(--ink-faint)] group-hover:text-[var(--ink-mute)]">
+                  Group canvases &amp; manage editor access
+                </div>
+              </button>
+            </RoughBox>
+          )}
 
-                    <div className="col-span-2 hidden sm:flex items-center min-w-0">
-                      <span className="inline-flex items-center px-2.5 py-1 text-xs font-mono font-bold uppercase tracking-[0.35px] border border-black bg-white dark:bg-black text-black dark:text-white rounded-[4px] whitespace-nowrap">
-                        {count} {count === 1 ? "CANVAS" : "CANVASES"}
-                      </span>
+          {projects.map((project, idx) => {
+            const isMenuOpen = activeMenuId === project.id;
+            const count = project.count;
+            const accessLevel = isOwnerOrAdmin
+              ? "ADMIN"
+              : project.access === "editor"
+                ? "EDITOR"
+                : "VIEWER";
+            const updated = project.updatedAt || project.createdAt;
+
+            return (
+              <RoughBox
+                key={project.id}
+                seed={11 + idx * 7}
+                fill="var(--paper-sheet)"
+                amp={1.45}
+                rings="none"
+                className={cn(
+                  "group transition-transform duration-150 hover:-translate-y-0.5",
+                  isMenuOpen && "z-30",
+                )}
+                bodyClassName="flex h-full min-h-[178px] flex-col justify-between p-3.5"
+              >
+                <div>
+                  {/* Folder well */}
+                  <div className="relative mb-3 flex h-20 items-center gap-3 border border-dashed border-[var(--ink)]/20 bg-[var(--paper-cream)] px-3 transition-colors group-hover:bg-[#e9ffa3]/18">
+                    <div className="paper-box paper-box--sm paper-box--white group-hover:paper-box--lime flex h-11 w-11 shrink-0 items-center justify-center">
+                      <Folder className="h-5 w-5 stroke-[2]" />
                     </div>
+                    <span className="paper-box paper-box--sm paper-box--white px-2 py-0.5 font-mono text-[11px] font-bold uppercase whitespace-nowrap">
+                      {count} {count === 1 ? "canvas" : "canvases"}
+                    </span>
+                    <span
+                      className={cn(
+                        "paper-box paper-box--sm absolute top-2 right-2 px-2 py-0.5 font-mono text-[10px] font-bold uppercase",
+                        project.archivedAt
+                          ? "paper-box--danger"
+                          : accessLevel !== "VIEWER"
+                            ? "paper-box--lime"
+                            : "paper-box--tan",
+                      )}
+                    >
+                      {project.archivedAt ? "ARCHIVED" : accessLevel}
+                    </span>
+                  </div>
 
-                    <div className="col-span-2 hidden md:flex items-center min-w-0">
-                      <span
-                        className={cn(
-                          "inline-flex items-center px-2.5 py-1 text-xs font-mono font-bold uppercase tracking-[0.35px] border border-black rounded-[4px] whitespace-nowrap",
-                          project.archivedAt
-                            ? "bg-[#FED7D7] text-black"
-                            : accessLevel !== "VIEWER"
-                              ? "bg-[#E9FFA3] text-black"
-                              : "bg-[#ECE7E0] dark:bg-[#282a30] text-black dark:text-white dark:border-white/40",
-                        )}
-                      >
-                        {project.archivedAt ? "ARCHIVED" : accessLevel}
-                      </span>
-                    </div>
+                  {/* Title (stretched button covers the card) */}
+                  <h3 className="font-notebook-title truncate text-base leading-snug font-bold text-[var(--ink)] sm:text-[17px]">
+                    <button
+                      type="button"
+                      onClick={() => onSelectProject(project.id)}
+                      className="cursor-pointer text-left outline-none group-hover:underline focus-visible:underline after:absolute after:inset-0 after:z-10"
+                    >
+                      {project.name}
+                    </button>
+                  </h3>
+                  {project.description && (
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-[var(--ink-mute)]">
+                      {project.description}
+                    </p>
+                  )}
+                </div>
 
-                    <div className="col-span-2 hidden lg:flex items-center font-mono text-xs text-[#636363] dark:text-white/70 min-w-0 truncate">
-                      {project.updatedAt || project.createdAt || "18/10/2026"}
-                    </div>
+                {/* Footer */}
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-[var(--ink)]/18 pt-2.5">
+                  <span className="truncate font-mono text-[11px] text-[var(--ink-mute)]">
+                    {updated ? `Updated ${updated}` : ""}
+                  </span>
 
-                    <div className="col-span-6 sm:col-span-5 md:col-span-3 lg:col-span-2 flex items-center justify-end gap-2 sm:gap-3 shrink-0 whitespace-nowrap pr-1">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectProject(project.id);
-                        }}
-                        className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-[0.35px] text-black dark:text-white hover:underline cursor-pointer shrink-0 whitespace-nowrap"
-                      >
-                        <span>OPEN</span>
-                        <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-                      </button>
+                  <div className="relative z-20 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={`Project actions: ${project.name}`}
+                      onClick={() =>
+                        setActiveMenuId(isMenuOpen ? null : project.id)
+                      }
+                      className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)]"
+                    >
+                      <MoreHorizontal className="h-4 w-4 stroke-[2.2]" />
+                    </button>
 
-                      <div className="relative shrink-0">
-                        <button
-                          type="button"
-                          aria-label="Project actions"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveMenuId(isMenuOpen ? null : project.id);
-                          }}
-                          className="w-8 h-8 flex items-center justify-center text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer rounded-[4px]"
-                        >
-                          <MoreHorizontal className="w-5 h-5 stroke-[2.2]" />
-                        </button>
+                    {isMenuOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-40"
+                          onClick={() => setActiveMenuId(null)}
+                        />
+                        <div className="paper-box paper-box--notepad paper-box--shadow absolute top-full right-0 z-50 mt-1.5 w-48 p-1.5 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveMenuId(null);
+                              onSelectProject(project.id);
+                            }}
+                            className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                          >
+                            <FolderOpen className="h-3.5 w-3.5 stroke-[2]" />
+                            <span>Open Project</span>
+                          </button>
 
-                        {isMenuOpen && (
-                          <>
-                            <div
-                              className="fixed inset-0 z-40"
-                              onClick={(e) => {
-                                e.stopPropagation();
+                          {isOwnerOrAdmin && workspaceId && (
+                            <button
+                              type="button"
+                              onClick={() => {
                                 setActiveMenuId(null);
+                                setManagingProject(project);
                               }}
-                            />
-                            <div
-                              className={cn(
-                                "absolute right-0 z-50 w-44 bg-white dark:bg-[#1c1d20] border-2 border-black dark:border-white/30 shadow-[4px_5px_0px_0px_rgba(0,0,0,0.14)] p-1 text-xs",
-                                isNearBottom
-                                  ? "bottom-full mb-1"
-                                  : "top-full mt-1",
-                              )}
-                              onClick={(e) => e.stopPropagation()}
+                              className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
                             >
+                              <Shield className="h-3.5 w-3.5 stroke-[2]" />
+                              <span>Manage Permissions</span>
+                            </button>
+                          )}
+
+                          {isOwnerOrAdmin && onRenameProject && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveMenuId(null);
+                                onRenameProject(project.id, project.name);
+                              }}
+                              className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                            >
+                              <Edit3 className="h-3.5 w-3.5 stroke-[2]" />
+                              <span>Rename Project</span>
+                            </button>
+                          )}
+
+                          {isOwnerOrAdmin &&
+                            onArchiveProject &&
+                            !project.archivedAt && (
                               <button
                                 type="button"
                                 onClick={() => {
                                   setActiveMenuId(null);
-                                  onSelectProject(project.id);
+                                  onArchiveProject(project.id);
                                 }}
-                                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-left font-semibold text-black dark:text-white hover:bg-[#E9FFA3] hover:text-black cursor-pointer font-sans"
+                                className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--danger-ink)] hover:bg-[var(--danger-fill)]"
                               >
-                                <FolderOpen className="w-3.5 h-3.5 stroke-[2]" />
-                                <span>Open Project</span>
+                                <Archive className="h-3.5 w-3.5 stroke-[2]" />
+                                <span>Archive Project</span>
                               </button>
+                            )}
 
-                              {isOwnerOrAdmin && workspaceId && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setActiveMenuId(null);
-                                    setManagingProject(project);
-                                  }}
-                                  className="w-full flex items-center gap-2 px-2.5 py-1.5 text-left font-semibold text-black dark:text-white hover:bg-[#E9FFA3] hover:text-black cursor-pointer font-sans"
-                                >
-                                  <Shield className="w-3.5 h-3.5 stroke-[2]" />
-                                  <span>Manage Permissions</span>
-                                </button>
-                              )}
-
-                              {isOwnerOrAdmin && onRenameProject && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setActiveMenuId(null);
-                                    onRenameProject(project.id, project.name);
-                                  }}
-                                  className="w-full flex items-center gap-2 px-2.5 py-1.5 text-left font-semibold text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer font-sans"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5 stroke-[2]" />
-                                  <span>Rename project</span>
-                                </button>
-                              )}
-
-                              {isOwnerOrAdmin &&
-                                onArchiveProject &&
-                                !project.archivedAt && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setActiveMenuId(null);
-                                      onArchiveProject(project.id);
-                                    }}
-                                    className="w-full flex items-center gap-2 px-2.5 py-1.5 text-left font-semibold text-[#E5484D] hover:bg-[#E5484D]/10 cursor-pointer font-sans"
-                                  >
-                                    <Archive className="w-3.5 h-3.5 stroke-[2]" />
-                                    <span>Archive Project</span>
-                                  </button>
-                                )}
-
-                              {currentUserRole === "owner" &&
-                                onPermanentlyDeleteProject &&
-                                project.archivedAt && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setActiveMenuId(null);
-                                      setProjectToPermanentlyDelete(project);
-                                      setDeleteConfirmation("");
-                                      setDeleteError(null);
-                                    }}
-                                    className="w-full flex items-center gap-2 px-2.5 py-1.5 text-left font-semibold text-[#E5484D] hover:bg-[#E5484D]/10 cursor-pointer font-sans"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5 stroke-[2]" />
-                                    <span>Delete permanently</span>
-                                  </button>
-                                )}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    </div>
+                          {currentUserRole === "owner" &&
+                            onPermanentlyDeleteProject &&
+                            project.archivedAt && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveMenuId(null);
+                                  setProjectToPermanentlyDelete(project);
+                                  setDeleteConfirmation("");
+                                  setDeleteError(null);
+                                }}
+                                className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--danger-ink)] hover:bg-[var(--danger-fill)]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5 stroke-[2]" />
+                                <span>Delete Permanently</span>
+                              </button>
+                            )}
+                        </div>
+                      </>
+                    )}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                </div>
+              </RoughBox>
+            );
+          })}
         </div>
-      </RoughBox>
+      )}
+
       {managingProject && workspaceId && (
         <ProjectPermissionsModal
           isOpen={Boolean(managingProject)}
@@ -323,56 +307,100 @@ export function ProjectsTable({
           workspaceId={workspaceId}
         />
       )}
+
       {projectToPermanentlyDelete && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 p-4">
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          onClick={() => setProjectToPermanentlyDelete(null)}
+        >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="permanent-delete-title"
-            className="w-full max-w-md border-2 border-black bg-white p-5 shadow-[6px_7px_0_0_#000] dark:bg-[#1c1d20] dark:border-white/50"
+            className="relative w-full max-w-md pt-5"
+            onClick={(e) => e.stopPropagation()}
           >
-            <h2
-              id="permanent-delete-title"
-              className="font-mono text-base font-bold uppercase text-black dark:text-white"
-            >
-              Delete permanently?
-            </h2>
-            <p className="mt-3 text-sm text-[#4b4b4b] dark:text-white/70">
-              This will permanently delete{" "}
-              <strong className="text-black dark:text-white">
-                {projectToPermanentlyDelete.name}
-              </strong>
-              . Type its name to confirm.
-            </p>
-            <input
-              autoFocus
-              value={deleteConfirmation}
-              onChange={(event) => setDeleteConfirmation(event.target.value)}
-              className="mt-4 w-full border-2 border-black bg-white px-3 py-2 font-mono text-sm text-black outline-none focus:bg-[#E9FFA3] dark:border-white/60 dark:bg-black dark:text-white"
-              aria-label="Project name confirmation"
-            />
-            {deleteError && (
-              <p className="mt-2 text-xs text-[#E5484D]">{deleteError}</p>
-            )}
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setProjectToPermanentlyDelete(null)}
-                className="border-2 border-black px-3 py-2 font-mono text-xs font-bold uppercase text-black dark:border-white/60 dark:text-white"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={
-                  deleteConfirmation !== projectToPermanentlyDelete.name
-                }
-                onClick={handlePermanentlyDelete}
-                className="border-2 border-black bg-[#E5484D] px-3 py-2 font-mono text-xs font-bold uppercase text-white disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Delete permanently
-              </button>
+            <div className="pointer-events-none absolute top-0 right-6 left-6 z-20">
+              <SpiralBinding seed={19} />
             </div>
+            <RoughBox
+              seed={23}
+              fill="var(--paper-notepad)"
+              rings="none"
+              ruled={true}
+              marginRule={false}
+              underSheet={true}
+              className="w-full"
+              bodyClassName="p-6 pt-10"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--danger-ink)]">
+                    IRREVERSIBLE ACTION
+                  </p>
+                  <h2
+                    id="permanent-delete-title"
+                    className="font-notebook-title mt-1 text-xl font-bold text-[var(--ink)]"
+                  >
+                    Delete permanently?
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setProjectToPermanentlyDelete(null)}
+                  aria-label="Close dialog"
+                  className="paper-btn paper-btn--white paper-btn--shadow h-8 w-8 p-0"
+                >
+                  <X className="h-4 w-4 stroke-[2.5]" />
+                </button>
+              </div>
+
+              <p className="mt-3 font-mono text-xs leading-relaxed text-[var(--ink-mute)]">
+                This will permanently delete{" "}
+                <strong className="text-[var(--ink)]">
+                  {projectToPermanentlyDelete.name}
+                </strong>
+                . Type its name below to confirm.
+              </p>
+
+              <div className="paper-input-wrap mt-4 w-full">
+                <input
+                  autoFocus
+                  value={deleteConfirmation}
+                  onChange={(event) =>
+                    setDeleteConfirmation(event.target.value)
+                  }
+                  className="w-full border-0 bg-transparent px-3 py-2 font-mono text-sm font-bold text-[var(--ink)] outline-none"
+                  aria-label="Project name confirmation"
+                />
+              </div>
+
+              {deleteError && (
+                <p className="paper-box paper-box--sm paper-box--danger mt-3 px-2.5 py-1.5 font-mono text-xs font-bold">
+                  {deleteError}
+                </p>
+              )}
+
+              <div className="mt-6 flex justify-end gap-3 border-t border-dashed border-[var(--ink)]/25 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setProjectToPermanentlyDelete(null)}
+                  className="paper-btn paper-btn--white paper-btn--shadow paper-btn--fold h-9 px-3.5 text-xs uppercase"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    deleteConfirmation !== projectToPermanentlyDelete.name
+                  }
+                  onClick={handlePermanentlyDelete}
+                  className="paper-btn paper-btn--danger paper-btn--shadow paper-btn--fold h-9 px-3.5 text-xs uppercase"
+                >
+                  Delete permanently
+                </button>
+              </div>
+            </RoughBox>
           </div>
         </div>
       )}

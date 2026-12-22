@@ -1,10 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { FileText, ArrowUpRight, Pencil, Plus, Trash2 } from "lucide-react";
-import type { CanvasSummary, CanvasType } from "@trace/shared";
+import { ArrowUpRight, FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  canvasRenameSchema,
+  type CanvasSummary,
+  type CanvasType,
+  type UmlSubtype,
+} from "@trace/shared";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,27 +28,278 @@ interface FilesTableProps {
   sortDirection: SortDirection;
   onSort: (field: SortField) => void;
   onOpenNewFileModal?: () => void;
-  onRenameCanvas?: (file: CanvasSummary) => void;
+  onRenameCanvas?: (
+    file: CanvasSummary,
+    newName: string,
+  ) => Promise<void> | void;
   onCanvasDeleted?: (file: CanvasSummary) => void;
+}
+
+function CanvasSchematic({
+  type,
+  subtype,
+}: {
+  type: CanvasType;
+  subtype?: UmlSubtype | null;
+}) {
+  if (type === "flow") {
+    return (
+      <svg
+        viewBox="0 0 180 62"
+        className="h-14 w-full max-w-[164px] text-[var(--ink)]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect
+          x="14"
+          y="20"
+          width="34"
+          height="22"
+          rx="2"
+          fill="var(--paper-sheet)"
+        />
+        <line x1="21" y1="31" x2="41" y2="31" strokeOpacity="0.45" />
+        <polygon points="90,13 111,31 90,49 69,31" fill="#E9FFA3" />
+        <rect
+          x="132"
+          y="20"
+          width="34"
+          height="22"
+          rx="11"
+          fill="var(--paper-sheet)"
+        />
+        <line x1="140" y1="31" x2="158" y2="31" strokeOpacity="0.45" />
+        <path d="M48 31 H69 M111 31 H132" strokeDasharray="3 2.5" />
+      </svg>
+    );
+  }
+
+  if (type === "architecture") {
+    return (
+      <svg
+        viewBox="0 0 180 62"
+        className="h-14 w-full max-w-[164px] text-[var(--ink)]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="14" y="13" width="36" height="36" fill="var(--paper-sheet)" />
+        <line x1="21" y1="23" x2="43" y2="23" strokeOpacity="0.45" />
+        <line x1="21" y1="31" x2="38" y2="31" strokeOpacity="0.35" />
+        <rect x="70" y="12" width="38" height="16" fill="#D3B8FC" />
+        <rect x="70" y="33" width="38" height="16" fill="var(--paper-sheet)" />
+        <ellipse cx="146" cy="19" rx="16" ry="5.5" fill="var(--paper-sheet)" />
+        <path
+          d="M130 19 V42 C130 45.5 162 45.5 162 42 V19"
+          fill="var(--paper-sheet)"
+        />
+        <ellipse cx="146" cy="19" rx="16" ry="5.5" fill="var(--paper-sheet)" />
+        <path d="M50 31 H62 V20 H70 M62 31 V41 H70 M108 20 H130" />
+      </svg>
+    );
+  }
+
+  if (type === "dbml") {
+    return (
+      <svg
+        viewBox="0 0 180 62"
+        className="h-14 w-full max-w-[164px] text-[var(--ink)]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="18" y="11" width="50" height="39" fill="var(--paper-sheet)" />
+        <rect x="18" y="11" width="50" height="11" fill="#FFC4A3" />
+        <line x1="24" y1="30" x2="58" y2="30" strokeOpacity="0.4" />
+        <line x1="24" y1="39" x2="50" y2="39" strokeOpacity="0.4" />
+
+        <rect x="112" y="13" width="50" height="37" fill="var(--paper-sheet)" />
+        <line x1="112" y1="24" x2="162" y2="24" />
+        <line x1="118" y1="32" x2="152" y2="32" strokeOpacity="0.4" />
+        <line x1="118" y1="40" x2="144" y2="40" strokeOpacity="0.4" />
+
+        <path d="M68 30 C88 30, 92 38, 112 38" />
+        <path d="M107 34 L112 38 L107 42" />
+      </svg>
+    );
+  }
+
+  if (type === "uml") {
+    if (subtype === "sequence") {
+      return (
+        <svg
+          viewBox="0 0 180 62"
+          className="h-14 w-full max-w-[164px] text-[var(--ink)]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="24" y="8" width="38" height="13" fill="#E9FFA3" />
+          <rect
+            x="118"
+            y="8"
+            width="38"
+            height="13"
+            fill="var(--paper-sheet)"
+          />
+          <line
+            x1="43"
+            y1="21"
+            x2="43"
+            y2="54"
+            strokeDasharray="2.5 2.5"
+            strokeOpacity="0.55"
+          />
+          <line
+            x1="137"
+            y1="21"
+            x2="137"
+            y2="54"
+            strokeDasharray="2.5 2.5"
+            strokeOpacity="0.55"
+          />
+          <path d="M43 32 H135" />
+          <path d="M130 28.5 L136 32 L130 35.5" />
+          <path d="M137 44 H45" strokeDasharray="3 2.5" />
+          <path d="M50 40.5 L44 44 L50 47.5" />
+        </svg>
+      );
+    }
+
+    return (
+      <svg
+        viewBox="0 0 180 62"
+        className="h-14 w-full max-w-[164px] text-[var(--ink)]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="18" y="11" width="52" height="39" fill="var(--paper-sheet)" />
+        <rect x="18" y="11" width="52" height="11" fill="#E9FFA3" />
+        <line x1="18" y1="35" x2="70" y2="35" strokeOpacity="0.45" />
+
+        <rect x="110" y="11" width="52" height="39" fill="var(--paper-sheet)" />
+        <line x1="110" y1="22" x2="162" y2="22" />
+        <line x1="110" y1="35" x2="162" y2="35" strokeOpacity="0.45" />
+
+        <line x1="78" y1="31" x2="110" y2="31" />
+        <polygon points="70,31 78,26.5 78,35.5" fill="var(--paper-sheet)" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 180 62"
+      className="h-14 w-full max-w-[164px] text-[var(--ink)]"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <line
+        x1="28"
+        y1="8"
+        x2="28"
+        y2="54"
+        stroke="#D14B3A"
+        strokeOpacity="0.35"
+      />
+      <line x1="38" y1="16" x2="92" y2="16" strokeWidth="2.4" />
+      <line x1="38" y1="27" x2="152" y2="27" strokeOpacity="0.45" />
+      <line x1="38" y1="36" x2="140" y2="36" strokeOpacity="0.45" />
+      <line x1="38" y1="45" x2="112" y2="45" strokeOpacity="0.45" />
+    </svg>
+  );
+}
+
+function getBadgeStyle(type: CanvasType) {
+  if (type === "uml" || type === "flow") return "paper-box--lime";
+  if (type === "architecture") return "paper-box--purple";
+  if (type === "dbml") return "paper-box--peach";
+  return "paper-box--notepad";
+}
+
+function getBadgeLabel(type: CanvasType, subtype?: UmlSubtype | null) {
+  if (type === "uml" && subtype === "sequence") return "SEQUENCE";
+  return type.toUpperCase();
 }
 
 export function FilesTable({
   files,
-  sortField,
-  sortDirection,
-  onSort,
   onOpenNewFileModal,
   onRenameCanvas,
   onCanvasDeleted,
 }: FilesTableProps) {
   const hasCanvasActions = Boolean(onRenameCanvas || onCanvasDeleted);
-  const nameColumns = hasCanvasActions
-    ? "col-span-6 sm:col-span-4"
-    : "col-span-7 sm:col-span-5";
   const [canvasToDelete, setCanvasToDelete] = useState<CanvasSummary | null>(
     null,
   );
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState("");
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const renameInputRef = useRef<HTMLInputElement>(null);
+  const ignoreBlurRef = useRef(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!editingId) return;
+    const input = renameInputRef.current;
+    if (!input) return;
+    input.focus();
+    input.select();
+  }, [editingId]);
+
+  const startEditing = (file: CanvasSummary) => {
+    ignoreBlurRef.current = false;
+    setEditingId(file.id);
+    setDraftName(file.name);
+  };
+
+  const cancelEditing = () => {
+    ignoreBlurRef.current = true;
+    setEditingId(null);
+    setDraftName("");
+  };
+
+  const commitEditing = async (file: CanvasSummary) => {
+    if (savingId === file.id) return;
+    ignoreBlurRef.current = true;
+    const parsed = canvasRenameSchema.safeParse({ name: draftName });
+    if (!parsed.success || parsed.data.name === file.name || !onRenameCanvas) {
+      setEditingId(null);
+      setDraftName("");
+      return;
+    }
+    setSavingId(file.id);
+    try {
+      await onRenameCanvas(file, parsed.data.name);
+      setEditingId(null);
+      setDraftName("");
+    } catch {
+      ignoreBlurRef.current = false;
+      requestAnimationFrame(() => renameInputRef.current?.focus());
+    } finally {
+      setSavingId(null);
+    }
+  };
   const deletion = useMutation({
     mutationFn: (file: CanvasSummary) => canvasApi.remove(file.id),
     onSuccess: (_result, file) => {
@@ -52,235 +308,232 @@ export function FilesTable({
     },
   });
 
-  const renderTypeBadge = (type: CanvasType) => {
-    const isMarkdown = type === "markdown";
-    const isUml = type === "uml";
-    const isArch = type === "architecture";
-
-    let bgClass = "bg-transparent text-black dark:text-white";
-    if (isUml) bgClass = "bg-[#E9FFA3] text-black";
-    else if (isArch) bgClass = "bg-[#D3B8FC] text-black";
-    else if (type === "flow") bgClass = "bg-[#E9FFA3] text-black";
-    else if (type === "dbml") bgClass = "bg-[#FFC4A3] text-black";
-
-    return (
-      <span
-        className={cn(
-          "inline-flex items-center gap-1.5 px-2.5 py-1 border border-black rounded-[4px] font-mono font-bold text-xs uppercase tracking-[0.35px] whitespace-nowrap",
-          bgClass,
-        )}
-      >
-        {isMarkdown ? (
-          <>
-            <FileText className="w-3.5 h-3.5 stroke-[2]" />
-            <span>MARKDOWN</span>
-          </>
-        ) : isUml ? (
-          <>
-            <span className="text-[11px] font-bold">&lt; &gt;</span>
-            <span>UML</span>
-          </>
-        ) : (
-          <span>{type.toUpperCase()}</span>
-        )}
-      </span>
-    );
-  };
-
   return (
-    <div className="relative pt-3 pb-8 select-none">
-      {/* Binder Sheet using RoughBox matching Section 12 & 13 */}
-      <RoughBox
-        seed={11}
-        fill="#ffffff"
-        amp={1.25}
-        rings="full"
-        tape="tr"
-        tilt={0}
-        className="w-full"
-      >
-        {/* Inner Table Frame:
-            left: clearance for rings (width: 42px)
-            right: clearance for right wobbly paper edge
-            top and bottom: balanced margins */}
-        <div className="my-[32px] sm:my-[36px] ml-[48px] sm:ml-[50px] mr-[8px] sm:mr-[14px] relative">
-          {/* Table Header Row: clean shaded band, no borders */}
-          <div className="grid grid-cols-12 gap-2 sm:gap-3 px-3 sm:px-4 min-h-[46px] items-center bg-[#ece7e0] dark:bg-[#202227] text-xs sm:text-[13px] font-mono font-bold uppercase tracking-[0.5px] text-black dark:text-white select-none">
-            <div
-              className={cn(
-                "flex items-center gap-1.5 cursor-pointer hover:underline",
-                nameColumns,
-              )}
-              onClick={() => onSort("name")}
-            >
-              <span>NAME</span>
-              {sortField === "name" && (
-                <span className="text-xs font-bold text-black dark:text-white">
-                  {sortDirection === "asc" ? "↑" : "↓"}
-                </span>
-              )}
-            </div>
-            <div
-              className="col-span-2 flex items-center gap-1.5 cursor-pointer hover:underline"
-              onClick={() => onSort("type")}
-            >
-              <span>TYPE</span>
-              {sortField === "type" && (
-                <span className="text-xs font-bold text-black dark:text-white">
-                  {sortDirection === "asc" ? "↑" : "↓"}
-                </span>
-              )}
-            </div>
-            <div
-              className="col-span-2 hidden sm:flex items-center gap-1.5 cursor-pointer hover:underline"
-              onClick={() => onSort("created")}
-            >
-              <span>CREATED</span>
-              {sortField === "created" && (
-                <span className="text-xs font-bold text-black dark:text-white">
-                  {sortDirection === "asc" ? "↑" : "↓"}
-                </span>
-              )}
-            </div>
-            <div
-              className="col-span-2 flex items-center gap-1.5 cursor-pointer hover:underline"
-              onClick={() => onSort("edited")}
-            >
-              <span>LAST EDITED</span>
-              <span className="text-xs font-bold">
-                {sortField === "edited"
-                  ? sortDirection === "asc"
-                    ? "↑"
-                    : "↓"
-                  : "↓"}
-              </span>
-            </div>
-            <div
-              className={cn(
-                "text-right",
-                hasCanvasActions ? "col-span-2" : "col-span-1",
-              )}
-            >
-              <span>ACTION</span>
-            </div>
+    <div className="pt-1 pb-8 select-none">
+      {files.length === 0 && !onOpenNewFileModal ? (
+        <RoughBox
+          seed={11}
+          fill="var(--paper-sheet)"
+          amp={1.45}
+          rings="none"
+          tape="none"
+          ruled={true}
+          marginRule={false}
+          shadow="drop-shadow(3px 4px 0 rgba(21,20,15,0.12))"
+          className="w-full"
+        >
+          <div className="px-6 py-14 text-center">
+            <FileText className="mx-auto mb-3 h-7 w-7 stroke-[1.6] text-[var(--ink-mute)]" />
+            <p className="font-notebook-title text-xl font-bold text-[var(--ink)]">
+              No canvases yet
+            </p>
+            <p className="mt-1 font-mono text-xs text-[var(--ink-mute)]">
+              Canvases in this project will appear here.
+            </p>
           </div>
+        </RoughBox>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+          {/* Skeleton Canvas Card to Add a New Canvas */}
+          {onOpenNewFileModal && (
+            <RoughBox
+              seed={5}
+              fill="color-mix(in srgb, var(--paper-notepad) 52%, transparent)"
+              amp={1.45}
+              rings="none"
+              tape="none"
+              ruled={false}
+              dashed={true}
+              shadow={false}
+              className="group transition-all duration-150 hover:-translate-y-0.5 hover:[&_.rough-stroke-main]:opacity-100!"
+              bodyClassName="h-full"
+            >
+              <button
+                type="button"
+                onClick={onOpenNewFileModal}
+                className="flex h-full min-h-[178px] w-full cursor-pointer flex-col justify-between p-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
+              >
+                <div>
+                  {/* Skeleton Schematic Well */}
+                  <div className="relative mb-3 flex h-20 items-center justify-center border border-dashed border-[var(--ink)]/20 bg-[var(--paper-cream)]/60 px-3 py-3 transition-colors group-hover:border-[var(--ink)]/40 group-hover:bg-[#e9ffa3]/22 dark:group-hover:bg-white/[0.05]">
+                    {/* Faint ghost skeleton lines behind the + button */}
+                    <svg
+                      viewBox="0 0 180 62"
+                      className="pointer-events-none absolute inset-0 h-full w-full text-[var(--ink)] opacity-[0.12] transition-opacity group-hover:opacity-[0.2]"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeDasharray="3 3"
+                      aria-hidden="true"
+                    >
+                      <rect x="20" y="14" width="44" height="34" />
+                      <rect x="116" y="14" width="44" height="34" />
+                      <line x1="64" y1="31" x2="116" y2="31" />
+                    </svg>
 
-          {/* Table Rows */}
-          {files.length === 0 ? (
-            <div className="py-16 text-center text-xs text-[#636363] dark:text-white/60">
-              <FileText className="w-8 h-8 stroke-[1.5] text-black/40 dark:text-white/40 mx-auto mb-2" />
-              <p className="font-mono font-bold text-base text-black dark:text-white">
-                No canvases found
-              </p>
-              <p className="text-xs font-mono mt-1 text-[#636363] dark:text-white/60">
-                {onOpenNewFileModal
-                  ? "Create a canvas to start writing."
-                  : "Canvases in this project will appear here."}
-              </p>
-              {onOpenNewFileModal && (
-                <button
-                  type="button"
-                  onClick={onOpenNewFileModal}
-                  className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#E9FFA3] text-black border-2 border-black font-mono font-bold text-xs shadow-[0_3px_0_0_#000] hover:bg-black hover:text-[#E9FFA3] transition-all cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>CREATE FIRST CANVAS</span>
-                </button>
-              )}
-            </div>
-          ) : (
-            <div>
-              {files.map((file) => (
-                <div
-                  key={file.id}
-                  className="grid grid-cols-12 gap-2 sm:gap-3 px-3 sm:px-4 min-h-[68px] sm:min-h-[72px] items-center border-b border-[#dad1c5] dark:border-white/10 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors group"
-                >
-                  <Link
-                    href={canvasHref(file.id)}
-                    className={cn(
-                      "grid min-h-[68px] grid-cols-subgrid items-center gap-2 sm:min-h-[72px] sm:gap-3",
-                      hasCanvasActions ? "col-span-10" : "col-span-12",
-                    )}
-                  >
-                    {/* Col 1: NAME (Square Icon + Title + Description) */}
-                    <div
+                    <div className="paper-box paper-box--sm paper-box--white group-hover:paper-box--lime paper-box--shadow relative z-10 flex h-9 w-9 items-center justify-center transition-transform duration-150 group-hover:scale-105">
+                      <Plus className="h-4 w-4 stroke-[2.6]" />
+                    </div>
+                  </div>
+
+                  {/* Skeleton Title + Ghost Placeholder Bar */}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-notebook-title text-base leading-snug font-bold text-[var(--ink-mute)] transition-colors group-hover:text-[var(--ink)] sm:text-[17px]">
+                      New canvas
+                    </span>
+                  </div>
+                </div>
+
+                {/* Skeleton Footer matching sibling card baselines */}
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-[var(--ink)]/15 pt-2.5">
+                  <span className="font-mono text-[11px] text-[var(--ink-faint)] transition-colors group-hover:text-[var(--ink-mute)]">
+                    Add document or diagram
+                  </span>
+                  <kbd className="font-mono text-[10px] font-semibold text-[var(--ink-faint)]">
+                    ⌘N
+                  </kbd>
+                </div>
+              </button>
+            </RoughBox>
+          )}
+
+          {files.map((file, idx) => {
+            const editedDate = new Date(file.updatedAt).toLocaleDateString(
+              "en-GB",
+            );
+            const createdDate = new Date(file.createdAt).toLocaleDateString(
+              "en-GB",
+            );
+
+            return (
+              <RoughBox
+                key={file.id}
+                seed={11 + idx * 7}
+                fill="var(--paper-sheet)"
+                amp={1.45}
+                rings="none"
+                tape="none"
+                ruled={false}
+                shadow="drop-shadow(3px 4px 0 rgba(21,20,15,0.14))"
+                className="group transition-transform duration-150 hover:-translate-y-0.5"
+                bodyClassName="flex h-full flex-col justify-between p-3.5"
+              >
+                <div>
+                  {/* Schematic Preview Frame */}
+                  <div className="relative mb-3 flex h-20 items-center justify-start border border-dashed border-[var(--ink)]/20 bg-[var(--paper-cream)] py-3 pr-20 pl-3 transition-colors group-hover:bg-[#e9ffa3]/18 dark:group-hover:bg-white/[0.04]">
+                    <CanvasSchematic type={file.type} subtype={file.subtype} />
+
+                    <span
                       className={cn(
-                        "flex items-center gap-3.5 min-w-0 pr-2",
-                        nameColumns,
+                        "paper-box paper-box--sm absolute top-2 right-2 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.04em] whitespace-nowrap",
+                        getBadgeStyle(file.type),
                       )}
                     >
-                      <div className="w-9 h-9 border border-black dark:border-white/40 rounded-[4px] bg-transparent flex items-center justify-center shrink-0">
-                        {file.type === "markdown" ? (
-                          <FileText className="w-4 h-4 stroke-[1.8] text-black dark:text-white" />
-                        ) : (
-                          <span className="font-mono font-bold text-xs tracking-tighter text-black dark:text-white">
-                            &lt; &gt;
-                          </span>
-                        )}
-                      </div>
+                      {getBadgeLabel(file.type, file.subtype)}
+                    </span>
+                  </div>
 
-                      <span className="min-w-0 truncate font-sans font-bold text-sm text-black dark:text-white group-hover:underline">
+                  {/* Canvas Title (Inline transparent input when renaming, otherwise stretched Link) */}
+                  {editingId === file.id ? (
+                    <input
+                      ref={renameInputRef}
+                      type="text"
+                      value={draftName}
+                      maxLength={120}
+                      disabled={savingId === file.id}
+                      aria-label={`Edit name for ${file.name}`}
+                      onChange={(e) => setDraftName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void commitEditing(file);
+                        } else if (e.key === "Escape") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          cancelEditing();
+                        }
+                      }}
+                      onBlur={() => {
+                        if (ignoreBlurRef.current) {
+                          ignoreBlurRef.current = false;
+                          return;
+                        }
+                        cancelEditing();
+                      }}
+                      className="font-notebook-title relative z-20 m-0 block w-full border-0 bg-transparent p-0 text-base leading-snug font-bold text-[var(--ink)] caret-[var(--ink)] outline-none selection:bg-[#e9ffa3] selection:text-[#111111] sm:text-[17px]"
+                    />
+                  ) : (
+                    <h3 className="font-notebook-title truncate text-base leading-snug font-bold text-[var(--ink)] sm:text-[17px]">
+                      <Link
+                        href={canvasHref(file.id)}
+                        className="outline-none group-hover:underline focus-visible:underline after:absolute after:inset-0 after:z-10"
+                      >
                         {file.name}
-                      </span>
-                    </div>
+                      </Link>
+                    </h3>
+                  )}
+                </div>
 
-                    <div className="col-span-2 flex items-center min-w-0">
-                      {renderTypeBadge(file.type)}
-                    </div>
+                {/* Typewriter Metadata & Actions Footer */}
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-[var(--ink)]/18 pt-2.5">
+                  <span
+                    className="truncate font-mono text-[11px] text-[var(--ink-mute)]"
+                    title={`Created ${createdDate} · Last edited ${editedDate}`}
+                  >
+                    Edited {editedDate}
+                  </span>
 
-                    <div className="col-span-2 hidden sm:flex items-center font-mono text-xs text-[#636363] dark:text-white/70 min-w-0 truncate">
-                      {new Date(file.createdAt).toLocaleDateString("en-GB")}
-                    </div>
-
-                    <div className="col-span-2 flex items-center font-mono text-xs text-[#636363] dark:text-white/70 min-w-0 truncate">
-                      {new Date(file.updatedAt).toLocaleDateString("en-GB")}
-                    </div>
-
-                    {!hasCanvasActions && (
-                      <div className="flex justify-end" aria-hidden="true">
-                        <ArrowUpRight className="size-4" />
-                      </div>
-                    )}
-                  </Link>
-                  {hasCanvasActions && (
-                    <div className="col-span-2 flex justify-end">
+                  {hasCanvasActions ? (
+                    <div className="relative z-20 flex shrink-0 items-center gap-1">
                       {onRenameCanvas && (
-                        <Button
+                        <button
                           type="button"
-                          variant="ghost"
-                          size="icon"
                           aria-label={`Rename canvas: ${file.name}`}
                           title="Rename canvas"
-                          className="rounded-sm"
-                          onClick={() => onRenameCanvas(file)}
+                          onMouseDown={(e) => {
+                            if (editingId === file.id) e.preventDefault();
+                          }}
+                          onClick={() => {
+                            if (editingId === file.id) {
+                              renameInputRef.current?.focus();
+                            } else {
+                              startEditing(file);
+                            }
+                          }}
+                          className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)]"
                         >
-                          <Pencil aria-hidden="true" />
-                        </Button>
+                          <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
+                        </button>
                       )}
                       {onCanvasDeleted && (
-                        <Button
+                        <button
                           type="button"
-                          variant="ghost"
-                          size="icon"
                           aria-label={`Delete canvas: ${file.name}`}
                           title="Delete canvas"
-                          className="justify-self-end rounded-sm text-red-700 dark:text-red-300"
                           onClick={() => {
                             deletion.reset();
                             setCanvasToDelete(file);
                           }}
+                          className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--danger-ink)]"
                         >
-                          <Trash2 aria-hidden="true" />
-                        </Button>
+                          <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                        </button>
                       )}
                     </div>
+                  ) : (
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--ink-mute)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ink)]"
+                    />
                   )}
                 </div>
-              ))}
-            </div>
-          )}
+              </RoughBox>
+            );
+          })}
         </div>
-      </RoughBox>
+      )}
+
       <Dialog
         open={Boolean(canvasToDelete) && Boolean(onCanvasDeleted)}
         onOpenChange={(open) => {
@@ -294,11 +547,14 @@ export function FilesTable({
             project. This action cannot be undone.
           </DialogDescription>
           {deletion.isError && (
-            <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+            <p
+              role="alert"
+              className="paper-box paper-box--sm paper-box--danger px-3 py-2 font-mono text-xs font-bold"
+            >
               {deletion.error.message}
             </p>
           )}
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2.5 border-t border-dashed border-[var(--ink)]/25 pt-3">
             <Button
               ref={cancelButton}
               type="button"

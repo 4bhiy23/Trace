@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Crown, UserMinus, Users, X } from "lucide-react";
+import { AlertTriangle, Crown, UserMinus, X } from "lucide-react";
 import {
   useRemoveMember,
   useTransferWorkspace,
@@ -14,6 +14,8 @@ import type {
   WorkspaceRole,
 } from "@/features/workspaces/types/workspace.types";
 import { RoughBox } from "./RoughBox";
+import { SpiralBinding } from "./SpiralBinding";
+import { cn } from "@/lib/utils";
 
 const roleLabel = (role: "owner" | "admin" | "member") =>
   role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Member";
@@ -99,128 +101,128 @@ export function CollaboratorsDirectory({
       <div className="relative pt-2 pb-1">
         <RoughBox
           seed={19}
-          fill="#ffffff"
-          amp={1.25}
+          fill="var(--paper-sheet)"
+          amp={1.35}
           rings="none"
           tape="none"
-          shadow={false}
+          ruled={false}
+          shadow="drop-shadow(3px 4px 0 rgba(21,20,15,0.12))"
           className="w-full"
         >
-          <div className="mr-4 flex items-center gap-4 px-6 py-5">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[4px] border-2 border-black bg-[#E9FFA3] text-black">
-              <Users className="h-7 w-7 stroke-[2.2]" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="truncate font-brand-sans text-2xl font-bold tracking-tight text-black sm:text-3xl">
-                Collaborators
-              </h1>
-              <p className="mt-0.5 font-brand-sans text-xs text-[#636363] sm:text-sm">
-                Everyone with access to {workspaceName || "this workspace"}
-              </p>
-            </div>
+          <div className="px-6 py-4">
+            <h1 className="font-notebook-title truncate text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl">
+              Collaborators
+            </h1>
+            <p className="mt-0.5 font-mono text-xs text-[var(--ink-mute)]">
+              Everyone with access to {workspaceName || "this workspace"}
+            </p>
           </div>
         </RoughBox>
       </div>
 
-      <div className="py-2">
-        <div className="section-head flex items-center gap-3">
-          <div className="flex shrink-0 items-center gap-2.5">
-            <span className="rounded-[2px] border border-black bg-[#E9FFA3] px-1.5 py-0.5 font-mono text-xs font-bold text-black">
-              {String(members.length).padStart(2, "0")}
-            </span>
-            <span className="font-mono text-xs font-bold uppercase tracking-[0.5px] text-black dark:text-white">
-              Workspace members
-            </span>
-          </div>
-          <div className="flex-1 border-t-[1.5px] border-dashed border-[#DAD1C5] dark:border-white/20" />
+      <div className="pt-2">
+        <div className="flex items-center gap-2.5">
+          <h2 className="font-notebook-title text-lg font-bold text-[var(--ink)]">
+            Members
+          </h2>
+          <span className="font-mono text-xs text-[var(--ink-mute)] tabular-nums">
+            ({members.length})
+          </span>
+          <div className="flex-1 border-t border-[var(--ink)]/15" />
         </div>
       </div>
 
       <RoughBox
         seed={23}
-        fill="#ffffff"
-        amp={1.25}
+        fill="var(--paper-sheet)"
         rings="full"
-        tape="tr"
+        tape="none"
+        ruled={false}
+        marginRule={true}
         className="w-full"
       >
-        <div className="my-8 mr-3 ml-12 overflow-hidden border border-black/20 sm:ml-14 sm:mr-4">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 bg-[#ECE7E0] px-4 py-3 font-mono text-xs font-bold uppercase tracking-[0.5px] text-black">
+        <div className="relative my-[30px] mr-[10px] ml-[52px] sm:my-[34px] sm:mr-[16px] sm:ml-[58px]">
+          <div className="paper-box paper-box--sm paper-box--tan grid min-h-[44px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 font-mono text-xs font-bold uppercase tracking-[0.5px] text-[var(--ink)]">
             <span>Collaborator</span>
             <span>Role</span>
             <span className="sr-only">Actions</span>
           </div>
 
           {error && (
-            <p className="border-t border-[#DAD1C5] px-4 py-3 font-mono text-xs text-[#A11B1B]">
+            <p className="paper-box paper-box--sm paper-box--danger mt-2 px-4 py-2.5 font-mono text-xs font-bold">
               {error}
             </p>
           )}
 
           {isPending ? (
-            <p className="px-4 py-12 text-center font-mono text-xs text-[#636363]">
+            <p className="px-4 py-12 text-center font-mono text-xs text-[var(--ink-mute)]">
               Loading collaborators…
             </p>
           ) : isError ? (
-            <p className="px-4 py-12 text-center font-mono text-xs text-[#636363]">
+            <p className="px-4 py-12 text-center font-mono text-xs text-[var(--ink-mute)]">
               Could not load collaborators.
             </p>
           ) : members.length === 0 ? (
-            <p className="px-4 py-12 text-center font-mono text-xs text-[#636363]">
+            <p className="px-4 py-12 text-center font-mono text-xs text-[var(--ink-mute)]">
               No collaborators yet.
             </p>
           ) : (
             members.map((member) => (
               <div
                 key={member.userId}
-                className="grid min-h-[76px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-t border-[#DAD1C5] px-4 py-3 transition-colors hover:bg-black/[0.02]"
+                className="grid min-h-[74px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-dashed border-[var(--ink)]/20 px-4 py-3 transition-colors hover:bg-[#e9ffa3]/20 dark:hover:bg-white/[0.04]"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-black bg-black font-mono text-xs font-bold text-[#E9FFA3]">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#111111] bg-[#111111] font-mono text-xs font-bold text-[#E9FFA3]">
                     {(member.name || member.email)[0]?.toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate font-brand-sans text-sm font-bold text-black">
+                    <p className="font-notebook-title truncate text-base font-bold text-[var(--ink)]">
                       {member.name}
                     </p>
-                    <p className="truncate font-brand-sans text-xs text-[#636363]">
+                    <p className="truncate font-mono text-xs text-[var(--ink-mute)]">
                       {member.email}
                     </p>
                   </div>
                 </div>
+
                 {workspaceRole === "owner" && member.role !== "owner" ? (
-                  <select
-                    aria-label={`Change ${member.name}'s role`}
-                    value={
-                      pendingRole?.userId === member.userId
-                        ? pendingRole.role
-                        : member.role
-                    }
-                    onChange={(event) =>
-                      void changeRole(
-                        member.userId,
-                        event.target.value as InviteRole,
-                      )
-                    }
-                    disabled={updateMemberRole.isPending}
-                    className="cursor-pointer rounded-[2px] border border-black bg-white px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wide text-black disabled:cursor-wait disabled:opacity-60"
-                  >
-                    <option value="admin">Admin</option>
-                    <option value="member">Member</option>
-                  </select>
+                  <div className="paper-box paper-box--sm paper-box--white px-1">
+                    <select
+                      aria-label={`Change ${member.name}'s role`}
+                      value={
+                        pendingRole?.userId === member.userId
+                          ? pendingRole.role
+                          : member.role
+                      }
+                      onChange={(event) =>
+                        void changeRole(
+                          member.userId,
+                          event.target.value as InviteRole,
+                        )
+                      }
+                      disabled={updateMemberRole.isPending}
+                      className="cursor-pointer bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--ink)] outline-none disabled:cursor-wait disabled:opacity-60"
+                    >
+                      <option value="admin">Admin</option>
+                      <option value="member">Member</option>
+                    </select>
+                  </div>
                 ) : (
                   <span
-                    className={
+                    className={cn(
+                      "paper-box paper-box--sm px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide",
                       member.role === "owner"
-                        ? "rounded-[2px] border border-black bg-[#E9FFA3] px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wide text-black"
-                        : "rounded-[2px] border border-black/40 bg-white px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wide text-black"
-                    }
+                        ? "paper-box--lime"
+                        : "paper-box--tan",
+                    )}
                   >
                     {roleLabel(member.role)}
                   </span>
                 )}
+
                 {workspaceRole === "owner" && member.role !== "owner" ? (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-2">
                     {!isDefaultWorkspace && (
                       <button
                         type="button"
@@ -231,7 +233,7 @@ export function CollaboratorsDirectory({
                           });
                           setTransferError(null);
                         }}
-                        className="flex h-7 w-7 items-center justify-center rounded-[2px] border border-black bg-white text-black shadow-[1px_1px_0px_#000] transition-colors hover:bg-[#E9FFA3]"
+                        className="paper-btn paper-btn--white paper-btn--shadow flex h-7.5 w-7.5 items-center justify-center p-0"
                         aria-label={`Transfer ownership to ${member.name}`}
                         title="Transfer ownership"
                       >
@@ -247,7 +249,7 @@ export function CollaboratorsDirectory({
                         });
                         setActionError(null);
                       }}
-                      className="flex h-7 w-7 items-center justify-center rounded-[2px] border border-black bg-white text-black shadow-[1px_1px_0px_#000] transition-colors hover:bg-[#FFEEEE] hover:text-[#A11B1B]"
+                      className="paper-btn paper-btn--white paper-btn--shadow flex h-7.5 w-7.5 items-center justify-center p-0 text-[var(--danger-ink)]"
                       aria-label={`Remove ${member.name} from workspace`}
                       title="Remove collaborator"
                     >
@@ -265,74 +267,89 @@ export function CollaboratorsDirectory({
 
       {action && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
           onClick={() => !actionPending && setAction(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="workspace-access-action-title"
-            className="relative w-full max-w-md border-2 border-black bg-[#FAF5EC] p-6 pt-10 text-black shadow-[5px_6px_0px_#000]"
+            className="relative w-full max-w-md pt-5"
             onClick={(event) => event.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => setAction(null)}
-              disabled={actionPending}
-              aria-label="Close dialog"
-              className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center border-2 border-black bg-white disabled:opacity-50"
-            >
-              <X className="h-4 w-4 stroke-[2.4]" />
-            </button>
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-black bg-[#FFEEEE] text-[#A11B1B]">
-                <AlertTriangle className="h-5 w-5 stroke-[2.2]" />
-              </div>
-              <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#A11B1B]">
-                  Confirm access change
-                </p>
-                <h2
-                  id="workspace-access-action-title"
-                  className="mt-1 font-brand-sans text-xl font-bold"
-                >
-                  {`Remove ${action.name}?`}
-                </h2>
-              </div>
+            <div className="pointer-events-none absolute top-0 right-6 left-6 z-20">
+              <SpiralBinding seed={17} />
             </div>
-            <p className="mt-4 text-sm leading-relaxed text-[#524F46]">
-              {`${action.name} will lose workspace access and any project-editor grants.`}
-            </p>
-            {actionError && (
-              <p className="mt-4 border-2 border-[#A11B1B] bg-[#FFEEEE] p-2 font-mono text-xs text-[#A11B1B]">
-                {actionError}
-              </p>
-            )}
-            <div className="mt-6 flex justify-end gap-3 border-t border-black/20 pt-4">
+            <RoughBox
+              seed={21}
+              fill="var(--paper-notepad)"
+              rings="none"
+              ruled={true}
+              marginRule={false}
+              underSheet={true}
+              className="w-full"
+              bodyClassName="p-6 pt-10"
+            >
               <button
                 type="button"
                 onClick={() => setAction(null)}
                 disabled={actionPending}
-                className="border-2 border-black bg-white px-3 py-2 font-mono text-xs font-bold uppercase disabled:opacity-50"
+                aria-label="Close dialog"
+                className="paper-btn paper-btn--white paper-btn--shadow absolute top-8 right-5 flex h-8 w-8 items-center justify-center p-0"
               >
-                Cancel
+                <X className="h-4 w-4 stroke-[2.4]" />
               </button>
-              <button
-                type="button"
-                onClick={() => void confirmAction()}
-                disabled={actionPending}
-                className="flex items-center gap-2 border-2 border-black bg-[#A11B1B] px-3 py-2 font-mono text-xs font-bold uppercase text-white shadow-[2px_2px_0px_#000] disabled:opacity-50"
-              >
-                <UserMinus className="h-4 w-4" />
-                {actionPending ? "Updating…" : "Remove collaborator"}
-              </button>
-            </div>
+              <div className="flex items-start gap-3">
+                <div className="paper-box paper-box--danger paper-box--shadow flex h-11 w-11 shrink-0 items-center justify-center">
+                  <AlertTriangle className="h-5 w-5 stroke-[2.2]" />
+                </div>
+                <div>
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--danger-ink)]">
+                    Confirm access change
+                  </p>
+                  <h2
+                    id="workspace-access-action-title"
+                    className="font-notebook-title mt-1 text-xl font-bold text-[var(--ink)]"
+                  >
+                    {`Remove ${action.name}?`}
+                  </h2>
+                </div>
+              </div>
+              <p className="mt-4 font-mono text-xs leading-relaxed text-[var(--ink-mute)]">
+                {`${action.name} will lose workspace access and any project-editor grants.`}
+              </p>
+              {actionError && (
+                <p className="paper-box paper-box--sm paper-box--danger mt-4 p-2.5 font-mono text-xs font-bold">
+                  {actionError}
+                </p>
+              )}
+              <div className="mt-6 flex justify-end gap-3 border-t border-dashed border-[var(--ink)]/25 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setAction(null)}
+                  disabled={actionPending}
+                  className="paper-btn paper-btn--white paper-btn--shadow paper-btn--fold h-9 px-3.5 text-xs uppercase"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void confirmAction()}
+                  disabled={actionPending}
+                  className="paper-btn paper-btn--danger paper-btn--shadow paper-btn--fold h-9 px-3.5 text-xs uppercase"
+                >
+                  <UserMinus className="h-4 w-4" />
+                  {actionPending ? "Updating…" : "Remove collaborator"}
+                </button>
+              </div>
+            </RoughBox>
           </div>
         </div>
       )}
+
       {transferTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
           onClick={() =>
             !transferWorkspace.isPending && setTransferTarget(null)
           }
@@ -341,63 +358,77 @@ export function CollaboratorsDirectory({
             role="dialog"
             aria-modal="true"
             aria-labelledby="workspace-transfer-title"
-            className="relative w-full max-w-md border-2 border-black bg-[#FAF5EC] p-6 pt-10 text-black shadow-[5px_6px_0px_#000]"
+            className="relative w-full max-w-md pt-5"
             onClick={(event) => event.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => setTransferTarget(null)}
-              disabled={transferWorkspace.isPending}
-              aria-label="Close dialog"
-              className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center border-2 border-black bg-white disabled:opacity-50"
-            >
-              <X className="h-4 w-4 stroke-[2.4]" />
-            </button>
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-black bg-[#E9FFA3] text-black">
-                <Crown className="h-5 w-5 stroke-[2.2]" />
-              </div>
-              <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#3A5610]">
-                  Ownership change
-                </p>
-                <h2
-                  id="workspace-transfer-title"
-                  className="mt-1 font-brand-sans text-xl font-bold"
-                >
-                  {`Make ${transferTarget.name} the owner?`}
-                </h2>
-              </div>
+            <div className="pointer-events-none absolute top-0 right-6 left-6 z-20">
+              <SpiralBinding seed={19} />
             </div>
-            <p className="mt-4 text-sm leading-relaxed text-[#524F46]">
-              {`${transferTarget.name} will become the workspace owner. You will become an admin and can leave the workspace afterward.`}
-            </p>
-            {transferError && (
-              <p className="mt-4 border-2 border-[#A11B1B] bg-[#FFEEEE] p-2 font-mono text-xs text-[#A11B1B]">
-                {transferError}
-              </p>
-            )}
-            <div className="mt-6 flex justify-end gap-3 border-t border-black/20 pt-4">
+            <RoughBox
+              seed={25}
+              fill="var(--paper-notepad)"
+              rings="none"
+              ruled={true}
+              marginRule={false}
+              underSheet={true}
+              className="w-full"
+              bodyClassName="p-6 pt-10"
+            >
               <button
                 type="button"
                 onClick={() => setTransferTarget(null)}
                 disabled={transferWorkspace.isPending}
-                className="border-2 border-black bg-white px-3 py-2 font-mono text-xs font-bold uppercase disabled:opacity-50"
+                aria-label="Close dialog"
+                className="paper-btn paper-btn--white paper-btn--shadow absolute top-8 right-5 flex h-8 w-8 items-center justify-center p-0"
               >
-                Cancel
+                <X className="h-4 w-4 stroke-[2.4]" />
               </button>
-              <button
-                type="button"
-                onClick={() => void confirmTransfer()}
-                disabled={transferWorkspace.isPending}
-                className="flex items-center gap-2 border-2 border-black bg-[#E9FFA3] px-3 py-2 font-mono text-xs font-bold uppercase text-black shadow-[2px_2px_0px_#000] disabled:opacity-50"
-              >
-                <Crown className="h-4 w-4" />
-                {transferWorkspace.isPending
-                  ? "Transferring…"
-                  : "Transfer ownership"}
-              </button>
-            </div>
+              <div className="flex items-start gap-3">
+                <div className="paper-box paper-box--lime paper-box--shadow flex h-11 w-11 shrink-0 items-center justify-center">
+                  <Crown className="h-5 w-5 stroke-[2.2]" />
+                </div>
+                <div>
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--ink-mute)]">
+                    Ownership change
+                  </p>
+                  <h2
+                    id="workspace-transfer-title"
+                    className="font-notebook-title mt-1 text-xl font-bold text-[var(--ink)]"
+                  >
+                    {`Make ${transferTarget.name} the owner?`}
+                  </h2>
+                </div>
+              </div>
+              <p className="mt-4 font-mono text-xs leading-relaxed text-[var(--ink-mute)]">
+                {`${transferTarget.name} will become the workspace owner. You will become an admin and can leave the workspace afterward.`}
+              </p>
+              {transferError && (
+                <p className="paper-box paper-box--sm paper-box--danger mt-4 p-2.5 font-mono text-xs font-bold">
+                  {transferError}
+                </p>
+              )}
+              <div className="mt-6 flex justify-end gap-3 border-t border-dashed border-[var(--ink)]/25 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setTransferTarget(null)}
+                  disabled={transferWorkspace.isPending}
+                  className="paper-btn paper-btn--white paper-btn--shadow paper-btn--fold h-9 px-3.5 text-xs uppercase"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void confirmTransfer()}
+                  disabled={transferWorkspace.isPending}
+                  className="paper-btn paper-btn--lime paper-btn--shadow paper-btn--fold h-9 px-3.5 text-xs uppercase"
+                >
+                  <Crown className="h-4 w-4" />
+                  {transferWorkspace.isPending
+                    ? "Transferring…"
+                    : "Transfer ownership"}
+                </button>
+              </div>
+            </RoughBox>
           </div>
         </div>
       )}

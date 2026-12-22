@@ -32,7 +32,12 @@ import {
   syntaxHighlighting,
 } from "@codemirror/language";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
-import { EditorState, Transaction, type ChangeSpec } from "@codemirror/state";
+import {
+  Compartment,
+  EditorState,
+  Transaction,
+  type ChangeSpec,
+} from "@codemirror/state";
 import {
   EditorView,
   highlightActiveLine,
@@ -121,6 +126,8 @@ export function ArchitectureCanvas({
   const router = useRouter();
   const [joining, setJoining] = useState(!initial.pending.length);
   const [joined, setJoined] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const draft = useOfflineTextDraft({
     type: "architecture",
     id: item.id,
@@ -144,11 +151,13 @@ export function ArchitectureCanvas({
   const room = joined ? collaboration.room : null;
   const denied = collaboration.status === "Access denied";
   const status = denied || room ? collaboration.status : draft.status;
-  const readOnly =
+  const accessReadOnly = Boolean(
     denied ||
     room?.readOnly ||
     item.access === "viewer" ||
-    status === "Access changed";
+    status === "Access changed",
+  );
+  const readOnly = accessReadOnly || locked;
   const [liveSource, setLiveSource] = useState<{
     document: Y.Doc;
     source: string;
@@ -160,9 +169,30 @@ export function ArchitectureCanvas({
     : draft.source;
   const mount = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
+  const editCompartment = useRef(new Compartment());
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
   const [preview, setPreview] = useState<{ svg: string; source: string }>();
   const [error, setError] = useState<{ message: string; source: string }>();
   const hasPreview = Boolean(preview);
+
+  const buildEditExtensions = useEffectEvent((isReadOnly: boolean) => [
+    EditorState.readOnly.of(isReadOnly),
+    EditorView.editable.of(!isReadOnly),
+    ...(isReadOnly
+      ? []
+      : [
+          closeBrackets(),
+          autocompletion({ override: [architectureCompletions] }),
+          keymap.of([
+            { key: "Tab", run: acceptCompletion },
+            indentWithTab,
+            ...closeBracketsKeymap,
+            ...(room ? yUndoManagerKeymap : historyKeymap),
+          ]),
+        ]),
+  ]);
+
   const openEditor = useEffectEvent((parent: HTMLElement) => {
     const text = room?.document.getText(canvasCollaboration.text);
     const undo = text && new Y.UndoManager(text);
@@ -171,8 +201,7 @@ export function ArchitectureCanvas({
       doc: text?.toString() ?? source,
       extensions: [
         EditorState.lineSeparator.of("\n"),
-        EditorState.readOnly.of(readOnly),
-        EditorView.editable.of(!readOnly),
+        editCompartment.current.of(buildEditExtensions(readOnlyRef.current)),
         EditorView.contentAttributes.of({
           "aria-label": "Mermaid source",
           "aria-multiline": "true",
@@ -195,24 +224,7 @@ export function ArchitectureCanvas({
         ...(room && text && undo
           ? [yCollab(text, room.provider.awareness, { undoManager: undo })]
           : [history()]),
-        ...(readOnly
-          ? []
-          : [
-              closeBrackets(),
-              autocompletion({ override: [architectureCompletions] }),
-            ]),
-        keymap.of([
-          ...(readOnly
-            ? []
-            : [
-                { key: "Tab", run: acceptCompletion },
-                indentWithTab,
-                ...closeBracketsKeymap,
-              ]),
-          ...(room ? (readOnly ? [] : yUndoManagerKeymap) : historyKeymap),
-          ...searchKeymap,
-          ...defaultKeymap,
-        ]),
+        keymap.of([...searchKeymap, ...defaultKeymap]),
         architectureLanguage,
         syntaxHighlighting(defaultHighlightStyle),
         EditorView.updateListener.of((update) => {
@@ -242,7 +254,22 @@ export function ArchitectureCanvas({
   });
   useEffect(() => {
     if (mount.current && !denied) return openEditor(mount.current);
-  }, [denied, readOnly, room]);
+  }, [denied, accessReadOnly, room]);
+
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: editCompartment.current.reconfigure(
+        buildEditExtensions(readOnly),
+      ),
+    });
+  }, [readOnly]);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [fullscreen]);
 
   useEffect(() => {
     if (room) return;
@@ -315,7 +342,7 @@ export function ArchitectureCanvas({
       <header className={canvas.toolbar}>
         <button
           type="button"
-          className={canvas.back}
+          className={`${canvas.back} paper-btn paper-btn--white paper-btn--shadow`}
           onClick={() => {
             if (
               !(
@@ -435,16 +462,25 @@ export function ArchitectureCanvas({
                 </button>
               </div>
             )}
-            <div className={styles.panels}>
+            <div className={styles.panels} data-fullscreen={fullscreen}>
               <ArchitectureDiagram
                 preview={preview}
                 paused={!canEdit}
                 invalid={error?.source === source}
                 readOnly={readOnly}
+                locked={locked}
+                canLock={!accessReadOnly}
+                onToggleLock={() => setLocked((prev) => !prev)}
+                fullscreen={fullscreen}
+                onToggleFullscreen={() => setFullscreen((prev) => !prev)}
                 error={error?.source === source ? error.message : undefined}
                 applyEdit={applyEdit}
               />
-              <section className={styles.panel} aria-label="Source pane">
+              <section
+                className={`${styles.panel} ${fullscreen ? "" : "canvas-pane"}`}
+                hidden={fullscreen}
+                aria-label="Source pane"
+              >
                 <h2>Mermaid source</h2>
                 <div
                   className={`${styles.editor} ${canvas.remoteCursors}`}
