@@ -141,6 +141,7 @@ export function registerWorkspaceRoutes(app: Express) {
     async (request, response) => {
       const input = workspaceInviteSchema.parse(request.body);
       const context = getWorkspaceContext(response);
+      const currentUser = getCurrentUser(response);
       response
         .status(201)
         .json(
@@ -149,7 +150,8 @@ export function registerWorkspaceRoutes(app: Express) {
             context.name,
             input.email,
             input.role,
-            getCurrentUser(response).id,
+            currentUser.id,
+            { name: currentUser.name, email: currentUser.email },
           ),
         );
     },

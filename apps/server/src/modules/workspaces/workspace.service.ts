@@ -251,6 +251,7 @@ export async function inviteMember(
   email: string,
   role: InviteRole,
   actorId: string,
+  inviter?: { name?: string; email?: string },
 ) {
   assertEmailConfigured();
 
@@ -354,7 +355,11 @@ export async function inviteMember(
       );
     return invitation;
   });
-  await sendWorkspaceInvite(email, workspaceName, token);
+  await sendWorkspaceInvite(email, workspaceName, token, {
+    role,
+    inviterName: inviter?.name,
+    inviterEmail: inviter?.email,
+  });
   return invitation;
 }
 
