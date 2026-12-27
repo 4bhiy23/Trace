@@ -263,6 +263,7 @@ export function createCollaborationServer(handleRequest: RequestListener) {
   ]);
 
   return new Server<Session>({
+    address: "0.0.0.0",
     port: env.PORT,
     stopOnSignals: false,
     quiet: true,

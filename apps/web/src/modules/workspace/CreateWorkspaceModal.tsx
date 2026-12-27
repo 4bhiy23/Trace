@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Layers, X, Users, Lock, Sparkles, ArrowRight } from "lucide-react";
 import { useCreateWorkspace } from "@/features/workspaces/queries/workspace.mutations";
 import { WorkspaceItem } from "./types";
@@ -21,6 +21,18 @@ export function CreateWorkspaceModal({
   const [name, setName] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const createWorkspaceMutation = useCreateWorkspace();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !createWorkspaceMutation.isPending) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, createWorkspaceMutation.isPending, onClose]);
 
   if (!isOpen) return null;
 
@@ -67,6 +79,9 @@ export function CreateWorkspaceModal({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-workspace-modal-title"
         className="relative my-6 w-full max-w-140 pt-5 select-none animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
@@ -95,7 +110,10 @@ export function CreateWorkspaceModal({
                   COLLABORATION WORKSPACE
                 </div>
                 <div className="flex items-center">
-                  <h2 className="font-notebook-title text-2xl leading-none font-bold tracking-tight text-[var(--ink)]">
+                  <h2
+                    id="create-workspace-modal-title"
+                    className="font-notebook-title text-2xl leading-none font-bold tracking-tight text-[var(--ink)]"
+                  >
                     Add Workspace
                   </h2>
                   <svg

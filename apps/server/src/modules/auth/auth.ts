@@ -13,7 +13,7 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
-  trustedOrigins: [env.WEB_URL],
+  trustedOrigins: [env.WEB_URL, "http://localhost:3000"],
   emailAndPassword: { enabled: true },
   advanced: env.COOKIE_DOMAIN
     ? {

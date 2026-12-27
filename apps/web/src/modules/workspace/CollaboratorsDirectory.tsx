@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Crown, UserMinus, X } from "lucide-react";
+import { AlertTriangle, Crown, UserMinus, UserPlus, X } from "lucide-react";
 import {
   useRemoveMember,
   useTransferWorkspace,
@@ -25,11 +25,13 @@ export function CollaboratorsDirectory({
   workspaceName,
   workspaceRole,
   isDefaultWorkspace = false,
+  onOpenInvite,
 }: {
   workspaceId: string;
   workspaceName?: string;
   workspaceRole?: WorkspaceRole;
   isDefaultWorkspace?: boolean;
+  onOpenInvite?: () => void;
 }) {
   const [pendingRole, setPendingRole] = useState<{
     userId: string;
@@ -83,6 +85,22 @@ export function CollaboratorsDirectory({
 
   const actionPending = removeMember.isPending;
 
+  useEffect(() => {
+    if (!action && !transferTarget) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (action && !actionPending) {
+        e.preventDefault();
+        setAction(null);
+      } else if (transferTarget && !transferWorkspace.isPending) {
+        e.preventDefault();
+        setTransferTarget(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [action, actionPending, transferTarget, transferWorkspace.isPending]);
+
   const confirmTransfer = async () => {
     if (!transferTarget) return;
     setTransferError(null);
@@ -109,13 +127,26 @@ export function CollaboratorsDirectory({
           shadow="drop-shadow(3px 4px 0 rgba(21,20,15,0.12))"
           className="w-full"
         >
-          <div className="px-6 py-4">
-            <h1 className="font-notebook-title truncate text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl">
-              Collaborators
-            </h1>
-            <p className="mt-0.5 font-mono text-xs text-[var(--ink-mute)]">
-              Everyone with access to {workspaceName || "this workspace"}
-            </p>
+          <div className="flex flex-col justify-between gap-4 px-6 py-4 sm:flex-row sm:items-center">
+            <div className="min-w-0">
+              <h1 className="font-notebook-title truncate text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl">
+                Collaborators
+              </h1>
+              <p className="mt-0.5 font-mono text-xs text-[var(--ink-mute)]">
+                Everyone with access to {workspaceName || "this workspace"}
+              </p>
+            </div>
+            {onOpenInvite && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={onOpenInvite}
+                className="paper-btn paper-btn--lime paper-btn--shadow paper-btn--fold flex h-9 shrink-0 items-center gap-2 self-start px-4 font-mono text-xs font-bold uppercase tracking-wider sm:self-center"
+              >
+                <UserPlus aria-hidden="true" className="h-4 w-4 stroke-[2.4]" />
+                <span>Invite people</span>
+              </button>
+            )}
           </div>
         </RoughBox>
       </div>

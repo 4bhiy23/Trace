@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   FolderPlus,
   Shield,
@@ -59,6 +59,18 @@ export function CreateProjectModal({
       isOwner: true,
     },
   ]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !createProjectMutation.isPending) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, createProjectMutation.isPending, onClose]);
 
   if (!isOpen) return null;
 
@@ -177,6 +189,9 @@ export function CreateProjectModal({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-project-modal-title"
         className="relative my-6 w-full max-w-140 pt-5 select-none animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
@@ -205,7 +220,10 @@ export function CreateProjectModal({
                   WORKSPACE FOLDER
                 </div>
                 <div className="flex items-center">
-                  <h2 className="font-notebook-title text-2xl leading-none font-bold tracking-tight text-[var(--ink)]">
+                  <h2
+                    id="create-project-modal-title"
+                    className="font-notebook-title text-2xl leading-none font-bold tracking-tight text-[var(--ink)]"
+                  >
                     Create New Project
                   </h2>
                   <svg

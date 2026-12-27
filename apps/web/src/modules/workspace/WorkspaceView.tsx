@@ -59,6 +59,37 @@ import {
   getSavedWorkspaceId,
   saveActiveWorkspace,
 } from "./workspace-routing";
+import {
+  focusActiveGridCard,
+  isDirectionKey,
+  isEditableEventTarget,
+  matchesOptionShortcut,
+} from "./keyboard-navigation";
+
+function normalizePathname(value: string): string {
+  try {
+    return decodeURIComponent(value).replace(/\/+$/, "") || "/";
+  } catch {
+    return value.replace(/\/+$/, "") || "/";
+  }
+}
+
+function viewFromRoute(
+  section?: string,
+  projectSlug?: string,
+  projects: WorkspaceProject[] = [],
+): string {
+  if (section === "collaborators") return "collaborators";
+  if (section === "archived") return "archived";
+  if (section === "project") {
+    if (projectSlug) {
+      const matched = findProjectBySlugOrId(projects, projectSlug);
+      if (matched) return `project:${matched.id}`;
+    }
+    return "project";
+  }
+  return "dashboard";
+}
 
 export function WorkspaceView() {
   const { user } = useAuth();
@@ -67,7 +98,15 @@ export function WorkspaceView() {
   const router = useRouter();
   const pathname = usePathname();
 
-  const slug = (params?.slug as string[] | undefined) || [];
+  const slug = useMemo(() => {
+    if (pathname?.startsWith("/workspace/")) {
+      return pathname.slice("/workspace/".length).split("/").filter(Boolean);
+    }
+    if (pathname === "/workspace") {
+      return [];
+    }
+    return (params?.slug as string[] | undefined) || [];
+  }, [pathname, params?.slug]);
   const workspaceSlugParam = slug[0];
   const sectionParam = slug[1]; // "project" | "archived" | "collaborators"
   const projectSlugParam = slug[2]; // e.g. "asdfg"
@@ -75,7 +114,9 @@ export function WorkspaceView() {
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(() => {
     return getSavedWorkspaceId() || "";
   });
-  const [currentView, setCurrentView] = useState<string>("dashboard");
+  const [currentView, setCurrentView] = useState<string>(() =>
+    viewFromRoute(sectionParam, projectSlugParam),
+  );
   const [currentTab, setCurrentTab] = useState<FilterTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortField, setSortField] = useState<SortField>("edited");
@@ -91,6 +132,7 @@ export function WorkspaceView() {
     useState<WorkspaceItem | null>(null);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
+  const [isWorkspaceMenuOpen, setIsWorkspaceMenuOpen] = useState(false);
   const [isProjectHeaderMenuOpen, setIsProjectHeaderMenuOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<{
     kind: "project" | "canvas";
@@ -184,6 +226,33 @@ export function WorkspaceView() {
   const permanentlyDeleteProjectMutation =
     usePermanentlyDeleteArchivedProject(effectiveWorkspaceId);
 
+  const navigateWorkspaceUrl = useCallback(
+    (nextPath: string, replace = false) => {
+      if (
+        typeof window === "undefined" ||
+        !window.location.pathname.startsWith("/workspace")
+      ) {
+        if (replace) router.replace(nextPath);
+        else router.push(nextPath);
+        return;
+      }
+
+      if (
+        normalizePathname(window.location.pathname) ===
+        normalizePathname(nextPath)
+      ) {
+        return;
+      }
+
+      if (replace) {
+        window.history.replaceState(null, "", nextPath);
+      } else {
+        window.history.pushState(null, "", nextPath);
+      }
+    },
+    [router],
+  );
+
   // Sync active workspace ID and maintain URL when on /workspace or /dashboard
   useEffect(() => {
     if (!activeWorkspace) return;
@@ -197,14 +266,14 @@ export function WorkspaceView() {
       !workspaceSlugParam &&
       (pathname?.startsWith("/workspace") || pathname?.startsWith("/dashboard"))
     ) {
-      router.replace(`/workspace/${toSlug(activeWorkspace.name)}`);
+      navigateWorkspaceUrl(`/workspace/${toSlug(activeWorkspace.name)}`, true);
     }
   }, [
     activeWorkspace,
     activeWorkspaceId,
     workspaceSlugParam,
     pathname,
-    router,
+    navigateWorkspaceUrl,
   ]);
 
   const showToast = useCallback((msg: string) => {
@@ -230,7 +299,7 @@ export function WorkspaceView() {
         if (fallback) {
           setActiveWorkspaceId(fallback.id);
           saveActiveWorkspace(fallback);
-          router.replace(`/workspace/${toSlug(fallback.name)}`);
+          navigateWorkspaceUrl(`/workspace/${toSlug(fallback.name)}`, true);
         }
       }
       setWorkspaceToDelete(null);
@@ -240,7 +309,7 @@ export function WorkspaceView() {
       workspaces,
       workspaceToDelete,
       showToast,
-      router,
+      navigateWorkspaceUrl,
       user?.id,
     ],
   );
@@ -254,37 +323,26 @@ export function WorkspaceView() {
     [activeProjects, workspaceRole],
   );
 
-  // Keyboard shortcut handler
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        target.tagName === "INPUT" ||
-        target.tagName === "TEXTAREA" ||
-        target.tagName === "SELECT"
-      ) {
-        return;
-      }
-
-      if (e.key === "d" || e.key === "D" || e.key === "a" || e.key === "A") {
-        e.preventDefault();
-        setCurrentView("dashboard");
-        setCurrentTab("all");
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === "n" || e.key === "N")) {
-        e.preventDefault();
-        if (editableProjects.length) setIsNewFileModalOpen(true);
-      } else if (e.key === "?") {
-        e.preventDefault();
-        setIsShortcutsModalOpen((prev) => !prev);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [editableProjects.length]);
+  const hasOpenModal =
+    isNewFileModalOpen ||
+    isCreateProjectModalOpen ||
+    isCreateWorkspaceModalOpen ||
+    Boolean(workspaceToDelete) ||
+    isInviteModalOpen ||
+    isShortcutsModalOpen ||
+    Boolean(renameTarget);
 
   // Synchronize view state from route segments
   useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      pathname &&
+      normalizePathname(window.location.pathname) !==
+        normalizePathname(pathname)
+    ) {
+      return;
+    }
+
     if (sectionParam === "collaborators") {
       setCurrentView("collaborators");
       return;
@@ -310,7 +368,7 @@ export function WorkspaceView() {
     if (!sectionParam) {
       setCurrentView("dashboard");
     }
-  }, [sectionParam, projectSlugParam, allProjects]);
+  }, [pathname, sectionParam, projectSlugParam, allProjects]);
 
   const isOwnerOrAdmin = canWorkspace(workspaceRole, "project:manage");
 
@@ -321,6 +379,7 @@ export function WorkspaceView() {
       return allProjects.find((p) => p.id === pId) || null;
     }
     if (
+      currentView === "project" &&
       sectionParam === "project" &&
       projectSlugParam &&
       allProjects.length > 0
@@ -330,8 +389,11 @@ export function WorkspaceView() {
     return null;
   }, [currentView, sectionParam, projectSlugParam, allProjects]);
 
-  const isArchivedView =
-    currentView === "archived" || sectionParam === "archived";
+  const effectiveSidebarView = selectedProject
+    ? `project:${selectedProject.id}`
+    : currentView;
+
+  const isArchivedView = currentView === "archived";
 
   const selectedProjectId = selectedProject?.id ?? "";
   const canCreateInProject =
@@ -381,9 +443,9 @@ export function WorkspaceView() {
       setActiveWorkspaceId(wsId);
       saveActiveWorkspace(target);
       setCurrentView("dashboard");
-      router.push(`/workspace/${toSlug(target.name)}`);
+      navigateWorkspaceUrl(`/workspace/${toSlug(target.name)}`);
     },
-    [workspaces, router],
+    [workspaces, navigateWorkspaceUrl],
   );
 
   const handleSelectView = useCallback(
@@ -393,21 +455,21 @@ export function WorkspaceView() {
       const wsSlug = toSlug(activeWorkspace.name);
 
       if (view === "dashboard") {
-        router.push(`/workspace/${wsSlug}`);
+        navigateWorkspaceUrl(`/workspace/${wsSlug}`);
       } else if (view === "collaborators") {
-        router.push(`/workspace/${wsSlug}/collaborators`);
+        navigateWorkspaceUrl(`/workspace/${wsSlug}/collaborators`);
       } else if (view === "project") {
-        router.push(`/workspace/${wsSlug}/project`);
+        navigateWorkspaceUrl(`/workspace/${wsSlug}/project`);
       } else if (view === "archived") {
-        router.push(`/workspace/${wsSlug}/archived`);
+        navigateWorkspaceUrl(`/workspace/${wsSlug}/archived`);
       } else if (view.startsWith("project:")) {
         const pId = view.replace("project:", "");
         const target = allProjects.find((p) => p.id === pId);
         const pSlug = target ? toSlug(target.name) : pId;
-        router.push(`/workspace/${wsSlug}/project/${pSlug}`);
+        navigateWorkspaceUrl(`/workspace/${wsSlug}/project/${pSlug}`);
       }
     },
-    [activeWorkspace, allProjects, router],
+    [activeWorkspace, allProjects, navigateWorkspaceUrl],
   );
 
   const handleSelectProject = useCallback(
@@ -417,10 +479,127 @@ export function WorkspaceView() {
       const wsSlug = toSlug(activeWorkspace.name);
       const target = allProjects.find((p) => p.id === projectId);
       const pSlug = target ? toSlug(target.name) : projectId;
-      router.push(`/workspace/${wsSlug}/project/${pSlug}`);
+      navigateWorkspaceUrl(`/workspace/${wsSlug}/project/${pSlug}`);
     },
-    [activeWorkspace, allProjects, router],
+    [activeWorkspace, allProjects, navigateWorkspaceUrl],
   );
+
+  // Global Workspace Keyboard Shortcuts & Navigation (Mac-friendly & browser-safe)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat) return;
+
+      if (e.key === "Escape" && isProjectHeaderMenuOpen) {
+        e.preventDefault();
+        setIsProjectHeaderMenuOpen(false);
+        return;
+      }
+
+      if (isEditableEventTarget(e)) return;
+
+      // Never intercept ⌘N / Ctrl+N (new browser window); allow ⌥N or plain C / N
+      if (!hasOpenModal && matchesOptionShortcut(e, "KeyN")) {
+        if (editableProjects.length) {
+          e.preventDefault();
+          setIsNewFileModalOpen(true);
+        }
+        return;
+      }
+
+      if (
+        (e.key === "/" || e.key === "?") &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
+        e.preventDefault();
+        setIsShortcutsModalOpen((prev) => !prev);
+        return;
+      }
+
+      if (hasOpenModal) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      // Pressing any arrow key when focus is not yet inside an interactive widget jumps directly onto the cards grid
+      if (!e.shiftKey && isDirectionKey(e.key)) {
+        const active = document.activeElement as HTMLElement | null;
+        const isUnfocusedPage =
+          !active ||
+          active === document.body ||
+          active === document.documentElement ||
+          active.id === "workspace-main-content";
+        if (isUnfocusedPage && focusActiveGridCard()) {
+          e.preventDefault();
+          return;
+        }
+      }
+
+      if (
+        !e.shiftKey &&
+        isWorkspaceMenuOpen &&
+        e.key !== "w" &&
+        e.key !== "W"
+      ) {
+        return;
+      }
+
+      if (!e.shiftKey && (e.key === "w" || e.key === "W")) {
+        e.preventDefault();
+        setIsWorkspaceMenuOpen((prev) => !prev);
+      } else if (!e.shiftKey && (e.key === "d" || e.key === "D")) {
+        e.preventDefault();
+        setCurrentTab("all");
+        handleSelectView("dashboard");
+      } else if (!e.shiftKey && (e.key === "c" || e.key === "C")) {
+        e.preventDefault();
+        handleSelectView("collaborators");
+      } else if (!e.shiftKey && (e.key === "a" || e.key === "A")) {
+        e.preventDefault();
+        handleSelectView("archived");
+      } else if (!e.shiftKey && (e.key === "p" || e.key === "P")) {
+        e.preventDefault();
+        handleSelectView("project");
+      } else if (!e.shiftKey && (e.key === "n" || e.key === "N")) {
+        if (editableProjects.length) {
+          e.preventDefault();
+          setIsNewFileModalOpen(true);
+        }
+      } else if (
+        e.shiftKey &&
+        (e.key === "p" || e.key === "P" || e.key === "n" || e.key === "N")
+      ) {
+        if (isOwnerOrAdmin) {
+          e.preventDefault();
+          setIsCreateProjectModalOpen(true);
+        }
+      } else if (!e.shiftKey && e.key === "1") {
+        e.preventDefault();
+        setCurrentTab("all");
+      } else if (!e.shiftKey && e.key === "2") {
+        e.preventDefault();
+        setCurrentTab("recents");
+      } else if (!e.shiftKey && e.key === "3") {
+        e.preventDefault();
+        setCurrentTab("created-by-me");
+      } else if (!e.shiftKey && (e.key === "[" || e.key === "Escape")) {
+        if (selectedProject) {
+          e.preventDefault();
+          handleSelectView("dashboard");
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    editableProjects.length,
+    handleSelectView,
+    hasOpenModal,
+    isOwnerOrAdmin,
+    isProjectHeaderMenuOpen,
+    isWorkspaceMenuOpen,
+    selectedProject,
+  ]);
 
   const handleCreateFile = async ({
     projectId,
@@ -505,8 +684,9 @@ export function WorkspaceView() {
           id === selectedProjectId &&
           activeWorkspace
         ) {
-          router.replace(
+          navigateWorkspaceUrl(
             `/workspace/${toSlug(activeWorkspace.name)}/project/${id}`,
+            true,
           );
         }
       } else {
@@ -571,12 +751,18 @@ export function WorkspaceView() {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[var(--paper-desk)] text-[var(--ink)] transition-colors duration-200 font-brand-sans">
+      <a
+        href="#workspace-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:border-2 focus:border-[#111111] focus:bg-[#e9ffa3] focus:px-3.5 focus:py-2 focus:font-mono focus:text-xs focus:font-bold focus:text-[#111111] focus:shadow-lg focus:outline-none"
+      >
+        Skip to main content
+      </a>
+
       {/* Left Sidebar */}
       <WorkspaceSidebar
-        currentView={currentView}
+        currentView={effectiveSidebarView}
         onSelectView={handleSelectView}
         projects={activeProjects}
-        archivedProjectsCount={archivedProjects.length}
         onOpenNewProjectModal={
           isOwnerOrAdmin ? () => setIsCreateProjectModalOpen(true) : undefined
         }
@@ -589,11 +775,10 @@ export function WorkspaceView() {
         activeWorkspaceId={activeWorkspaceId}
         onSelectWorkspace={handleSelectWorkspace}
         onOpenNewWorkspaceModal={() => setIsCreateWorkspaceModalOpen(true)}
-        onOpenPeople={
-          effectiveWorkspaceId ? () => setIsInviteModalOpen(true) : undefined
-        }
         onDeleteWorkspace={(ws) => setWorkspaceToDelete(ws)}
         onLeaveWorkspace={() => router.replace("/workspace")}
+        workspaceMenuOpen={isWorkspaceMenuOpen}
+        onWorkspaceMenuOpenChange={setIsWorkspaceMenuOpen}
       />
 
       {/* Main Content Area */}
@@ -607,7 +792,11 @@ export function WorkspaceView() {
         />
 
         {/* Content Body with Technical Grid Paper */}
-        <main className="grid-paper relative min-h-0 flex-1 overflow-y-auto p-6 md:p-8 animate-in fade-in-0 duration-200 ease-out">
+        <main
+          id="workspace-main-content"
+          tabIndex={-1}
+          className="grid-paper relative min-h-0 flex-1 overflow-y-auto p-6 outline-none md:p-8 animate-in fade-in-0 duration-200 ease-out"
+        >
           <div className="max-w-6xl mx-auto space-y-6 pb-20">
             {currentView === "collaborators" ? (
               <CollaboratorsDirectory
@@ -615,6 +804,15 @@ export function WorkspaceView() {
                 workspaceName={activeWorkspace?.name}
                 workspaceRole={activeWorkspace?.role}
                 isDefaultWorkspace={activeWorkspace?.isDefault}
+                onOpenInvite={
+                  effectiveWorkspaceId &&
+                  canWorkspace(
+                    activeWorkspace?.role ?? "member",
+                    "member:invite",
+                  )
+                    ? () => setIsInviteModalOpen(true)
+                    : undefined
+                }
               />
             ) : (
               <>
@@ -893,7 +1091,7 @@ export function WorkspaceView() {
           aria-label="Keyboard shortcuts and help"
           onClick={() => setIsShortcutsModalOpen(true)}
           className="w-9 h-9 paper-btn paper-btn--help paper-btn--shadow cursor-pointer"
-          title="Keyboard shortcuts (?)"
+          title="Keyboard shortcuts (/)"
         >
           <HelpCircle className="w-4 h-4 stroke-[2.2]" />
         </button>

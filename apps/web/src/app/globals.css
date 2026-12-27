@@ -525,6 +525,11 @@ html.dark body::before,
     transform: translate(-0.5px, -0.5px);
   }
 
+  .paper-btn:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+
   .paper-btn:active:not(:disabled) {
     transform: translate(1px, 1.5px);
   }
@@ -596,6 +601,11 @@ html.dark body::before,
   .paper-btn--ghost:hover:not(:disabled)::before,
   .paper-btn--ghost:hover:not(:disabled)::after {
     opacity: 1;
+  }
+
+  .paper-btn[data-sidebar-nav]::before,
+  .paper-btn[data-sidebar-nav]::after {
+    transition: none;
   }
 
   /* Hand-Inked Notebook Input Wrapper / Field */
