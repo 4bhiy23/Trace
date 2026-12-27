@@ -10,7 +10,7 @@ services:
     dockerContext: .
     plan: starter
     numInstances: 1
-    autoDeploy: false
+    autoDeployTrigger: commit
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
