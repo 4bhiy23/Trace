@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
   LayoutGrid,
@@ -27,38 +27,81 @@ interface WorkspaceSidebarProps {
   currentView: string;
   onSelectView: (view: string) => void;
   projects: WorkspaceProject[];
-  archivedProjectsCount?: number;
   onOpenNewProjectModal?: () => void;
   onOpenNewFileModal?: () => void;
   workspaces: WorkspaceItem[];
   activeWorkspaceId: string;
   onSelectWorkspace: (workspaceId: string) => void;
   onOpenNewWorkspaceModal: () => void;
-  onOpenPeople?: () => void;
   onDeleteWorkspace?: (workspace: WorkspaceItem) => void;
   onLeaveWorkspace: () => void;
+  workspaceMenuOpen?: boolean;
+  onWorkspaceMenuOpenChange?: (open: boolean) => void;
 }
 
 export function WorkspaceSidebar({
   currentView,
   onSelectView,
   projects,
-  archivedProjectsCount = 0,
   onOpenNewProjectModal,
   onOpenNewFileModal,
   workspaces,
   activeWorkspaceId,
   onSelectWorkspace,
   onOpenNewWorkspaceModal,
-  onOpenPeople,
   onDeleteWorkspace,
   onLeaveWorkspace,
+  workspaceMenuOpen,
+  onWorkspaceMenuOpenChange,
 }: WorkspaceSidebarProps) {
   const { user, signOut } = useAuth();
-  const [teamMenuOpen, setTeamMenuOpen] = useState(false);
+  const [internalTeamMenuOpen, setInternalTeamMenuOpen] = useState(false);
+  const teamMenuOpen = workspaceMenuOpen ?? internalTeamMenuOpen;
+  const setTeamMenuOpen = React.useCallback(
+    (open: boolean) => {
+      setInternalTeamMenuOpen(open);
+      onWorkspaceMenuOpenChange?.(open);
+    },
+    [onWorkspaceMenuOpenChange],
+  );
+  const switcherTriggerRef = useRef<HTMLButtonElement>(null);
+  const switcherMenuRef = useRef<HTMLDivElement>(null);
   const [isLeaveOpen, setIsLeaveOpen] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const leaveWorkspace = useLeaveWorkspace();
+
+  useEffect(() => {
+    if (!teamMenuOpen) return;
+    const frame = requestAnimationFrame(() => {
+      const items =
+        switcherMenuRef.current?.querySelectorAll<HTMLButtonElement>(
+          "[data-ws-menu-item]",
+        );
+      const activeItem =
+        switcherMenuRef.current?.querySelector<HTMLButtonElement>(
+          '[data-ws-menu-item][data-active="true"]',
+        );
+      (activeItem ?? items?.[0])?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [teamMenuOpen]);
+
+  useEffect(() => {
+    if (!teamMenuOpen && !isLeaveOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (isLeaveOpen && !leaveWorkspace.isPending) {
+        e.preventDefault();
+        setIsLeaveOpen(false);
+      } else if (teamMenuOpen) {
+        e.preventDefault();
+        setTeamMenuOpen(false);
+        switcherTriggerRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [teamMenuOpen, isLeaveOpen, leaveWorkspace.isPending, setTeamMenuOpen]);
 
   const activeWorkspace =
     workspaces.find((w) => w.id === activeWorkspaceId) || workspaces[0];
@@ -108,11 +151,15 @@ export function WorkspaceSidebar({
       <div className="shrink-0 px-3.5 pt-5 pb-2">
         <div className="relative">
           <button
+            ref={switcherTriggerRef}
             type="button"
+            aria-haspopup="menu"
+            aria-expanded={teamMenuOpen}
+            title="Switch workspace (W)"
             onClick={() => setTeamMenuOpen(!teamMenuOpen)}
             className="paper-btn paper-btn--white paper-btn--shadow flex w-full items-center justify-between px-3 py-2.5 text-left"
           >
-            <div className="mr-1 flex min-w-0 flex-1 items-center gap-2">
+            <div className="mr-1.5 flex min-w-0 flex-1 items-center gap-2">
               <Layers className="h-4 w-4 shrink-0 stroke-[2.2]" />
               <span className="font-notebook-title truncate text-sm font-bold text-[var(--ink)]">
                 {activeWorkspace?.name || user?.name || "Workspace"}
@@ -125,6 +172,9 @@ export function WorkspaceSidebar({
                     ? "OWNER"
                     : activeWorkspace?.role?.toUpperCase() || "COLLAB"}
               </span>
+              <kbd className="paper-box paper-box--sm paper-box--white paper-box--shadow shrink-0 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                W
+              </kbd>
             </div>
             <ChevronDown
               className={cn(
@@ -141,7 +191,44 @@ export function WorkspaceSidebar({
                 className="fixed inset-0 z-40"
                 onClick={() => setTeamMenuOpen(false)}
               />
-              <div className="paper-box paper-box--notepad paper-box--shadow absolute top-full right-0 left-0 z-50 mt-2.5 p-2.5 animate-in fade-in-50 zoom-in-95 duration-150">
+              <div
+                ref={switcherMenuRef}
+                role="menu"
+                aria-label="Workspaces"
+                onKeyDown={(e) => {
+                  if (
+                    e.key !== "ArrowDown" &&
+                    e.key !== "ArrowUp" &&
+                    e.key !== "Home" &&
+                    e.key !== "End"
+                  ) {
+                    return;
+                  }
+                  const items = Array.from(
+                    e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                      "[data-ws-menu-item]",
+                    ),
+                  );
+                  if (!items.length) return;
+                  e.preventDefault();
+                  const curIdx = items.indexOf(e.target as HTMLButtonElement);
+                  let nextIdx = 0;
+                  if (e.key === "ArrowDown") {
+                    nextIdx = curIdx === -1 ? 0 : (curIdx + 1) % items.length;
+                  } else if (e.key === "ArrowUp") {
+                    nextIdx =
+                      curIdx === -1
+                        ? items.length - 1
+                        : (curIdx - 1 + items.length) % items.length;
+                  } else if (e.key === "Home") {
+                    nextIdx = 0;
+                  } else if (e.key === "End") {
+                    nextIdx = items.length - 1;
+                  }
+                  items[nextIdx]?.focus();
+                }}
+                className="paper-box paper-box--notepad paper-box--shadow absolute top-full right-0 left-0 z-50 mt-2.5 p-2.5 animate-in fade-in-50 zoom-in-95 duration-150"
+              >
                 <div className="px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--ink-mute)]">
                   WORKSPACES
                 </div>
@@ -150,12 +237,15 @@ export function WorkspaceSidebar({
                   <div className="mb-1.5">
                     <button
                       type="button"
+                      role="menuitem"
+                      data-ws-menu-item="true"
+                      data-active={activeWorkspaceId === defaultWorkspace.id}
                       onClick={() => {
                         onSelectWorkspace(defaultWorkspace.id);
                         setTeamMenuOpen(false);
                       }}
                       className={cn(
-                        "paper-box paper-box--sm flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 font-mono text-xs font-bold transition-all",
+                        "paper-box paper-box--sm flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 font-mono text-xs font-bold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
                         activeWorkspaceId === defaultWorkspace.id
                           ? "paper-box--lime paper-box--shadow"
                           : "paper-box--white hover:paper-box--tan",
@@ -183,7 +273,7 @@ export function WorkspaceSidebar({
                         <div
                           key={ws.id}
                           className={cn(
-                            "group/ws paper-box paper-box--sm flex w-full items-center justify-between px-2.5 py-1.5 font-mono text-xs font-bold transition-all",
+                            "group/ws paper-box paper-box--sm flex w-full items-center justify-between px-2.5 py-1.5 font-mono text-xs font-bold transition-all has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--ink)]",
                             isActive
                               ? "paper-box--lime paper-box--shadow"
                               : "paper-box--white hover:paper-box--tan",
@@ -191,11 +281,14 @@ export function WorkspaceSidebar({
                         >
                           <button
                             type="button"
+                            role="menuitem"
+                            data-ws-menu-item="true"
+                            data-active={isActive}
                             onClick={() => {
                               onSelectWorkspace(ws.id);
                               setTeamMenuOpen(false);
                             }}
-                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 truncate text-left"
+                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 truncate text-left outline-none"
                           >
                             <Users className="h-3.5 w-3.5 shrink-0 stroke-[2.2]" />
                             <span className="truncate">{ws.name}</span>
@@ -212,7 +305,7 @@ export function WorkspaceSidebar({
                                 }}
                                 title="Delete workspace (owner only)"
                                 aria-label={`Delete ${ws.name}`}
-                                className="cursor-pointer p-0.5 opacity-0 transition-all group-hover/ws:opacity-100 hover:opacity-100! hover:text-[var(--danger-strong)]"
+                                className="cursor-pointer p-0.5 opacity-0 transition-all group-hover/ws:opacity-100 focus-visible:opacity-100 hover:opacity-100! hover:text-[var(--danger-strong)]"
                               >
                                 <Trash2 className="h-3.5 w-3.5 stroke-[2.2]" />
                               </button>
@@ -231,6 +324,8 @@ export function WorkspaceSidebar({
 
                 <button
                   type="button"
+                  role="menuitem"
+                  data-ws-menu-item="true"
                   onClick={() => {
                     setTeamMenuOpen(false);
                     onOpenNewWorkspaceModal();
@@ -246,6 +341,8 @@ export function WorkspaceSidebar({
                     <div className="my-2 border-t border-dashed border-[var(--ink)]/30" />
                     <button
                       type="button"
+                      role="menuitem"
+                      data-ws-menu-item="true"
                       onClick={() => {
                         setTeamMenuOpen(false);
                         setLeaveError(null);
@@ -270,21 +367,39 @@ export function WorkspaceSidebar({
         </div>
       </div>
 
-      {onOpenPeople && (
-        <div className="px-3.5 pt-1">
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={onOpenPeople}
-            className="paper-btn paper-btn--ghost flex min-h-9 w-full items-center justify-start gap-2.5 px-3 text-left font-mono text-xs font-bold"
-          >
-            <Users aria-hidden="true" className="size-4 stroke-2" />
-            <span>People</span>
-          </button>
-        </div>
-      )}
-
-      <div className="flex-1 space-y-6 overflow-y-auto px-3.5 py-3">
+      <nav
+        aria-label="Workspace navigation"
+        className="flex-1 space-y-6 overflow-y-auto px-3.5 py-3"
+        onKeyDown={(e) => {
+          if (
+            e.key !== "ArrowDown" &&
+            e.key !== "ArrowUp" &&
+            e.key !== "Home" &&
+            e.key !== "End"
+          ) {
+            return;
+          }
+          const items = Array.from(
+            e.currentTarget.querySelectorAll<HTMLButtonElement>(
+              "[data-sidebar-nav]",
+            ),
+          );
+          const idx = items.indexOf(e.target as HTMLButtonElement);
+          if (idx === -1) return;
+          e.preventDefault();
+          let nextIdx = idx;
+          if (e.key === "ArrowDown") {
+            nextIdx = (idx + 1) % items.length;
+          } else if (e.key === "ArrowUp") {
+            nextIdx = (idx - 1 + items.length) % items.length;
+          } else if (e.key === "Home") {
+            nextIdx = 0;
+          } else if (e.key === "End") {
+            nextIdx = items.length - 1;
+          }
+          items[nextIdx]?.focus();
+        }}
+      >
         <div>
           <div className="mb-2.5 flex items-center gap-2 px-0.5">
             <span className="shrink-0 font-mono text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
@@ -296,6 +411,7 @@ export function WorkspaceSidebar({
           <div className="space-y-1.5">
             <button
               type="button"
+              data-sidebar-nav="true"
               onClick={() => onSelectView("dashboard")}
               className={cn(
                 "paper-btn flex w-full items-center justify-between px-3 py-2 text-left text-xs",
@@ -315,9 +431,10 @@ export function WorkspaceSidebar({
 
             <button
               type="button"
+              data-sidebar-nav="true"
               onClick={() => onSelectView("collaborators")}
               className={cn(
-                "paper-btn flex w-full items-center justify-start px-3 py-2 text-left text-xs",
+                "paper-btn flex w-full items-center justify-between px-3 py-2 text-left text-xs",
                 currentView === "collaborators"
                   ? "paper-btn--lime paper-btn--shadow paper-btn--fold"
                   : "paper-btn--ghost font-medium",
@@ -327,10 +444,14 @@ export function WorkspaceSidebar({
                 <Users className="h-4 w-4 stroke-[2.2]" />
                 <span>Collaborators</span>
               </div>
+              <span className="paper-box paper-box--sm paper-box--white paper-box--shadow px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                C
+              </span>
             </button>
 
             <button
               type="button"
+              data-sidebar-nav="true"
               onClick={() => onSelectView("archived")}
               className={cn(
                 "paper-btn flex w-full items-center justify-between px-3 py-2 text-left text-xs",
@@ -344,7 +465,7 @@ export function WorkspaceSidebar({
                 <span>Archived</span>
               </div>
               <span className="paper-box paper-box--sm paper-box--white paper-box--shadow px-1.5 py-0.5 font-mono text-[10px] font-bold">
-                {String(archivedProjectsCount).padStart(2, "0")}
+                A
               </span>
             </button>
           </div>
@@ -355,9 +476,10 @@ export function WorkspaceSidebar({
           <div className="mb-2.5 flex items-center gap-2 px-0.5">
             <button
               type="button"
+              data-sidebar-nav="true"
               onClick={() => onSelectView("project")}
               className={cn(
-                "shrink-0 cursor-pointer font-mono text-xs font-bold uppercase tracking-wider transition-colors",
+                "shrink-0 cursor-pointer font-mono text-xs font-bold uppercase tracking-wider transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
                 currentView === "project"
                   ? "paper-box paper-box--sm paper-box--lime paper-box--shadow px-2 py-0.5"
                   : "text-[var(--ink)] hover:underline",
@@ -372,7 +494,8 @@ export function WorkspaceSidebar({
                 type="button"
                 onClick={onOpenNewProjectModal}
                 className="paper-btn paper-btn--white paper-btn--shadow flex h-6.5 w-6.5 shrink-0 items-center justify-center p-0"
-                title="Create New Project"
+                title="Create New Project (⇧P)"
+                aria-label="Create New Project"
               >
                 <Plus className="h-3.5 w-3.5 stroke-[2.8]" />
               </button>
@@ -387,6 +510,7 @@ export function WorkspaceSidebar({
                 <button
                   key={project.id}
                   type="button"
+                  data-sidebar-nav="true"
                   onClick={() => onSelectView(`project:${project.id}`)}
                   className={cn(
                     "paper-btn flex w-full items-center justify-between px-3 py-2 text-left text-xs",
@@ -409,7 +533,7 @@ export function WorkspaceSidebar({
             })}
           </div>
         </div>
-      </div>
+      </nav>
 
       {/* HAND-DRAWN DIVIDER + NEW CANVAS + USER PROFILE */}
       <div className="shrink-0 space-y-3 px-3.5 pt-1 pb-4">

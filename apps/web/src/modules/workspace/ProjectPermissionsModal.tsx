@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Shield, X, Eye, Edit3, Check, AlertCircle } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { workspaceQueries } from "@/features/workspaces/queries/workspace.options";
@@ -40,6 +40,18 @@ export function ProjectPermissionsModal({
 
   const addEditorMutation = useAddProjectEditor(project.id);
   const removeEditorMutation = useRemoveProjectEditor(project.id);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -81,6 +93,9 @@ export function ProjectPermissionsModal({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="project-permissions-modal-title"
         className="relative my-6 w-full max-w-[560px] pt-5 select-none animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
@@ -109,7 +124,10 @@ export function ProjectPermissionsModal({
                   PROJECT PERMISSIONS
                 </div>
                 <div className="flex items-center">
-                  <h2 className="font-notebook-title truncate text-2xl leading-none font-bold tracking-tight text-[var(--ink)]">
+                  <h2
+                    id="project-permissions-modal-title"
+                    className="font-notebook-title truncate text-2xl leading-none font-bold tracking-tight text-[var(--ink)]"
+                  >
                     {project.name}
                   </h2>
                   <svg

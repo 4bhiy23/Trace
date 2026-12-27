@@ -23,10 +23,35 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
   if (!isOpen) return null;
 
   const shortcuts = [
-    { key: "D", description: "Navigate to Dashboard" },
-    { key: "^ N / ⌘ N", description: "Create a new canvas / file" },
-    { key: "/", description: "Quick search files and folders" },
-    { key: "Esc", description: "Close modals and active menus" },
+    {
+      key: "W",
+      description: "Toggle workspaces switcher menu",
+    },
+    {
+      key: "D / P / C / A",
+      description: "Go to Dashboard, Projects, Collaborators, or Archived",
+    },
+    {
+      key: "1 / 2 / 3",
+      description: "Switch filter tabs (All, Recents, Created by Me)",
+    },
+    {
+      key: "↑ ↓ ← →",
+      description: "Navigate cards (⌘↑ / ⌘↓ jumps to first / last)",
+    },
+    {
+      key: "N / ⌥ N",
+      description: "Create a new canvas (keeps ⌘N for new window)",
+    },
+    { key: "⇧ P / ⇧ N", description: "Create a new project" },
+    { key: "⌘ K", description: "Focus quick search (↓ jumps to cards)" },
+    { key: "R", description: "Rename focused project or canvas card" },
+    { key: "⌘ ⌫", description: "Delete focused canvas card" },
+    {
+      key: "[ / Esc",
+      description: "Return from project view or close dialogs",
+    },
+    { key: "/ / ?", description: "Toggle keyboard shortcuts reference" },
   ];
 
   return (
@@ -35,6 +60,9 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shortcuts-modal-title"
         className="relative my-6 w-full max-w-[460px] pt-5 select-none animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
@@ -63,7 +91,10 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
                   QUICK COMMANDS
                 </div>
                 <div className="flex items-center">
-                  <h2 className="font-notebook-title text-2xl leading-none font-bold tracking-tight text-[var(--ink)]">
+                  <h2
+                    id="shortcuts-modal-title"
+                    className="font-notebook-title text-2xl leading-none font-bold tracking-tight text-[var(--ink)]"
+                  >
                     Keyboard Shortcuts
                   </h2>
                   <svg

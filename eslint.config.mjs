@@ -10,6 +10,7 @@ export default typescript.config(
       ".turbo/**",
       "**/.next/**",
       "**/.agents/**",
+      ".github/modernize/**",
       "**/next-env.d.ts",
     ],
   },

@@ -31,6 +31,18 @@ export function DeleteWorkspaceModal({
     }
   }, [isOpen, workspace]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !deleteWorkspaceMutation.isPending) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, deleteWorkspaceMutation.isPending, onClose]);
+
   if (!isOpen || !workspace) return null;
 
   const isConfirmed =

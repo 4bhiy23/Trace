@@ -21,6 +21,7 @@ import { canvasApi, canvasHref } from "@/modules/canvas/canvas-api";
 import type { SortField, SortDirection } from "./types";
 import { RoughBox } from "./RoughBox";
 import { cn } from "@/lib/utils";
+import { handleSpatialContainerKeyDown } from "./keyboard-navigation";
 
 interface FilesTableProps {
   files: CanvasSummary[];
@@ -255,6 +256,11 @@ export function FilesTable({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [activeNavIndex, setActiveNavIndex] = useState(0);
+  const canCreate = Boolean(onOpenNewFileModal);
+  const totalNavItems = (canCreate ? 1 : 0) + files.length;
+  const effectiveActiveIndex =
+    totalNavItems > 0 ? Math.min(activeNavIndex, totalNavItems - 1) : 0;
   const renameInputRef = useRef<HTMLInputElement>(null);
   const ignoreBlurRef = useRef(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -333,71 +339,89 @@ export function FilesTable({
           </div>
         </RoughBox>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+        <div
+          data-nav-grid="canvases"
+          role="grid"
+          aria-label="Canvases"
+          onKeyDown={(e) => handleSpatialContainerKeyDown(e, setActiveNavIndex)}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3"
+        >
           {/* Skeleton Canvas Card to Add a New Canvas */}
           {onOpenNewFileModal && (
-            <RoughBox
-              seed={5}
-              fill="color-mix(in srgb, var(--paper-notepad) 52%, transparent)"
-              amp={1.45}
-              rings="none"
-              tape="none"
-              ruled={false}
-              dashed={true}
-              shadow={false}
-              className="group transition-all duration-150 hover:-translate-y-0.5 hover:[&_.rough-stroke-main]:opacity-100!"
-              bodyClassName="h-full"
+            <div
+              role="row"
+              data-nav-card="true"
+              className="rounded-sm has-[[data-nav-item]:focus]:outline-2 has-[[data-nav-item]:focus]:outline-offset-4 has-[[data-nav-item]:focus]:outline-[var(--ink)] has-[[data-nav-item]:focus]:[&_.rough-stroke-main]:opacity-100!"
             >
-              <button
-                type="button"
-                onClick={onOpenNewFileModal}
-                className="flex h-full min-h-[178px] w-full cursor-pointer flex-col justify-between p-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
+              <RoughBox
+                seed={5}
+                fill="color-mix(in srgb, var(--paper-notepad) 52%, transparent)"
+                amp={1.45}
+                rings="none"
+                tape="none"
+                ruled={false}
+                dashed={true}
+                shadow={false}
+                className="group h-full transition-all duration-150 hover:-translate-y-0.5 hover:[&_.rough-stroke-main]:opacity-100!"
+                bodyClassName="h-full"
               >
-                <div>
-                  {/* Skeleton Schematic Well */}
-                  <div className="relative mb-3 flex h-20 items-center justify-center border border-dashed border-[var(--ink)]/20 bg-[var(--paper-cream)]/60 px-3 py-3 transition-colors group-hover:border-[var(--ink)]/40 group-hover:bg-[#e9ffa3]/22 dark:group-hover:bg-white/[0.05]">
-                    {/* Faint ghost skeleton lines behind the + button */}
-                    <svg
-                      viewBox="0 0 180 62"
-                      className="pointer-events-none absolute inset-0 h-full w-full text-[var(--ink)] opacity-[0.12] transition-opacity group-hover:opacity-[0.2]"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.4"
-                      strokeDasharray="3 3"
-                      aria-hidden="true"
-                    >
-                      <rect x="20" y="14" width="44" height="34" />
-                      <rect x="116" y="14" width="44" height="34" />
-                      <line x1="64" y1="31" x2="116" y2="31" />
-                    </svg>
+                <div role="gridcell" className="h-full">
+                  <button
+                    type="button"
+                    data-nav-item="true"
+                    tabIndex={effectiveActiveIndex === 0 ? 0 : -1}
+                    onFocus={() => setActiveNavIndex(0)}
+                    onClick={onOpenNewFileModal}
+                    className="flex h-full min-h-[178px] w-full cursor-pointer flex-col justify-between p-3.5 text-left outline-none"
+                  >
+                    <div>
+                      {/* Skeleton Schematic Well */}
+                      <div className="relative mb-3 flex h-20 items-center justify-center border border-dashed border-[var(--ink)]/20 bg-[var(--paper-cream)]/60 px-3 py-3 transition-colors group-hover:border-[var(--ink)]/40 group-hover:bg-[#e9ffa3]/22 dark:group-hover:bg-white/[0.05]">
+                        {/* Faint ghost skeleton lines behind the + button */}
+                        <svg
+                          viewBox="0 0 180 62"
+                          className="pointer-events-none absolute inset-0 h-full w-full text-[var(--ink)] opacity-[0.12] transition-opacity group-hover:opacity-[0.2]"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.4"
+                          strokeDasharray="3 3"
+                          aria-hidden="true"
+                        >
+                          <rect x="20" y="14" width="44" height="34" />
+                          <rect x="116" y="14" width="44" height="34" />
+                          <line x1="64" y1="31" x2="116" y2="31" />
+                        </svg>
 
-                    <div className="paper-box paper-box--sm paper-box--white group-hover:paper-box--lime paper-box--shadow relative z-10 flex h-9 w-9 items-center justify-center transition-transform duration-150 group-hover:scale-105">
-                      <Plus className="h-4 w-4 stroke-[2.6]" />
+                        <div className="paper-box paper-box--sm paper-box--white group-hover:paper-box--lime paper-box--shadow relative z-10 flex h-9 w-9 items-center justify-center transition-transform duration-150 group-hover:scale-105">
+                          <Plus className="h-4 w-4 stroke-[2.6]" />
+                        </div>
+                      </div>
+
+                      {/* Skeleton Title + Ghost Placeholder Bar */}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-notebook-title text-base leading-snug font-bold text-[var(--ink-mute)] transition-colors group-hover:text-[var(--ink)] sm:text-[17px]">
+                          New canvas
+                        </span>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Skeleton Title + Ghost Placeholder Bar */}
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-notebook-title text-base leading-snug font-bold text-[var(--ink-mute)] transition-colors group-hover:text-[var(--ink)] sm:text-[17px]">
-                      New canvas
-                    </span>
-                  </div>
+                    {/* Skeleton Footer matching sibling card baselines */}
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-[var(--ink)]/15 pt-2.5">
+                      <span className="font-mono text-[11px] text-[var(--ink-faint)] transition-colors group-hover:text-[var(--ink-mute)]">
+                        Add document or diagram
+                      </span>
+                      <kbd className="font-mono text-[10px] font-semibold text-[var(--ink-faint)]">
+                        N / ⌥N
+                      </kbd>
+                    </div>
+                  </button>
                 </div>
-
-                {/* Skeleton Footer matching sibling card baselines */}
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-[var(--ink)]/15 pt-2.5">
-                  <span className="font-mono text-[11px] text-[var(--ink-faint)] transition-colors group-hover:text-[var(--ink-mute)]">
-                    Add document or diagram
-                  </span>
-                  <kbd className="font-mono text-[10px] font-semibold text-[var(--ink-faint)]">
-                    ⌘N
-                  </kbd>
-                </div>
-              </button>
-            </RoughBox>
+              </RoughBox>
+            </div>
           )}
 
           {files.map((file, idx) => {
+            const navIdx = (canCreate ? 1 : 0) + idx;
             const editedDate = new Date(file.updatedAt).toLocaleDateString(
               "en-GB",
             );
@@ -406,129 +430,175 @@ export function FilesTable({
             );
 
             return (
-              <RoughBox
+              <div
                 key={file.id}
-                seed={11 + idx * 7}
-                fill="var(--paper-sheet)"
-                amp={1.45}
-                rings="none"
-                tape="none"
-                ruled={false}
-                shadow="drop-shadow(3px 4px 0 rgba(21,20,15,0.14))"
-                className="group transition-transform duration-150 hover:-translate-y-0.5"
-                bodyClassName="flex h-full flex-col justify-between p-3.5"
+                role="row"
+                data-nav-card="true"
+                className="rounded-sm has-[[data-nav-item]:focus]:outline-2 has-[[data-nav-item]:focus]:outline-offset-4 has-[[data-nav-item]:focus]:outline-[var(--ink)]"
               >
-                <div>
-                  {/* Schematic Preview Frame */}
-                  <div className="relative mb-3 flex h-20 items-center justify-start border border-dashed border-[var(--ink)]/20 bg-[var(--paper-cream)] py-3 pr-20 pl-3 transition-colors group-hover:bg-[#e9ffa3]/18 dark:group-hover:bg-white/[0.04]">
-                    <CanvasSchematic type={file.type} subtype={file.subtype} />
+                <RoughBox
+                  seed={11 + idx * 7}
+                  fill="var(--paper-sheet)"
+                  amp={1.45}
+                  rings="none"
+                  tape="none"
+                  ruled={false}
+                  shadow="drop-shadow(3px 4px 0 rgba(21,20,15,0.14))"
+                  className="group h-full transition-transform duration-150 hover:-translate-y-0.5"
+                  bodyClassName="flex h-full flex-col justify-between p-3.5"
+                >
+                  <div role="gridcell">
+                    {/* Schematic Preview Frame */}
+                    <div className="relative mb-3 flex h-20 items-center justify-start border border-dashed border-[var(--ink)]/20 bg-[var(--paper-cream)] py-3 pr-20 pl-3 transition-colors group-hover:bg-[#e9ffa3]/18 group-has-[[data-nav-item]:focus]:bg-[#e9ffa3]/28 dark:group-hover:bg-white/[0.04] dark:group-has-[[data-nav-item]:focus]:bg-white/[0.08]">
+                      <CanvasSchematic
+                        type={file.type}
+                        subtype={file.subtype}
+                      />
 
-                    <span
-                      className={cn(
-                        "paper-box paper-box--sm absolute top-2 right-2 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.04em] whitespace-nowrap",
-                        getBadgeStyle(file.type),
-                      )}
-                    >
-                      {getBadgeLabel(file.type, file.subtype)}
-                    </span>
-                  </div>
-
-                  {/* Canvas Title (Inline transparent input when renaming, otherwise stretched Link) */}
-                  {editingId === file.id ? (
-                    <input
-                      ref={renameInputRef}
-                      type="text"
-                      value={draftName}
-                      maxLength={120}
-                      disabled={savingId === file.id}
-                      aria-label={`Edit name for ${file.name}`}
-                      onChange={(e) => setDraftName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          void commitEditing(file);
-                        } else if (e.key === "Escape") {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          cancelEditing();
-                        }
-                      }}
-                      onBlur={() => {
-                        if (ignoreBlurRef.current) {
-                          ignoreBlurRef.current = false;
-                          return;
-                        }
-                        cancelEditing();
-                      }}
-                      className="font-notebook-title relative z-20 m-0 block w-full border-0 bg-transparent p-0 text-base leading-snug font-bold text-[var(--ink)] caret-[var(--ink)] outline-none selection:bg-[#e9ffa3] selection:text-[#111111] sm:text-[17px]"
-                    />
-                  ) : (
-                    <h3 className="font-notebook-title truncate text-base leading-snug font-bold text-[var(--ink)] sm:text-[17px]">
-                      <Link
-                        href={canvasHref(file.id)}
-                        className="outline-none group-hover:underline focus-visible:underline after:absolute after:inset-0 after:z-10"
+                      <span
+                        className={cn(
+                          "paper-box paper-box--sm absolute top-2 right-2 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.04em] whitespace-nowrap",
+                          getBadgeStyle(file.type),
+                        )}
                       >
-                        {file.name}
-                      </Link>
-                    </h3>
-                  )}
-                </div>
+                        {getBadgeLabel(file.type, file.subtype)}
+                      </span>
+                    </div>
 
-                {/* Typewriter Metadata & Actions Footer */}
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-[var(--ink)]/18 pt-2.5">
-                  <span
-                    className="truncate font-mono text-[11px] text-[var(--ink-mute)]"
-                    title={`Created ${createdDate} · Last edited ${editedDate}`}
-                  >
-                    Edited {editedDate}
-                  </span>
-
-                  {hasCanvasActions ? (
-                    <div className="relative z-20 flex shrink-0 items-center gap-1">
-                      {onRenameCanvas && (
-                        <button
-                          type="button"
-                          aria-label={`Rename canvas: ${file.name}`}
-                          title="Rename canvas"
-                          onMouseDown={(e) => {
-                            if (editingId === file.id) e.preventDefault();
-                          }}
-                          onClick={() => {
-                            if (editingId === file.id) {
-                              renameInputRef.current?.focus();
-                            } else {
+                    {/* Canvas Title (Inline transparent input when renaming, otherwise stretched Link) */}
+                    {editingId === file.id ? (
+                      <input
+                        ref={renameInputRef}
+                        type="text"
+                        value={draftName}
+                        maxLength={120}
+                        disabled={savingId === file.id}
+                        aria-label={`Edit name for ${file.name}`}
+                        onChange={(e) => setDraftName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            void commitEditing(file);
+                          } else if (e.key === "Escape") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            cancelEditing();
+                          }
+                        }}
+                        onBlur={() => {
+                          if (ignoreBlurRef.current) {
+                            ignoreBlurRef.current = false;
+                            return;
+                          }
+                          cancelEditing();
+                        }}
+                        className="font-notebook-title relative z-20 m-0 block w-full border-0 bg-transparent p-0 text-base leading-snug font-bold text-[var(--ink)] caret-[var(--ink)] outline-none selection:bg-[#e9ffa3] selection:text-[#111111] sm:text-[17px]"
+                      />
+                    ) : (
+                      <h3 className="font-notebook-title truncate text-base leading-snug font-bold text-[var(--ink)] sm:text-[17px]">
+                        <Link
+                          href={canvasHref(file.id)}
+                          data-nav-item="true"
+                          tabIndex={effectiveActiveIndex === navIdx ? 0 : -1}
+                          onFocus={() => setActiveNavIndex(navIdx)}
+                          onKeyDown={(e) => {
+                            if (
+                              (e.key === "r" ||
+                                e.key === "R" ||
+                                e.key === "F2") &&
+                              !e.metaKey &&
+                              !e.ctrlKey &&
+                              !e.altKey &&
+                              onRenameCanvas
+                            ) {
+                              e.preventDefault();
                               startEditing(file);
+                            } else if (
+                              ((e.metaKey &&
+                                !e.ctrlKey &&
+                                !e.altKey &&
+                                e.key === "Backspace") ||
+                                (!e.metaKey &&
+                                  !e.ctrlKey &&
+                                  !e.altKey &&
+                                  e.key === "Delete")) &&
+                              onCanvasDeleted
+                            ) {
+                              e.preventDefault();
+                              deletion.reset();
+                              setCanvasToDelete(file);
                             }
                           }}
-                          className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)]"
+                          className="outline-none group-hover:underline focus-visible:underline after:absolute after:inset-0 after:z-10"
                         >
-                          <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                      {onCanvasDeleted && (
-                        <button
-                          type="button"
-                          aria-label={`Delete canvas: ${file.name}`}
-                          title="Delete canvas"
-                          onClick={() => {
-                            deletion.reset();
-                            setCanvasToDelete(file);
-                          }}
-                          className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--danger-ink)]"
-                        >
-                          <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <ArrowUpRight
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 shrink-0 text-[var(--ink-mute)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ink)]"
-                    />
-                  )}
-                </div>
-              </RoughBox>
+                          {file.name}
+                        </Link>
+                      </h3>
+                    )}
+                  </div>
+
+                  {/* Typewriter Metadata & Actions Footer */}
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-[var(--ink)]/18 pt-2.5">
+                    <span
+                      className="truncate font-mono text-[11px] text-[var(--ink-mute)]"
+                      title={`Created ${createdDate} · Last edited ${editedDate}`}
+                    >
+                      Edited {editedDate}
+                    </span>
+
+                    {hasCanvasActions ? (
+                      <div className="relative z-20 flex shrink-0 items-center gap-1">
+                        {onRenameCanvas && (
+                          <button
+                            type="button"
+                            aria-label={`Rename canvas: ${file.name}`}
+                            title="Rename canvas"
+                            onMouseDown={(e) => {
+                              if (editingId === file.id) e.preventDefault();
+                            }}
+                            onClick={() => {
+                              if (editingId === file.id) {
+                                renameInputRef.current?.focus();
+                              } else {
+                                startEditing(file);
+                              }
+                            }}
+                            className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)]"
+                          >
+                            <Pencil
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5"
+                            />
+                          </button>
+                        )}
+                        {onCanvasDeleted && (
+                          <button
+                            type="button"
+                            aria-label={`Delete canvas: ${file.name}`}
+                            title="Delete canvas"
+                            onClick={() => {
+                              deletion.reset();
+                              setCanvasToDelete(file);
+                            }}
+                            className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--danger-ink)]"
+                          >
+                            <Trash2
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5"
+                            />
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <ArrowUpRight
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--ink-mute)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ink)]"
+                      />
+                    )}
+                  </div>
+                </RoughBox>
+              </div>
             );
           })}
         </div>

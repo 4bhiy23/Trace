@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { X, FileText, Layers, Database, ChevronDown } from "lucide-react";
 import type { CanvasCreateInput, CanvasType, UmlSubtype } from "@trace/shared";
 import type { WorkspaceProject } from "./types";
@@ -116,12 +116,26 @@ export function NewFileModal({
     if (!isCreating) onClose();
   };
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isCreating) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isCreating, onClose]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-xs animate-in fade-in-0 duration-200"
       onClick={close}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-canvas-modal-title"
         className="relative my-6 w-full max-w-[540px] pt-5 select-none animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
@@ -145,7 +159,10 @@ export function NewFileModal({
                 CANVAS CREATION
               </div>
               <div className="flex items-center">
-                <h2 className="font-notebook-title text-2xl leading-none font-bold tracking-tight text-[var(--ink)] sm:text-[26px]">
+                <h2
+                  id="new-canvas-modal-title"
+                  className="font-notebook-title text-2xl leading-none font-bold tracking-tight text-[var(--ink)] sm:text-[26px]"
+                >
                   Draft New Canvas
                 </h2>
                 <svg
@@ -211,7 +228,40 @@ export function NewFileModal({
                 CANVAS FORMAT
               </label>
 
-              <div className="space-y-2">
+              <div
+                role="radiogroup"
+                aria-label="Canvas format"
+                className="space-y-2"
+                onKeyDown={(e) => {
+                  if (
+                    e.key !== "ArrowDown" &&
+                    e.key !== "ArrowUp" &&
+                    e.key !== "ArrowRight" &&
+                    e.key !== "ArrowLeft"
+                  ) {
+                    return;
+                  }
+                  e.preventDefault();
+                  const curIdx = Math.max(
+                    0,
+                    canvasOptions.findIndex((o) => o.type === selectedType),
+                  );
+                  const step =
+                    e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
+                  const nextIdx =
+                    (curIdx + step + canvasOptions.length) %
+                    canvasOptions.length;
+                  const nextOpt = canvasOptions[nextIdx];
+                  if (nextOpt) {
+                    setSelectedType(nextOpt.type);
+                    const radios =
+                      e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                        '[role="radio"]',
+                      );
+                    radios[nextIdx]?.focus();
+                  }
+                }}
+              >
                 {canvasOptions.map((option) => {
                   const isSelected = selectedType === option.type;
                   const IconComponent = option.icon;
@@ -264,8 +314,10 @@ export function NewFileModal({
 
                       <button
                         type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        tabIndex={isSelected ? 0 : -1}
                         disabled={isCreating}
-                        aria-pressed={isSelected}
                         onClick={() => setSelectedType(option.type)}
                         className={cn(
                           "paper-box flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 transition-transform disabled:cursor-not-allowed disabled:opacity-55",
