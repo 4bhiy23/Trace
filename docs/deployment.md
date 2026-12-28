@@ -44,8 +44,7 @@ curl -fsSL https://get.docker.com | sudo sh
 ```bash
 sudo adduser --disabled-password --gecos "" deploy
 sudo usermod -aG docker deploy
-sudo mkdir -p /opt/trace
-sudo chown deploy:deploy /opt/trace
+mkdir -p /home/ubuntu/projects/trace
 ```
 
 Generate a dedicated SSH key pair for GitHub Actions (on your local machine):
@@ -100,10 +99,10 @@ Add these under **GitHub → Settings → Secrets and variables → Actions**:
 | `VPS_USER`       | Yes      | `deploy`                                                                                    |
 | `VPS_SSH_KEY`    | Yes      | Private SSH key matching `/home/deploy/.ssh/authorized_keys`                                |
 | `VPS_PORT`       | No       | Defaults to `22`                                                                            |
-| `VPS_DEPLOY_DIR` | No       | Defaults to `/opt/trace`                                                                    |
+| `VPS_DEPLOY_DIR` | No       | Defaults to `/home/ubuntu/projects/trace`                                                   |
 | `GHCR_TOKEN`     | No       | Optional PAT with `read:packages` (CI falls back to `github.token` automatically for pulls) |
 
-### Application & Database Secrets (Synced to `/opt/trace/.env` on Deploy)
+### Application & Database Secrets (Synced to `/home/ubuntu/projects/trace/.env` on Deploy)
 
 | Secret                | Required | Example / Notes                                                                      |
 | --------------------- | -------- | ------------------------------------------------------------------------------------ |
@@ -138,7 +137,7 @@ Follow this order to switch cleanly from Render + Render Postgres to the VPS:
      ```
    - Copy `trace-render.dump` to the VPS and restore into the VPS Postgres container:
      ```bash
-     cd /opt/trace
+     cd /home/ubuntu/projects/trace
      docker compose -f compose.prod.yaml stop api
      docker compose -f compose.prod.yaml exec -T postgres \
        pg_restore -U trace -d trace --clean --if-exists --no-owner --no-acl < trace-render.dump

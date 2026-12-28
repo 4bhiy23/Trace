@@ -137,7 +137,7 @@ jobs:
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_USER: ${{ secrets.VPS_USER }}
       VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
-      VPS_DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_DIR || '/opt/trace' }}
+      VPS_DEPLOY_DIR: ${{ secrets.VPS_DEPLOY_DIR || '/home/ubuntu/projects/trace' }}
       GHCR_USER: ${{ github.actor }}
       GHCR_PASSWORD: ${{ secrets.GHCR_TOKEN || github.token }}
       TRACE_IMAGE: ${{ needs.build-and-push.outputs.image }}
