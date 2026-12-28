@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { X, FileText, Layers, Database, ChevronDown } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { X, FileText, Layers, Database } from "lucide-react";
 import type { CanvasCreateInput, CanvasType, UmlSubtype } from "@trace/shared";
 import type { WorkspaceProject } from "./types";
 import { RoughBox } from "./RoughBox";
@@ -32,6 +32,16 @@ export function NewFileModal({
 
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState("");
+  const umlSubtypeRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (selectedType === "uml") {
+      umlSubtypeRef.current?.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      });
+    }
+  }, [selectedType]);
 
   const canvasOptions: {
     type: CanvasType;
@@ -129,14 +139,14 @@ export function NewFileModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-xs animate-in fade-in-0 duration-200"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-xs animate-in fade-in-0 duration-200"
       onClick={close}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-canvas-modal-title"
-        className="relative my-6 w-full max-w-[540px] pt-5 select-none animate-in zoom-in-95 duration-200"
+        className="relative my-auto w-full max-w-[540px] pt-5 select-none animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="pointer-events-none absolute top-0 right-6 left-6 z-20">
@@ -231,14 +241,18 @@ export function NewFileModal({
               <div
                 role="radiogroup"
                 aria-label="Canvas format"
-                className="space-y-2"
+                className="space-y-1.5"
                 onKeyDown={(e) => {
-                  if (
-                    e.key !== "ArrowDown" &&
-                    e.key !== "ArrowUp" &&
-                    e.key !== "ArrowRight" &&
-                    e.key !== "ArrowLeft"
-                  ) {
+                  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                    if (selectedType === "uml") {
+                      e.preventDefault();
+                      setUmlSubtype((prev) =>
+                        prev === "class" ? "sequence" : "class",
+                      );
+                    }
+                    return;
+                  }
+                  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") {
                     return;
                   }
                   e.preventDefault();
@@ -246,8 +260,7 @@ export function NewFileModal({
                     0,
                     canvasOptions.findIndex((o) => o.type === selectedType),
                   );
-                  const step =
-                    e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
+                  const step = e.key === "ArrowDown" ? 1 : -1;
                   const nextIdx =
                     (curIdx + step + canvasOptions.length) %
                     canvasOptions.length;
@@ -320,7 +333,7 @@ export function NewFileModal({
                         disabled={isCreating}
                         onClick={() => setSelectedType(option.type)}
                         className={cn(
-                          "paper-box flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 transition-transform disabled:cursor-not-allowed disabled:opacity-55",
+                          "paper-box flex w-full cursor-pointer items-center justify-between px-3.5 py-2 transition-transform disabled:cursor-not-allowed disabled:opacity-55",
                           isSelected
                             ? "paper-box--lime paper-box--shadow"
                             : "paper-box--white hover:paper-box--cream",
@@ -364,31 +377,92 @@ export function NewFileModal({
             </div>
 
             {selectedType === "uml" && (
-              <div>
-                <label
-                  htmlFor="uml-subtype"
-                  className="mb-1.5 block font-mono text-xs font-bold uppercase tracking-wider text-[var(--ink)]"
-                >
-                  UML diagram type
+              <div ref={umlSubtypeRef}>
+                <label className="mb-1.5 block font-mono text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  UML Diagram Type
                 </label>
-                <div className="paper-box paper-box--white relative px-3.5 py-2">
-                  <select
-                    id="uml-subtype"
-                    className="w-full cursor-pointer appearance-none bg-transparent font-mono text-sm font-bold text-[var(--ink)] outline-none"
-                    value={umlSubtype}
-                    disabled={isCreating}
-                    onChange={(event) =>
-                      setUmlSubtype(
-                        event.target.value === "sequence"
-                          ? "sequence"
-                          : "class",
-                      )
+                <div
+                  role="radiogroup"
+                  aria-label="UML diagram type"
+                  className="grid grid-cols-2 gap-2.5"
+                  onKeyDown={(e) => {
+                    if (
+                      e.key !== "ArrowLeft" &&
+                      e.key !== "ArrowRight" &&
+                      e.key !== "ArrowUp" &&
+                      e.key !== "ArrowDown"
+                    ) {
+                      return;
                     }
-                  >
-                    <option value="class">Class Diagram</option>
-                    <option value="sequence">Sequence Diagram</option>
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 stroke-[2.4] text-[var(--ink)]" />
+                    e.preventDefault();
+                    const nextSubtype: UmlSubtype =
+                      umlSubtype === "class" ? "sequence" : "class";
+                    setUmlSubtype(nextSubtype);
+                    const targetIndex = nextSubtype === "class" ? 0 : 1;
+                    const radios =
+                      e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                        '[role="radio"]',
+                      );
+                    radios[targetIndex]?.focus();
+                  }}
+                >
+                  {(
+                    [
+                      {
+                        value: "class",
+                        label: "Class Diagram",
+                        description: "Classes, fields & relations",
+                      },
+                      {
+                        value: "sequence",
+                        label: "Sequence Diagram",
+                        description: "Lifelines & message flows",
+                      },
+                    ] as const
+                  ).map((sub) => {
+                    const isSubSelected = umlSubtype === sub.value;
+                    return (
+                      <button
+                        key={sub.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSubSelected}
+                        tabIndex={isSubSelected ? 0 : -1}
+                        disabled={isCreating}
+                        onClick={() => setUmlSubtype(sub.value)}
+                        className={cn(
+                          "paper-box flex cursor-pointer items-center justify-between px-3 py-2 text-left transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-55",
+                          isSubSelected
+                            ? "paper-box--lime paper-box--shadow"
+                            : "paper-box--white hover:paper-box--cream",
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-notebook-title text-sm leading-tight font-bold">
+                            {sub.label}
+                          </div>
+                          <div
+                            className={cn(
+                              "mt-0.5 truncate font-mono text-[10px] leading-tight",
+                              isSubSelected
+                                ? "text-[#2c2a24]"
+                                : "text-[var(--ink-mute)]",
+                            )}
+                          >
+                            {sub.description}
+                          </div>
+                        </div>
+                        <div
+                          className={cn(
+                            "ml-2 h-4 w-4 shrink-0 rounded-full border-2 border-[#111111] transition-colors",
+                            isSubSelected
+                              ? "bg-[#111111] shadow-[inset_0_0_0_2.5px_#e9ffa3]"
+                              : "bg-white",
+                          )}
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}

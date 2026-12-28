@@ -80,6 +80,28 @@ export function useArchiveProject(workspaceId: string) {
   });
 }
 
+export function useUnarchiveProject(workspaceId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (projectId: string) => projectApi.unarchive(projectId),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<Project[]>(
+        projectKeys.listByWorkspace(workspaceId),
+        (old) =>
+          old?.map((p) =>
+            p.id === updated.id ? { ...p, ...updated, archivedAt: null } : p,
+          ) ?? [],
+      );
+      queryClient.invalidateQueries({
+        queryKey: projectKeys.listByWorkspace(workspaceId),
+      });
+      queryClient.setQueryData(projectKeys.detail(updated.id), updated);
+      queryClient.invalidateQueries({ queryKey: ["canvases", updated.id] });
+    },
+  });
+}
+
 export function usePermanentlyDeleteArchivedProject(workspaceId: string) {
   const queryClient = useQueryClient();
 

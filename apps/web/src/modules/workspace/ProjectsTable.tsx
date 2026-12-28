@@ -1,12 +1,16 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { handleSpatialContainerKeyDown } from "./keyboard-navigation";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  handleActionMenuKeyDown,
+  handleSpatialContainerKeyDown,
+} from "./keyboard-navigation";
 import {
   Folder,
   MoreHorizontal,
   Edit3,
   Archive,
+  ArchiveRestore,
   Trash2,
   FolderOpen,
   Plus,
@@ -24,6 +28,7 @@ interface ProjectsTableProps {
   onSelectProject: (projectId: string) => void;
   onRenameProject?: (projectId: string, currentName: string) => void;
   onArchiveProject?: (projectId: string) => void;
+  onUnarchiveProject?: (projectId: string) => void;
   onPermanentlyDeleteProject?: (projectId: string) => Promise<void>;
   onOpenNewProjectModal?: () => void;
   isArchived?: boolean;
@@ -36,6 +41,7 @@ export function ProjectsTable({
   onSelectProject,
   onRenameProject,
   onArchiveProject,
+  onUnarchiveProject,
   onPermanentlyDeleteProject,
   onOpenNewProjectModal,
   isArchived = false,
@@ -53,6 +59,84 @@ export function ProjectsTable({
   const isOwnerOrAdmin =
     currentUserRole === "owner" || currentUserRole === "admin";
   const [activeNavIndex, setActiveNavIndex] = useState(0);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const optionTapIdRef = useRef<string | null>(null);
+
+  const focusCardItem = useCallback((projectId: string) => {
+    const card = Array.from(
+      gridRef.current?.querySelectorAll<HTMLElement>("[data-card-id]") ?? [],
+    ).find((el) => el.dataset.cardId === projectId);
+    card?.querySelector<HTMLElement>("[data-nav-item]")?.focus();
+  }, []);
+
+  const closeMenuAndRefocus = useCallback(
+    (projectId: string) => {
+      setActiveMenuId(null);
+      requestAnimationFrame(() => focusCardItem(projectId));
+    },
+    [focusCardItem],
+  );
+
+  useEffect(() => {
+    if (!activeMenuId) return;
+    const frame = requestAnimationFrame(() => {
+      menuRef.current
+        ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
+        ?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeMenuId]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Alt") {
+        if (e.repeat || e.metaKey || e.ctrlKey || e.shiftKey) {
+          optionTapIdRef.current = null;
+          return;
+        }
+        if (activeMenuId) {
+          optionTapIdRef.current = activeMenuId;
+          return;
+        }
+        const active = document.activeElement as HTMLElement | null;
+        const card = active?.closest<HTMLElement>("[data-card-id]");
+        if (card && gridRef.current?.contains(card) && card.dataset.cardId) {
+          optionTapIdRef.current = card.dataset.cardId;
+        } else {
+          optionTapIdRef.current = null;
+        }
+      } else {
+        optionTapIdRef.current = null;
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== "Alt") return;
+      const targetId = optionTapIdRef.current;
+      optionTapIdRef.current = null;
+      if (!targetId) return;
+      e.preventDefault();
+      if (activeMenuId === targetId) {
+        closeMenuAndRefocus(targetId);
+      } else {
+        setActiveMenuId(targetId);
+      }
+    };
+
+    const onBlur = () => {
+      optionTapIdRef.current = null;
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [activeMenuId, closeMenuAndRefocus]);
 
   useEffect(() => {
     if (!projectToPermanentlyDelete) return;
@@ -110,6 +194,7 @@ export function ProjectsTable({
         </RoughBox>
       ) : (
         <div
+          ref={gridRef}
           data-nav-grid="projects"
           role="grid"
           aria-label={isArchived ? "Archived projects" : "Projects"}
@@ -185,7 +270,11 @@ export function ProjectsTable({
                 key={project.id}
                 role="row"
                 data-nav-card="true"
-                className="rounded-sm has-[[data-nav-item]:focus]:outline-2 has-[[data-nav-item]:focus]:outline-offset-4 has-[[data-nav-item]:focus]:outline-[var(--ink)]"
+                data-card-id={project.id}
+                className={cn(
+                  "rounded-sm has-[[data-nav-item]:focus]:outline-2 has-[[data-nav-item]:focus]:outline-offset-4 has-[[data-nav-item]:focus]:outline-[var(--ink)]",
+                  isMenuOpen && "relative z-30",
+                )}
               >
                 <RoughBox
                   seed={11 + idx * 7}
@@ -230,6 +319,12 @@ export function ProjectsTable({
                         onFocus={() => setActiveNavIndex(navIdx)}
                         onKeyDown={(e) => {
                           if (
+                            e.key === "ContextMenu" ||
+                            (e.shiftKey && e.key === "F10")
+                          ) {
+                            e.preventDefault();
+                            setActiveMenuId(project.id);
+                          } else if (
                             (e.key === "r" ||
                               e.key === "R" ||
                               e.key === "F2") &&
@@ -266,6 +361,9 @@ export function ProjectsTable({
                       <button
                         type="button"
                         aria-label={`Project actions: ${project.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={isMenuOpen}
+                        title="Project actions (⌥)"
                         onClick={() =>
                           setActiveMenuId(isMenuOpen ? null : project.id)
                         }
@@ -280,14 +378,25 @@ export function ProjectsTable({
                             className="fixed inset-0 z-40"
                             onClick={() => setActiveMenuId(null)}
                           />
-                          <div className="paper-box paper-box--notepad paper-box--shadow absolute top-full right-0 z-50 mt-1.5 w-48 p-1.5 text-xs">
+                          <div
+                            ref={menuRef}
+                            role="menu"
+                            aria-label={`Actions for ${project.name}`}
+                            onKeyDown={(e) =>
+                              handleActionMenuKeyDown(e, () =>
+                                closeMenuAndRefocus(project.id),
+                              )
+                            }
+                            className="paper-box paper-box--notepad paper-box--shadow absolute top-full right-0 z-50 mt-1.5 w-48 p-1.5 text-xs"
+                          >
                             <button
                               type="button"
+                              role="menuitem"
                               onClick={() => {
                                 setActiveMenuId(null);
                                 onSelectProject(project.id);
                               }}
-                              className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                              className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
                             >
                               <FolderOpen className="h-3.5 w-3.5 stroke-[2]" />
                               <span>Open Project</span>
@@ -296,11 +405,12 @@ export function ProjectsTable({
                             {isOwnerOrAdmin && workspaceId && (
                               <button
                                 type="button"
+                                role="menuitem"
                                 onClick={() => {
                                   setActiveMenuId(null);
                                   setManagingProject(project);
                                 }}
-                                className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                                className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
                               >
                                 <Shield className="h-3.5 w-3.5 stroke-[2]" />
                                 <span>Manage Permissions</span>
@@ -310,11 +420,12 @@ export function ProjectsTable({
                             {isOwnerOrAdmin && onRenameProject && (
                               <button
                                 type="button"
+                                role="menuitem"
                                 onClick={() => {
                                   setActiveMenuId(null);
                                   onRenameProject(project.id, project.name);
                                 }}
-                                className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                                className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
                               >
                                 <Edit3 className="h-3.5 w-3.5 stroke-[2]" />
                                 <span>Rename Project</span>
@@ -326,14 +437,32 @@ export function ProjectsTable({
                               !project.archivedAt && (
                                 <button
                                   type="button"
+                                  role="menuitem"
                                   onClick={() => {
                                     setActiveMenuId(null);
                                     onArchiveProject(project.id);
                                   }}
-                                  className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--danger-ink)] hover:bg-[var(--danger-fill)]"
+                                  className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--danger-ink)] outline-none hover:bg-[var(--danger-fill)] focus:bg-[var(--danger-fill)]"
                                 >
                                   <Archive className="h-3.5 w-3.5 stroke-[2]" />
                                   <span>Archive Project</span>
+                                </button>
+                              )}
+
+                            {isOwnerOrAdmin &&
+                              onUnarchiveProject &&
+                              project.archivedAt && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setActiveMenuId(null);
+                                    onUnarchiveProject(project.id);
+                                  }}
+                                  className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
+                                >
+                                  <ArchiveRestore className="h-3.5 w-3.5 stroke-[2]" />
+                                  <span>Unarchive Project</span>
                                 </button>
                               )}
 
@@ -342,13 +471,14 @@ export function ProjectsTable({
                               project.archivedAt && (
                                 <button
                                   type="button"
+                                  role="menuitem"
                                   onClick={() => {
                                     setActiveMenuId(null);
                                     setProjectToPermanentlyDelete(project);
                                     setDeleteConfirmation("");
                                     setDeleteError(null);
                                   }}
-                                  className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--danger-ink)] hover:bg-[var(--danger-fill)]"
+                                  className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--danger-ink)] outline-none hover:bg-[var(--danger-fill)] focus:bg-[var(--danger-fill)]"
                                 >
                                   <Trash2 className="h-3.5 w-3.5 stroke-[2]" />
                                   <span>Delete Permanently</span>

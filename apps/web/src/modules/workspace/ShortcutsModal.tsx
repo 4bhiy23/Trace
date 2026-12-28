@@ -41,10 +41,18 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
     },
     {
       key: "N / ⌥ N",
-      description: "Create a new canvas (keeps ⌘N for new window)",
+      description: "New project (Dashboard) or new canvas (in project)",
     },
     { key: "⇧ P / ⇧ N", description: "Create a new project" },
+    {
+      key: "⇧ +",
+      description: "Invite collaborators (on Collaborators screen)",
+    },
     { key: "⌘ K", description: "Focus quick search (↓ jumps to cards)" },
+    {
+      key: "⌥",
+      description: "Open focused project or canvas actions menu",
+    },
     { key: "R", description: "Rename focused project or canvas card" },
     { key: "⌘ ⌫", description: "Delete focused canvas card" },
     {

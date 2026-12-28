@@ -140,6 +140,7 @@ export function CollaboratorsDirectory({
               <button
                 type="button"
                 aria-haspopup="dialog"
+                title="Invite people (⇧+)"
                 onClick={onOpenInvite}
                 className="paper-btn paper-btn--lime paper-btn--shadow paper-btn--fold flex h-9 shrink-0 items-center gap-2 self-start px-4 font-mono text-xs font-bold uppercase tracking-wider sm:self-center"
               >

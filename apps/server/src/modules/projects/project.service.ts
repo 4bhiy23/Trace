@@ -127,6 +127,38 @@ export async function archiveProject(
 }
 
 /**
+ * Restores an archived project to active status and writes an audit entry atomically.
+ * Callers must authorize access and supply the project's workspace; missing or active projects raise 404.
+ */
+export async function unarchiveProject(
+  projectId: string,
+  workspaceId: string,
+  actorId: string,
+  access: ProjectAccess,
+) {
+  return db.transaction(async (transaction) => {
+    const [unarchived] = await transaction
+      .update(project)
+      .set({ archivedAt: null })
+      .where(
+        and(
+          eq(project.id, projectId),
+          eq(project.workspaceId, workspaceId),
+          isNotNull(project.archivedAt),
+        ),
+      )
+      .returning();
+    if (!unarchived) {
+      throw new HttpError(404, "NOT_FOUND", "Archived project not found");
+    }
+    await transaction
+      .insert(workspaceAudit)
+      .values(audit(workspaceId, actorId, "project.unarchived", projectId));
+    return { ...unarchived, access };
+  });
+}
+
+/**
  * Permanently deletes an archived project. The owner check is repeated here so this
  * destructive operation remains protected if it is called outside the route layer.
  */

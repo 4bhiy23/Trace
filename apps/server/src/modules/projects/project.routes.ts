@@ -25,6 +25,7 @@ import {
   permanentlyDeleteArchivedProject,
   listProjects,
   removeProjectEditor,
+  unarchiveProject,
   updateProject,
 } from "./project.service";
 
@@ -106,6 +107,23 @@ export function registerProjectRoutes(app: Express) {
         getCurrentUser(response).id,
       );
       response.status(204).send();
+    },
+  );
+
+  app.post(
+    apiPaths.projectUnarchive,
+    requireAuth,
+    requireProjectAccess("manage"),
+    async (_request, response) => {
+      const project = getProjectContext(response);
+      response.json(
+        await unarchiveProject(
+          project.id,
+          project.workspaceId,
+          getCurrentUser(response).id,
+          project.access,
+        ),
+      );
     },
   );
 

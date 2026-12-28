@@ -362,6 +362,20 @@ const openApiDocument = {
         },
       },
     },
+    [openApiPath(apiPaths.projectUnarchive)]: {
+      parameters: [{ $ref: "#/components/parameters/ProjectId" }],
+      post: {
+        tags: ["Projects"],
+        summary: "Unarchive a project",
+        description:
+          "Workspace owner or admin. Restores an archived project to active status.",
+        security: [{ cookieAuth: [] }],
+        responses: {
+          "200": jsonResponse("Project unarchived", "Project"),
+          ...securedErrors,
+        },
+      },
+    },
     [openApiPath(apiPaths.projectEditors)]: {
       parameters: [{ $ref: "#/components/parameters/ProjectId" }],
       get: {

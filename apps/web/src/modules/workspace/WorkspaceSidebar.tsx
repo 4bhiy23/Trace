@@ -8,7 +8,6 @@ import {
   Plus,
   ChevronDown,
   LogOut,
-  Send,
   Layers,
   Users,
   User,
@@ -28,7 +27,6 @@ interface WorkspaceSidebarProps {
   onSelectView: (view: string) => void;
   projects: WorkspaceProject[];
   onOpenNewProjectModal?: () => void;
-  onOpenNewFileModal?: () => void;
   workspaces: WorkspaceItem[];
   activeWorkspaceId: string;
   onSelectWorkspace: (workspaceId: string) => void;
@@ -44,7 +42,6 @@ export function WorkspaceSidebar({
   onSelectView,
   projects,
   onOpenNewProjectModal,
-  onOpenNewFileModal,
   workspaces,
   activeWorkspaceId,
   onSelectWorkspace,
@@ -535,7 +532,7 @@ export function WorkspaceSidebar({
         </div>
       </nav>
 
-      {/* HAND-DRAWN DIVIDER + NEW CANVAS + USER PROFILE */}
+      {/* HAND-DRAWN DIVIDER + USER PROFILE */}
       <div className="shrink-0 space-y-3 px-3.5 pt-1 pb-4">
         <div className="w-full px-0.5 py-1">
           <svg
@@ -555,17 +552,6 @@ export function WorkspaceSidebar({
             />
           </svg>
         </div>
-
-        {onOpenNewFileModal && (
-          <button
-            type="button"
-            onClick={onOpenNewFileModal}
-            className="paper-btn paper-btn--lime paper-btn--shadow paper-btn--fold flex h-12 w-full items-center justify-center gap-2.5 font-mono text-xs font-bold uppercase tracking-wider"
-          >
-            <Send className="h-4 w-4 stroke-[2.6]" />
-            <span>NEW CANVAS</span>
-          </button>
-        )}
 
         {user && (
           <div className="paper-box paper-box--white paper-box--shadow flex cursor-default items-center justify-between p-2.5">

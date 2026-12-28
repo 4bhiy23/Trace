@@ -206,7 +206,8 @@ export function handleSpatialContainerKeyDown(
   if (
     rawTarget.matches(
       ':read-write, input, textarea, select, [role="slider"], [role="textbox"]',
-    )
+    ) ||
+    rawTarget.closest('[role="menu"]')
   ) {
     return;
   }
@@ -257,4 +258,57 @@ export function handleSpatialContainerKeyDown(
     block: "nearest",
     inline: "nearest",
   });
+}
+
+/**
+ * Handles keyboard navigation inside an open card action menu (`role="menu"`).
+ * Cycles focus across `[role="menuitem"]` buttons with ArrowUp/ArrowDown, jumps
+ * with Home/End, and closes on Escape or Tab.
+ */
+export function handleActionMenuKeyDown(
+  event: React.KeyboardEvent<HTMLElement>,
+  onClose: () => void,
+) {
+  if (
+    event.key !== "ArrowDown" &&
+    event.key !== "ArrowUp" &&
+    event.key !== "Home" &&
+    event.key !== "End" &&
+    event.key !== "Escape" &&
+    event.key !== "Tab"
+  ) {
+    return;
+  }
+
+  event.stopPropagation();
+
+  if (event.key === "Escape" || event.key === "Tab") {
+    event.preventDefault();
+    onClose();
+    return;
+  }
+
+  const items = Array.from(
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ).filter((el) => !el.hasAttribute("disabled"));
+  if (items.length === 0) return;
+
+  event.preventDefault();
+  const currentIndex = items.indexOf(event.target as HTMLElement);
+  let nextIndex = 0;
+
+  if (event.key === "ArrowDown") {
+    nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % items.length;
+  } else if (event.key === "ArrowUp") {
+    nextIndex =
+      currentIndex === -1
+        ? items.length - 1
+        : (currentIndex - 1 + items.length) % items.length;
+  } else if (event.key === "Home") {
+    nextIndex = 0;
+  } else if (event.key === "End") {
+    nextIndex = items.length - 1;
+  }
+
+  items[nextIndex]?.focus();
 }

@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   HelpCircle,
   ArrowLeft,
+  ArchiveRestore,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -50,6 +51,7 @@ import { projectQueries } from "@/features/projects/queries/project.options";
 import {
   useUpdateProject,
   useArchiveProject,
+  useUnarchiveProject,
   usePermanentlyDeleteArchivedProject,
 } from "@/features/projects/queries/project.mutations";
 import {
@@ -223,6 +225,7 @@ export function WorkspaceView() {
 
   const updateProjectMutation = useUpdateProject(effectiveWorkspaceId);
   const archiveProjectMutation = useArchiveProject(effectiveWorkspaceId);
+  const unarchiveProjectMutation = useUnarchiveProject(effectiveWorkspaceId);
   const permanentlyDeleteProjectMutation =
     usePermanentlyDeleteArchivedProject(effectiveWorkspaceId);
 
@@ -371,6 +374,9 @@ export function WorkspaceView() {
   }, [pathname, sectionParam, projectSlugParam, allProjects]);
 
   const isOwnerOrAdmin = canWorkspace(workspaceRole, "project:manage");
+  const canInviteMembers = Boolean(
+    effectiveWorkspaceId && canWorkspace(workspaceRole, "member:invite"),
+  );
 
   // Active chosen project
   const selectedProject = useMemo(() => {
@@ -497,12 +503,27 @@ export function WorkspaceView() {
 
       if (isEditableEventTarget(e)) return;
 
-      // Never intercept ⌘N / Ctrl+N (new browser window); allow ⌥N or plain C / N
-      if (!hasOpenModal && matchesOptionShortcut(e, "KeyN")) {
-        if (editableProjects.length) {
-          e.preventDefault();
-          setIsNewFileModalOpen(true);
+      const triggerNewShortcut = () => {
+        if (selectedProject) {
+          if (canCreateInProject) {
+            e.preventDefault();
+            setIsNewFileModalOpen(true);
+          }
+        } else if (
+          currentView === "dashboard" ||
+          currentView === "all" ||
+          currentView === "project"
+        ) {
+          if (isOwnerOrAdmin) {
+            e.preventDefault();
+            setIsCreateProjectModalOpen(true);
+          }
         }
+      };
+
+      // Never intercept ⌘N / Ctrl+N (new browser window); allow ⌥N or plain N
+      if (!hasOpenModal && matchesOptionShortcut(e, "KeyN")) {
+        triggerNewShortcut();
         return;
       }
 
@@ -518,6 +539,7 @@ export function WorkspaceView() {
       }
 
       if (hasOpenModal) return;
+      if (document.activeElement?.closest('[role="menu"]')) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       // Pressing any arrow key when focus is not yet inside an interactive widget jumps directly onto the cards grid
@@ -560,10 +582,7 @@ export function WorkspaceView() {
         e.preventDefault();
         handleSelectView("project");
       } else if (!e.shiftKey && (e.key === "n" || e.key === "N")) {
-        if (editableProjects.length) {
-          e.preventDefault();
-          setIsNewFileModalOpen(true);
-        }
+        triggerNewShortcut();
       } else if (
         e.shiftKey &&
         (e.key === "p" || e.key === "P" || e.key === "n" || e.key === "N")
@@ -572,6 +591,14 @@ export function WorkspaceView() {
           e.preventDefault();
           setIsCreateProjectModalOpen(true);
         }
+      } else if (
+        currentView === "collaborators" &&
+        canInviteMembers &&
+        e.shiftKey &&
+        (e.key === "+" || e.code === "Equal" || e.code === "NumpadAdd")
+      ) {
+        e.preventDefault();
+        setIsInviteModalOpen(true);
       } else if (!e.shiftKey && e.key === "1") {
         e.preventDefault();
         setCurrentTab("all");
@@ -592,7 +619,9 @@ export function WorkspaceView() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
-    editableProjects.length,
+    canCreateInProject,
+    canInviteMembers,
+    currentView,
     handleSelectView,
     hasOpenModal,
     isOwnerOrAdmin,
@@ -730,6 +759,18 @@ export function WorkspaceView() {
     }
   };
 
+  const handleUnarchiveProject = async (projectId: string) => {
+    const proj = allProjects.find((p) => p.id === projectId);
+    try {
+      await unarchiveProjectMutation.mutateAsync(projectId);
+      showToast(`Unarchived project "${proj?.name || ""}"`);
+    } catch (err: unknown) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to unarchive project",
+      );
+    }
+  };
+
   const handlePermanentlyDeleteProject = async (projectId: string) => {
     const proj = allProjects.find((p) => p.id === projectId);
     try {
@@ -766,11 +807,6 @@ export function WorkspaceView() {
         onOpenNewProjectModal={
           isOwnerOrAdmin ? () => setIsCreateProjectModalOpen(true) : undefined
         }
-        onOpenNewFileModal={
-          editableProjects.length
-            ? () => setIsNewFileModalOpen(true)
-            : undefined
-        }
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
         onSelectWorkspace={handleSelectWorkspace}
@@ -805,11 +841,7 @@ export function WorkspaceView() {
                 workspaceRole={activeWorkspace?.role}
                 isDefaultWorkspace={activeWorkspace?.isDefault}
                 onOpenInvite={
-                  effectiveWorkspaceId &&
-                  canWorkspace(
-                    activeWorkspace?.role ?? "member",
-                    "member:invite",
-                  )
+                  canInviteMembers
                     ? () => setIsInviteModalOpen(true)
                     : undefined
                 }
@@ -874,6 +906,19 @@ export function WorkspaceView() {
                             >
                               <Pencil aria-hidden="true" />
                               Rename
+                            </Button>
+                          )}
+                          {isOwnerOrAdmin && selectedProject.archivedAt && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={unarchiveProjectMutation.isPending}
+                              onClick={() =>
+                                void handleUnarchiveProject(selectedProject.id)
+                              }
+                            >
+                              <ArchiveRestore aria-hidden="true" />
+                              Unarchive
                             </Button>
                           )}
                           {isOwnerOrAdmin && !selectedProject.archivedAt && (
@@ -1064,6 +1109,9 @@ export function WorkspaceView() {
                     }
                     onArchiveProject={
                       isOwnerOrAdmin ? handleArchiveProject : undefined
+                    }
+                    onUnarchiveProject={
+                      isOwnerOrAdmin ? handleUnarchiveProject : undefined
                     }
                     onPermanentlyDeleteProject={
                       activeWorkspace?.role === "owner"

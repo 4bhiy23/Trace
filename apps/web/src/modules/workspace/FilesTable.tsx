@@ -1,9 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowUpRight, FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  FileText,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import {
   canvasRenameSchema,
   type CanvasSummary,
@@ -21,7 +29,10 @@ import { canvasApi, canvasHref } from "@/modules/canvas/canvas-api";
 import type { SortField, SortDirection } from "./types";
 import { RoughBox } from "./RoughBox";
 import { cn } from "@/lib/utils";
-import { handleSpatialContainerKeyDown } from "./keyboard-navigation";
+import {
+  handleActionMenuKeyDown,
+  handleSpatialContainerKeyDown,
+} from "./keyboard-navigation";
 
 interface FilesTableProps {
   files: CanvasSummary[];
@@ -249,7 +260,8 @@ export function FilesTable({
   onRenameCanvas,
   onCanvasDeleted,
 }: FilesTableProps) {
-  const hasCanvasActions = Boolean(onRenameCanvas || onCanvasDeleted);
+  const router = useRouter();
+  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const [canvasToDelete, setCanvasToDelete] = useState<CanvasSummary | null>(
     null,
   );
@@ -264,6 +276,88 @@ export function FilesTable({
   const renameInputRef = useRef<HTMLInputElement>(null);
   const ignoreBlurRef = useRef(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const optionTapIdRef = useRef<string | null>(null);
+
+  const focusCardItem = useCallback((fileId: string) => {
+    const card = Array.from(
+      gridRef.current?.querySelectorAll<HTMLElement>("[data-card-id]") ?? [],
+    ).find((el) => el.dataset.cardId === fileId);
+    card?.querySelector<HTMLElement>("[data-nav-item]")?.focus();
+  }, []);
+
+  const closeMenuAndRefocus = useCallback(
+    (fileId: string) => {
+      setActiveMenuId(null);
+      requestAnimationFrame(() => focusCardItem(fileId));
+    },
+    [focusCardItem],
+  );
+
+  useEffect(() => {
+    if (!activeMenuId) return;
+    const frame = requestAnimationFrame(() => {
+      menuRef.current
+        ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
+        ?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeMenuId]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (editingId) {
+        optionTapIdRef.current = null;
+        return;
+      }
+      if (e.key === "Alt") {
+        if (e.repeat || e.metaKey || e.ctrlKey || e.shiftKey) {
+          optionTapIdRef.current = null;
+          return;
+        }
+        if (activeMenuId) {
+          optionTapIdRef.current = activeMenuId;
+          return;
+        }
+        const active = document.activeElement as HTMLElement | null;
+        const card = active?.closest<HTMLElement>("[data-card-id]");
+        if (card && gridRef.current?.contains(card) && card.dataset.cardId) {
+          optionTapIdRef.current = card.dataset.cardId;
+        } else {
+          optionTapIdRef.current = null;
+        }
+      } else {
+        optionTapIdRef.current = null;
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== "Alt") return;
+      const targetId = optionTapIdRef.current;
+      optionTapIdRef.current = null;
+      if (!targetId) return;
+      e.preventDefault();
+      if (activeMenuId === targetId) {
+        closeMenuAndRefocus(targetId);
+      } else {
+        setActiveMenuId(targetId);
+      }
+    };
+
+    const onBlur = () => {
+      optionTapIdRef.current = null;
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [activeMenuId, closeMenuAndRefocus, editingId]);
 
   useEffect(() => {
     if (!editingId) return;
@@ -340,6 +434,7 @@ export function FilesTable({
         </RoughBox>
       ) : (
         <div
+          ref={gridRef}
           data-nav-grid="canvases"
           role="grid"
           aria-label="Canvases"
@@ -422,6 +517,7 @@ export function FilesTable({
 
           {files.map((file, idx) => {
             const navIdx = (canCreate ? 1 : 0) + idx;
+            const isMenuOpen = activeMenuId === file.id;
             const editedDate = new Date(file.updatedAt).toLocaleDateString(
               "en-GB",
             );
@@ -434,7 +530,11 @@ export function FilesTable({
                 key={file.id}
                 role="row"
                 data-nav-card="true"
-                className="rounded-sm has-[[data-nav-item]:focus]:outline-2 has-[[data-nav-item]:focus]:outline-offset-4 has-[[data-nav-item]:focus]:outline-[var(--ink)]"
+                data-card-id={file.id}
+                className={cn(
+                  "rounded-sm has-[[data-nav-item]:focus]:outline-2 has-[[data-nav-item]:focus]:outline-offset-4 has-[[data-nav-item]:focus]:outline-[var(--ink)]",
+                  isMenuOpen && "relative z-30",
+                )}
               >
                 <RoughBox
                   seed={11 + idx * 7}
@@ -444,7 +544,10 @@ export function FilesTable({
                   tape="none"
                   ruled={false}
                   shadow="drop-shadow(3px 4px 0 rgba(21,20,15,0.14))"
-                  className="group h-full transition-transform duration-150 hover:-translate-y-0.5"
+                  className={cn(
+                    "group h-full transition-transform duration-150 hover:-translate-y-0.5",
+                    isMenuOpen && "z-30",
+                  )}
                   bodyClassName="flex h-full flex-col justify-between p-3.5"
                 >
                   <div role="gridcell">
@@ -504,6 +607,12 @@ export function FilesTable({
                           onFocus={() => setActiveNavIndex(navIdx)}
                           onKeyDown={(e) => {
                             if (
+                              e.key === "ContextMenu" ||
+                              (e.shiftKey && e.key === "F10")
+                            ) {
+                              e.preventDefault();
+                              setActiveMenuId(file.id);
+                            } else if (
                               (e.key === "r" ||
                                 e.key === "R" ||
                                 e.key === "F2") &&
@@ -547,55 +656,92 @@ export function FilesTable({
                       Edited {editedDate}
                     </span>
 
-                    {hasCanvasActions ? (
-                      <div className="relative z-20 flex shrink-0 items-center gap-1">
-                        {onRenameCanvas && (
-                          <button
-                            type="button"
-                            aria-label={`Rename canvas: ${file.name}`}
-                            title="Rename canvas"
-                            onMouseDown={(e) => {
-                              if (editingId === file.id) e.preventDefault();
-                            }}
-                            onClick={() => {
-                              if (editingId === file.id) {
-                                renameInputRef.current?.focus();
-                              } else {
-                                startEditing(file);
-                              }
-                            }}
-                            className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)]"
+                    <div className="relative z-20 shrink-0">
+                      <button
+                        type="button"
+                        aria-label={`Canvas actions: ${file.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={isMenuOpen}
+                        title="Canvas actions (⌥)"
+                        onClick={() =>
+                          setActiveMenuId(isMenuOpen ? null : file.id)
+                        }
+                        className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)]"
+                      >
+                        <MoreHorizontal className="h-4 w-4 stroke-[2.2]" />
+                      </button>
+
+                      {isMenuOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-40"
+                            onClick={() => setActiveMenuId(null)}
+                          />
+                          <div
+                            ref={menuRef}
+                            role="menu"
+                            aria-label={`Actions for ${file.name}`}
+                            onKeyDown={(e) =>
+                              handleActionMenuKeyDown(e, () =>
+                                closeMenuAndRefocus(file.id),
+                              )
+                            }
+                            className="paper-box paper-box--notepad paper-box--shadow absolute top-full right-0 z-50 mt-1.5 w-44 p-1.5 text-xs"
                           >
-                            <Pencil
-                              aria-hidden="true"
-                              className="h-3.5 w-3.5"
-                            />
-                          </button>
-                        )}
-                        {onCanvasDeleted && (
-                          <button
-                            type="button"
-                            aria-label={`Delete canvas: ${file.name}`}
-                            title="Delete canvas"
-                            onClick={() => {
-                              deletion.reset();
-                              setCanvasToDelete(file);
-                            }}
-                            className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--danger-ink)]"
-                          >
-                            <Trash2
-                              aria-hidden="true"
-                              className="h-3.5 w-3.5"
-                            />
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      <ArrowUpRight
-                        aria-hidden="true"
-                        className="h-3.5 w-3.5 shrink-0 text-[var(--ink-mute)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ink)]"
-                      />
-                    )}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setActiveMenuId(null);
+                                router.push(canvasHref(file.id));
+                              }}
+                              className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
+                            >
+                              <ArrowUpRight className="h-3.5 w-3.5 stroke-[2]" />
+                              <span>Open Canvas</span>
+                            </button>
+
+                            {onRenameCanvas && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onMouseDown={(e) => {
+                                  if (editingId === file.id) e.preventDefault();
+                                }}
+                                onClick={() => {
+                                  setActiveMenuId(null);
+                                  if (editingId === file.id) {
+                                    renameInputRef.current?.focus();
+                                  } else {
+                                    startEditing(file);
+                                  }
+                                }}
+                                className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
+                              >
+                                <Pencil className="h-3.5 w-3.5 stroke-[2]" />
+                                <span>Rename Canvas</span>
+                              </button>
+                            )}
+
+                            {onCanvasDeleted && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setActiveMenuId(null);
+                                  deletion.reset();
+                                  setCanvasToDelete(file);
+                                }}
+                                className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--danger-ink)] outline-none hover:bg-[var(--danger-fill)] focus:bg-[var(--danger-fill)]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5 stroke-[2]" />
+                                <span>Delete Canvas</span>
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </RoughBox>
               </div>

@@ -47,6 +47,14 @@ export const projectApi = {
       method: "DELETE",
     }),
 
+  /**
+   * Restores an archived project to active status.
+   */
+  unarchive: (projectId: string) =>
+    apiClient<Project>(apiRoutes.projectUnarchive(projectId), {
+      method: "POST",
+    }),
+
   /** Permanently deletes an already archived project. */
   permanentlyDelete: (projectId: string) =>
     apiClient<void>(apiRoutes.projectPermanentDelete(projectId), {

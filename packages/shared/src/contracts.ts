@@ -220,6 +220,7 @@ export const apiPaths = {
   inviteAccept: "/api/workspace-invites/:token/accept",
   workspaceProjects: "/api/workspaces/:workspaceId/projects",
   project: "/api/projects/:projectId",
+  projectUnarchive: "/api/projects/:projectId/unarchive",
   projectPermanentDelete: "/api/projects/:projectId/permanent",
   projectEditors: "/api/projects/:projectId/editors",
   projectEditor: "/api/projects/:projectId/editors/:userId",
@@ -263,6 +264,9 @@ export const apiRoutes = {
   workspaceProjects: (workspaceId: string) =>
     `/api/workspaces/${workspaceId}/projects`,
   project: (projectId: string) => `/api/projects/${projectId}`,
+  /** Builds the path for unarchiving an archived project. */
+  projectUnarchive: (projectId: string) =>
+    `/api/projects/${projectId}/unarchive`,
   /** Builds the path for permanently deleting an archived project. */
   projectPermanentDelete: (projectId: string) =>
     `/api/projects/${projectId}/permanent`,
