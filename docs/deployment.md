@@ -19,7 +19,7 @@ Push to main
        ├─ 3. build-and-push: builds ./Dockerfile -> pushes to ghcr.io/<owner>/trace-server
        └─ 4. deploy-vps: syncs compose.prod.yaml + .env from GitHub Secrets,
                          pulls image on VPS, runs docker compose up -d,
-                         verifies http://127.0.0.1:8085/api/health
+                         verifies http://127.0.0.1:8085/health
 ```
 
 - On **Pull Requests to `main`**: runs `quality`, `test-server`, and verifies `./Dockerfile` builds cleanly (without pushing or deploying).
@@ -151,6 +151,6 @@ Follow this order to switch cleanly from Render + Render Postgres to the VPS:
 4. **Update Vercel Frontend**:
    - Set `NEXT_PUBLIC_API_URL=https://api.yourdomain.com` in Vercel Project Settings and redeploy.
 5. **Verify**:
-   - `curl https://api.yourdomain.com/api/health` returns `{"status":"ok", ...}`.
-   - Sign in via Kael OIDC, open a canvas, and confirm live Yjs collaboration (`wss://api.yourdomain.com/api/canvases/collaboration`) connects.
+   - `curl https://api.yourdomain.com/health` returns `{"status":"ok", ...}`.
+   - Sign in via Kael OIDC, open a canvas, and confirm live Yjs collaboration (`wss://api.yourdomain.com/api/collaboration`) connects.
 6. **Retire Render**: Once verified, suspend/delete the old Render service and database.
