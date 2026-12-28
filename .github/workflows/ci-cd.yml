@@ -193,12 +193,11 @@ jobs:
             printf 'SESSION_TTL_DAYS=%s\n' "$SESSION_TTL_DAYS"
             printf 'API_URL=%s\n' "$API_URL"
             printf 'WEB_URL=%s\n' "$WEB_URL"
-            [ -n "$COOKIE_DOMAIN" ] && printf 'COOKIE_DOMAIN=%s\n' "$COOKIE_DOMAIN"
-            [ -n "$KAEL_ISSUER_URL" ] && printf 'KAEL_ISSUER_URL=%s\n' "$KAEL_ISSUER_URL"
-            [ -n "$KAEL_CLIENT_ID" ] && printf 'KAEL_CLIENT_ID=%s\n' "$KAEL_CLIENT_ID"
-            [ -n "$KAEL_CLIENT_SECRET" ] && printf 'KAEL_CLIENT_SECRET=%s\n' "$KAEL_CLIENT_SECRET"
-            [ -n "$RESEND_API_KEY" ] && printf 'RESEND_API_KEY=%s\n' "$RESEND_API_KEY"
-            [ -n "$RESEND_FROM_EMAIL" ] && printf 'RESEND_FROM_EMAIL=%s\n' "$RESEND_FROM_EMAIL"
+            for key in COOKIE_DOMAIN KAEL_ISSUER_URL KAEL_CLIENT_ID KAEL_CLIENT_SECRET RESEND_API_KEY RESEND_FROM_EMAIL; do
+              if [ -n "${!key}" ]; then
+                printf '%s=%s\n' "$key" "${!key}"
+              fi
+            done
           } > .env.prod
 
       - name: Upload compose file and .env to VPS
