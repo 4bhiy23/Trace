@@ -21,7 +21,7 @@ import { canvas } from "../../db/schema";
 import { findProjectMembership } from "../../shared/auth/require-workspace-access";
 import { HttpError } from "../../shared/http/errors";
 import { logger } from "../../shared/logger";
-import { auth } from "../auth/auth";
+import { getSessionFromHeaders } from "../auth/session";
 
 type Session = {
   userId: string;
@@ -115,10 +115,7 @@ function getParticipant(
 }
 
 async function getRoomAccess(headers: Headers, projectId: string) {
-  const session = await auth.api.getSession({
-    headers,
-    query: { disableRefresh: true },
-  });
+  const session = await getSessionFromHeaders(headers);
   if (!session) return;
   const project = await findProjectMembership(session.user.id, projectId);
   if (!project) return;
@@ -259,7 +256,7 @@ export function createCollaborationServer(handleRequest: RequestListener) {
   let checkingAccess = false;
   const origins = new Set([
     new URL(env.WEB_URL).origin,
-    new URL(env.BETTER_AUTH_URL).origin,
+    new URL(env.API_URL).origin,
   ]);
 
   return new Server<Session>({

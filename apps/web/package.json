@@ -28,7 +28,6 @@
     "@visimer/core": "^1.2.0",
     "@visimer/dom": "^1.2.0",
     "@xyflow/react": "^13.0.3",
-    "better-auth": "^1.7.6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.4.0",

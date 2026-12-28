@@ -1,4 +1,3 @@
-import { openAPI } from "better-auth/plugins";
 import {
   apiPaths,
   canvasTypeSchema,
@@ -9,7 +8,7 @@ import {
   workspaceRoleSchema,
 } from "@trace/shared";
 import { env } from "../../config/env";
-import { auth } from "../auth/auth";
+import { SESSION_COOKIE_NAME } from "../auth/session";
 
 const openApiPath = (path: string) => path.replace(/:([^/]+)/g, "{$1}");
 /**
@@ -65,7 +64,7 @@ const openApiDocument = {
     version: "0.2.0",
     description: "API for Trace collaborative engineering workspaces.",
   },
-  servers: [{ url: env.BETTER_AUTH_URL }],
+  servers: [{ url: env.API_URL }],
   tags: [
     { name: "Operations" },
     { name: "Authentication" },
@@ -810,50 +809,183 @@ const openApiDocument = {
   },
 } as const;
 
-// Use the schema generator without mounting a second documentation route.
-const { generateOpenAPISchema } = openAPI().endpoints;
-
 export async function getOpenApiDocument() {
-  const context = await auth.$context;
-  const authDocument = await generateOpenAPISchema({ context });
-  const authOperations = [
-    [
-      apiPaths.authSignUpEmail,
-      auth.api.signUpEmail.path,
-      "post",
-      "Create an account and its default workspace",
-    ],
-    [
-      apiPaths.authSignInEmail,
-      auth.api.signInEmail.path,
-      "post",
-      "Sign in with email and password",
-    ],
-    [
-      apiPaths.authGetSession,
-      auth.api.getSession.path,
-      "get",
-      "Get the current session",
-    ],
-    [apiPaths.authSignOut, auth.api.signOut.path, "post", "Sign out"],
-  ] as const;
-  const authPaths = Object.fromEntries(
-    authOperations.map(([path, authPath, method, summary]) => [
-      path,
-      {
-        [method]: {
-          ...authDocument.paths[authPath][method],
-          tags: ["Authentication"],
-          summary,
-          security:
-            path === apiPaths.authGetSession || path === apiPaths.authSignOut
-              ? [{}, { cookieAuth: [] }]
-              : [],
+  const authPaths = {
+    [apiPaths.authProviders]: {
+      get: {
+        tags: ["Authentication"],
+        summary: "Check Kael OIDC configuration status",
+        security: [],
+        responses: {
+          "200": jsonResponse(
+            "Authentication provider status",
+            "AuthProviders",
+          ),
         },
       },
-    ]),
-  );
-  const { User, Session } = authDocument.components.schemas;
+    },
+    [apiPaths.authLogin]: {
+      get: {
+        tags: ["Authentication"],
+        summary: "Start Kael OIDC login flow",
+        security: [],
+        parameters: [
+          {
+            name: "callbackUrl",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "302": {
+            description: "Redirect to Kael OIDC authorization endpoint",
+          },
+        },
+      },
+    },
+    [apiPaths.authCallback]: {
+      get: {
+        tags: ["Authentication"],
+        summary: "Complete Kael OIDC login callback",
+        security: [],
+        parameters: [
+          {
+            name: "code",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+          },
+          {
+            name: "state",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+          },
+          {
+            name: "error",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "302": {
+            description: "Redirect back to Trace web app with session cookie",
+          },
+        },
+      },
+    },
+    [apiPaths.authGetSession]: {
+      get: {
+        tags: ["Authentication"],
+        summary: "Get the current session",
+        security: [{}, { cookieAuth: [] }],
+        responses: {
+          "200": {
+            description: "Current session or null when signed out",
+            content: {
+              "application/json": {
+                schema: {
+                  anyOf: [
+                    {
+                      type: "object",
+                      required: ["user", "session"],
+                      properties: {
+                        user: ref("User"),
+                        session: ref("Session"),
+                      },
+                    },
+                    { type: "null" },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    [apiPaths.authSignOut]: {
+      post: {
+        tags: ["Authentication"],
+        summary: "Sign out and clear the current session",
+        security: [{}, { cookieAuth: [] }],
+        responses: {
+          "200": {
+            description: "Session cleared",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: {
+                    ok: { type: "boolean" },
+                    logoutUrl: { type: ["string", "null"] },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    [apiPaths.authBackchannelLogout]: {
+      post: {
+        tags: ["Authentication"],
+        summary: "Receive OIDC back-channel logout notification from Kael",
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            "application/x-www-form-urlencoded": {
+              schema: {
+                type: "object",
+                required: ["logout_token"],
+                properties: {
+                  logout_token: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Sessions revoked" },
+          "400": errorResponse,
+          "401": errorResponse,
+        },
+      },
+    },
+  };
+
+  const authSchemas = {
+    AuthProviders: {
+      type: "object",
+      required: ["kael"],
+      properties: {
+        kael: { type: "boolean" },
+      },
+    },
+    User: {
+      type: "object",
+      required: ["id", "name", "email", "emailVerified", "image"],
+      properties: {
+        id: { type: "string" },
+        name: { type: "string" },
+        email: { type: "string", format: "email" },
+        emailVerified: { type: "boolean" },
+        image: { type: ["string", "null"] },
+      },
+    },
+    Session: {
+      type: "object",
+      required: ["id", "userId", "expiresAt"],
+      properties: {
+        id: { type: "string" },
+        userId: { type: "string" },
+        expiresAt: { type: "string", format: "date-time" },
+      },
+    },
+  };
 
   return {
     ...openApiDocument,
@@ -861,15 +993,14 @@ export async function getOpenApiDocument() {
     components: {
       ...openApiDocument.components,
       schemas: {
-        User,
-        Session,
+        ...authSchemas,
         ...openApiDocument.components.schemas,
       },
       securitySchemes: {
         cookieAuth: {
           type: "apiKey",
           in: "cookie",
-          name: context.authCookies.sessionToken.name,
+          name: SESSION_COOKIE_NAME,
         },
       },
     },

@@ -128,12 +128,14 @@ export function AuthGuard({
   }, [waiting, user, canRecover, stored, router, pathname]);
 
   const handleSignOut = async () => {
+    let nextUrl = "/login";
     try {
-      await signOutWithOfflineCleanup(user?.id);
+      const logoutUrl = await signOutWithOfflineCleanup(user?.id);
+      if (logoutUrl) nextUrl = logoutUrl;
     } catch (e) {
       console.error("Sign out error", e);
     } finally {
-      window.location.href = "/login";
+      window.location.href = nextUrl;
     }
   };
 

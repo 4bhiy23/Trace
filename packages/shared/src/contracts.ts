@@ -200,15 +200,45 @@ export type CanvasVersion = {
   createdAt: string;
 };
 
+export const authProvidersResponseSchema = z.object({
+  kael: z.boolean(),
+});
+export type AuthProvidersResponse = z.infer<typeof authProvidersResponseSchema>;
+
+export const authUserSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string().email(),
+  emailVerified: z.boolean(),
+  image: z.string().nullable(),
+});
+export type AuthUserDto = z.infer<typeof authUserSchema>;
+
+export const authSessionSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  expiresAt: z.string(),
+});
+export type AuthSessionDto = z.infer<typeof authSessionSchema>;
+
+export const authSessionResponseSchema = z
+  .object({
+    user: authUserSchema,
+    session: authSessionSchema,
+  })
+  .nullable();
+export type AuthSessionResponse = z.infer<typeof authSessionResponseSchema>;
+
 export const apiPaths = {
   health: "/health",
   openApi: "/api/openapi.json",
   docs: "/api/docs",
-  authHandler: "/api/auth/*splat",
-  authSignUpEmail: "/api/auth/sign-up/email",
-  authSignInEmail: "/api/auth/sign-in/email",
+  authProviders: "/api/auth/providers",
+  authLogin: "/api/auth/login",
+  authCallback: "/api/auth/callback",
   authGetSession: "/api/auth/get-session",
   authSignOut: "/api/auth/sign-out",
+  authBackchannelLogout: "/api/auth/backchannel-logout",
   workspaces: "/api/workspaces",
   workspace: "/api/workspaces/:workspaceId",
   workspaceMembers: "/api/workspaces/:workspaceId/members",
@@ -236,6 +266,12 @@ export const apiRoutes = {
   health: apiPaths.health,
   openApi: apiPaths.openApi,
   docs: apiPaths.docs,
+  authProviders: apiPaths.authProviders,
+  authLogin: apiPaths.authLogin,
+  authCallback: apiPaths.authCallback,
+  authGetSession: apiPaths.authGetSession,
+  authSignOut: apiPaths.authSignOut,
+  authBackchannelLogout: apiPaths.authBackchannelLogout,
   workspaces: apiPaths.workspaces,
   /** Builds the API path for a workspace. */
   workspace: (workspaceId: string) => `/api/workspaces/${workspaceId}`,

@@ -46,8 +46,8 @@ export const canvasApi = {
 
 export function canvasSocketUrl() {
   const base =
-    process.env.NEXT_PUBLIC_BETTER_AUTH_URL ??
     process.env.NEXT_PUBLIC_API_URL ??
+    process.env.NEXT_PUBLIC_BETTER_AUTH_URL ??
     "http://localhost:4000";
   const url = new URL(apiRoutes.canvasCollaboration, base);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";

@@ -6,11 +6,12 @@ process.env.NODE_ENV = "test";
 process.env.RESEND_API_KEY ??= "test-key";
 process.env.RESEND_FROM_EMAIL ??= "noreply@example.com";
 process.env.DATABASE_URL ??= "postgres://trace:trace@localhost:55432/trace";
-process.env.BETTER_AUTH_SECRET ??= "test-secret-that-is-at-least-32-characters";
-process.env.BETTER_AUTH_URL ??= "http://localhost:4000";
+process.env.AUTH_SESSION_SECRET ??=
+  "test-secret-that-is-at-least-32-characters";
+process.env.API_URL ??= "http://localhost:4000";
 process.env.WEB_URL ??= "http://localhost:3000";
 
-test("OpenAPI documents Trace routes and the four selected Better Auth operations", async () => {
+test("OpenAPI documents Trace routes and Kael OIDC / OAuth operations", async () => {
   const { Hocuspocus } = await import("@hocuspocus/server");
   const { createApp } = await import("../../app");
   const { usesCanvasRoom } = await import("../canvases/canvas-collaboration");
@@ -33,7 +34,7 @@ test("OpenAPI documents Trace routes and the four selected Better Auth operation
     route?: { path: string; methods: Record<string, boolean> };
   }[];
   for (const { route } of layers) {
-    if (!route || route.path === apiPaths.authHandler) continue;
+    if (!route) continue;
     for (const method of Object.keys(route.methods)) {
       assertOperation(route.path, method);
     }
@@ -50,18 +51,16 @@ test("OpenAPI documents Trace routes and the four selected Better Auth operation
     /UML Class, and UML Sequence/,
   );
 
-  const authBasePath = apiPaths.authHandler.slice(
-    0,
-    apiPaths.authHandler.lastIndexOf("*"),
-  );
   const authOperations = Object.entries(documentedPaths)
-    .filter(([path]) => path.startsWith(authBasePath))
+    .filter(([path]) => path.startsWith("/api/auth/"))
     .map(([path, operations]) => [path, Object.keys(operations)]);
   assert.deepEqual(Object.fromEntries(authOperations), {
-    [apiPaths.authSignUpEmail]: ["post"],
-    [apiPaths.authSignInEmail]: ["post"],
+    [apiPaths.authProviders]: ["get"],
+    [apiPaths.authLogin]: ["get"],
+    [apiPaths.authCallback]: ["get"],
     [apiPaths.authGetSession]: ["get"],
     [apiPaths.authSignOut]: ["post"],
+    [apiPaths.authBackchannelLogout]: ["post"],
   });
 
   const { ApiError, Project } = openApiDocument.components.schemas;

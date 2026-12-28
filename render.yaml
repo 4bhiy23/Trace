@@ -23,13 +23,19 @@ services:
         fromDatabase:
           name: trace-db
           property: connectionString
-      - key: BETTER_AUTH_SECRET
+      - key: AUTH_SESSION_SECRET
         generateValue: true
-      - key: BETTER_AUTH_URL
+      - key: API_URL
         sync: false
       - key: WEB_URL
         sync: false
       - key: COOKIE_DOMAIN
+        sync: false
+      - key: KAEL_ISSUER_URL
+        sync: false
+      - key: KAEL_CLIENT_ID
+        sync: false
+      - key: KAEL_CLIENT_SECRET
         sync: false
       - key: RESEND_API_KEY
         sync: false
