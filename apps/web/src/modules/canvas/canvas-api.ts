@@ -9,6 +9,9 @@ import {
 import { apiClient } from "@/lib/api-client";
 
 export const canvasHref = (id: string) => `/canvas/${id}`;
+export const publicProjectHref = (projectId: string) =>
+  `/public/project/${projectId}`;
+export const publicFileHref = (canvasId: string) => `/public/file/${canvasId}`;
 
 export const canvasApi = {
   list: (projectId: string) =>
@@ -41,6 +44,11 @@ export const canvasApi = {
     apiClient<CanvasSummary>(apiRoutes.canvasName(id), {
       method: "PATCH",
       body: JSON.stringify(input),
+    }),
+  setPublic: (id: string, isPublic: boolean) =>
+    apiClient<CanvasSummary>(apiRoutes.canvasPublic(id), {
+      method: "PATCH",
+      body: JSON.stringify({ isPublic }),
     }),
 };
 

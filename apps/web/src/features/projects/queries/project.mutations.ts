@@ -55,6 +55,37 @@ export function useUpdateProject(workspaceId?: string) {
   });
 }
 
+export function useSetProjectPublic(workspaceId?: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      isPublic,
+    }: {
+      projectId: string;
+      isPublic: boolean;
+    }) => projectApi.setPublic(projectId, isPublic),
+    onSuccess: (updated) => {
+      if (workspaceId) {
+        queryClient.setQueryData<Project[]>(
+          projectKeys.listByWorkspace(workspaceId),
+          (projects) =>
+            projects?.map((project) =>
+              project.id === updated.id ? { ...project, ...updated } : project,
+            ),
+        );
+        queryClient.invalidateQueries({
+          queryKey: projectKeys.listByWorkspace(workspaceId),
+        });
+      } else {
+        queryClient.invalidateQueries({ queryKey: projectKeys.all });
+      }
+      queryClient.setQueryData(projectKeys.detail(updated.id), updated);
+    },
+  });
+}
+
 export function useArchiveProject(workspaceId: string) {
   const queryClient = useQueryClient();
 

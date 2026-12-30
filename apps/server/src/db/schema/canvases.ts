@@ -1,5 +1,6 @@
 import type { CanvasDraft, CanvasType, UmlSubtype } from "@trace/shared";
 import {
+  boolean,
   customType,
   index,
   integer,
@@ -21,6 +22,7 @@ export const canvas = pgTable(
     name: text("name").notNull(),
     type: text("type").$type<CanvasType>().notNull(),
     subtype: text("subtype").$type<UmlSubtype>(),
+    isPublic: boolean("is_public").default(false).notNull(),
     draft: jsonb("draft").$type<CanvasDraft>().notNull(),
     yjsState: customType<{ data: Buffer }>({ dataType: () => "bytea" })(
       "yjs_state",

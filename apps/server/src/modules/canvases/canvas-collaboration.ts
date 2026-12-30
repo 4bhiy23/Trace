@@ -68,6 +68,26 @@ export function disconnectCanvasRoom(rooms: CanvasRooms, canvasId: string) {
   }
 }
 
+/**
+ * Reads the freshest canvas draft, preferring the active in-memory Yjs room when loaded
+ * so public refreshes reflect edits even before the debounced Postgres flush completes.
+ */
+export function readLiveCanvasDraft(
+  rooms: CanvasRooms,
+  canvasId: string,
+  storedDraft: CanvasDraft,
+  type: CanvasType,
+): CanvasDraft {
+  const document = rooms.documents.get(canvasId);
+  if (!document || !savedDrafts.has(document)) return storedDraft;
+  const source = document.getText(canvasCollaboration.text).toString();
+  const layout =
+    type === "dbml"
+      ? readCanvasLayout(document.getMap(canvasCollaboration.layout))
+      : storedDraft.layout;
+  return { ...storedDraft, source, layout };
+}
+
 const cursorPalette = [
   "#3e51bd",
   "#a22458",

@@ -13,6 +13,9 @@ import {
   ArchiveRestore,
   Trash2,
   FolderOpen,
+  Globe,
+  Link2,
+  Lock,
   Plus,
   Shield,
   X,
@@ -27,6 +30,8 @@ interface ProjectsTableProps {
   projects: WorkspaceProject[];
   onSelectProject: (projectId: string) => void;
   onRenameProject?: (projectId: string, currentName: string) => void;
+  onToggleProjectPublic?: (projectId: string, isPublic: boolean) => void;
+  onCopyProjectPublicLink?: (projectId: string) => void;
   onArchiveProject?: (projectId: string) => void;
   onUnarchiveProject?: (projectId: string) => void;
   onPermanentlyDeleteProject?: (projectId: string) => Promise<void>;
@@ -40,6 +45,8 @@ export function ProjectsTable({
   projects,
   onSelectProject,
   onRenameProject,
+  onToggleProjectPublic,
+  onCopyProjectPublicLink,
   onArchiveProject,
   onUnarchiveProject,
   onPermanentlyDeleteProject,
@@ -296,18 +303,26 @@ export function ProjectsTable({
                       <span className="paper-box paper-box--sm paper-box--white px-2 py-0.5 font-mono text-[11px] font-bold uppercase whitespace-nowrap">
                         {count} {count === 1 ? "canvas" : "canvases"}
                       </span>
-                      <span
-                        className={cn(
-                          "paper-box paper-box--sm absolute top-2 right-2 px-2 py-0.5 font-mono text-[10px] font-bold uppercase",
-                          project.archivedAt
-                            ? "paper-box--danger"
-                            : accessLevel !== "VIEWER"
-                              ? "paper-box--lime"
-                              : "paper-box--tan",
+                      <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                        {project.isPublic && !project.archivedAt && (
+                          <span className="paper-box paper-box--sm paper-box--purple flex items-center gap-1 px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                            <Globe className="h-2.5 w-2.5 stroke-[2.2]" />
+                            PUBLIC
+                          </span>
                         )}
-                      >
-                        {project.archivedAt ? "ARCHIVED" : accessLevel}
-                      </span>
+                        <span
+                          className={cn(
+                            "paper-box paper-box--sm px-2 py-0.5 font-mono text-[10px] font-bold uppercase",
+                            project.archivedAt
+                              ? "paper-box--danger"
+                              : accessLevel !== "VIEWER"
+                                ? "paper-box--lime"
+                                : "paper-box--tan",
+                          )}
+                        >
+                          {project.archivedAt ? "ARCHIVED" : accessLevel}
+                        </span>
+                      </div>
                     </div>
 
                     {/* Title (stretched button covers the card) */}
@@ -416,6 +431,53 @@ export function ProjectsTable({
                                 <span>Manage Permissions</span>
                               </button>
                             )}
+
+                            {isOwnerOrAdmin &&
+                              !project.archivedAt &&
+                              onToggleProjectPublic &&
+                              (project.isPublic ? (
+                                <>
+                                  {onCopyProjectPublicLink && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setActiveMenuId(null);
+                                        onCopyProjectPublicLink(project.id);
+                                      }}
+                                      className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
+                                    >
+                                      <Link2 className="h-3.5 w-3.5 stroke-[2]" />
+                                      <span>Copy Public Link</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setActiveMenuId(null);
+                                      onToggleProjectPublic(project.id, false);
+                                    }}
+                                    className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
+                                  >
+                                    <Lock className="h-3.5 w-3.5 stroke-[2]" />
+                                    <span>Make Private</span>
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setActiveMenuId(null);
+                                    onToggleProjectPublic(project.id, true);
+                                  }}
+                                  className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
+                                >
+                                  <Globe className="h-3.5 w-3.5 stroke-[2]" />
+                                  <span>Make Public</span>
+                                </button>
+                              ))}
 
                             {isOwnerOrAdmin && onRenameProject && (
                               <button

@@ -158,6 +158,7 @@ export type Project = {
   workspaceId: string;
   name: string;
   access: ProjectAccess;
+  isPublic: boolean;
   canvasCount?: number;
   archivedAt: string | null;
   createdAt: string;
@@ -178,6 +179,7 @@ export type Canvas = {
   name: string;
   type: CanvasType;
   subtype: UmlSubtype | null;
+  isPublic: boolean;
   draft: CanvasDraft;
   createdAt: string;
   updatedAt: string;
@@ -188,6 +190,35 @@ export type CanvasDetail = Canvas & {
   revision: number;
   workspaceId: string;
   access: Extract<ProjectAccess, "editor" | "viewer">;
+};
+
+export type PublicCanvasSummary = Omit<CanvasSummary, "isPublic">;
+
+export type PublicProjectResponse = {
+  workspaceName: string;
+  project: {
+    id: string;
+    name: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+  canvases: PublicCanvasSummary[];
+};
+
+export type PublicCanvasResponse = {
+  workspaceName: string;
+  projectName: string;
+  isProjectPublic: boolean;
+  canvas: {
+    id: string;
+    projectId: string;
+    name: string;
+    type: CanvasType;
+    subtype: UmlSubtype | null;
+    draft: CanvasDraft;
+    createdAt: string;
+    updatedAt: string;
+  };
 };
 
 export type CanvasVersion = {
@@ -250,6 +281,7 @@ export const apiPaths = {
   inviteAccept: "/api/workspace-invites/:token/accept",
   workspaceProjects: "/api/workspaces/:workspaceId/projects",
   project: "/api/projects/:projectId",
+  projectPublic: "/api/projects/:projectId/public",
   projectUnarchive: "/api/projects/:projectId/unarchive",
   projectPermanentDelete: "/api/projects/:projectId/permanent",
   projectEditors: "/api/projects/:projectId/editors",
@@ -257,7 +289,10 @@ export const apiPaths = {
   canvases: "/api/projects/:projectId/canvases",
   canvas: "/api/canvases/:canvasId",
   canvasName: "/api/canvases/:canvasId/name",
+  canvasPublic: "/api/canvases/:canvasId/public",
   canvasCollaboration: "/api/collaboration",
+  publicProject: "/api/public/projects/:projectId",
+  publicCanvas: "/api/public/canvases/:canvasId",
   versions: "/api/canvases/:canvasId/versions",
   restore: "/api/canvases/:canvasId/versions/:versionId/restore",
 } as const;
@@ -300,6 +335,8 @@ export const apiRoutes = {
   workspaceProjects: (workspaceId: string) =>
     `/api/workspaces/${workspaceId}/projects`,
   project: (projectId: string) => `/api/projects/${projectId}`,
+  /** Builds the API path for updating a project's public visibility. */
+  projectPublic: (projectId: string) => `/api/projects/${projectId}/public`,
   /** Builds the path for unarchiving an archived project. */
   projectUnarchive: (projectId: string) =>
     `/api/projects/${projectId}/unarchive`,
@@ -314,7 +351,12 @@ export const apiRoutes = {
   canvases: (projectId: string) => `/api/projects/${projectId}/canvases`,
   canvas: (canvasId: string) => `/api/canvases/${canvasId}`,
   canvasName: (canvasId: string) => `${apiRoutes.canvas(canvasId)}/name`,
+  canvasPublic: (canvasId: string) => `${apiRoutes.canvas(canvasId)}/public`,
   canvasCollaboration: apiPaths.canvasCollaboration,
+  /** Builds the unauthenticated API path for reading a public project. */
+  publicProject: (projectId: string) => `/api/public/projects/${projectId}`,
+  /** Builds the unauthenticated API path for reading a public canvas. */
+  publicCanvas: (canvasId: string) => `/api/public/canvases/${canvasId}`,
   versions: (canvasId: string) => `/api/canvases/${canvasId}/versions`,
   restore: (canvasId: string, versionId: string) =>
     `/api/canvases/${canvasId}/versions/${versionId}/restore`,
@@ -338,6 +380,9 @@ export const workspaceTransferSchema = z.object({ userId: z.string().min(1) });
 
 export const projectCreateSchema = z.object({ name: nameSchema });
 export const projectUpdateSchema = projectCreateSchema;
+
+export const publicVisibilitySchema = z.object({ isPublic: z.boolean() });
+export type PublicVisibilityInput = z.infer<typeof publicVisibilitySchema>;
 
 export const projectEditorCreateSchema = z.object({
   userId: z.string().min(1),

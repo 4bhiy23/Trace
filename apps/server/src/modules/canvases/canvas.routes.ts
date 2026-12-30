@@ -4,12 +4,17 @@ import {
   canvasCreateSchema,
   canvasDraftUpdateSchema,
   canvasRenameSchema,
+  publicVisibilitySchema,
   type UmlSubtype,
 } from "@trace/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../db/client";
-import { canvas } from "../../db/schema";
-import { getUuidParam, requireAuth } from "../../shared/auth/require-auth";
+import { canvas, workspaceAudit } from "../../db/schema";
+import {
+  getCurrentUser,
+  getUuidParam,
+  requireAuth,
+} from "../../shared/auth/require-auth";
 import {
   authorizeProject,
   getProjectContext,
@@ -29,6 +34,7 @@ const summary = {
   name: canvas.name,
   type: canvas.type,
   subtype: canvas.subtype,
+  isPublic: canvas.isPublic,
   createdAt: canvas.createdAt,
   updatedAt: canvas.updatedAt,
 };
@@ -178,6 +184,32 @@ export function registerCanvasRoutes(app: Express, rooms: CanvasRooms) {
       .where(and(eq(canvas.id, item.id), eq(canvas.projectId, project.id)))
       .returning(summary);
     if (!updated) throw new HttpError(404, "NOT_FOUND", "Canvas not found");
+    response.json(updated);
+  });
+
+  app.patch(apiPaths.canvasPublic, requireAuth, async (request, response) => {
+    const { item, project } = await loadCanvas(request, response, "manage");
+    if (project.archivedAt)
+      throw new HttpError(409, "CONFLICT", "Project is archived");
+
+    const { isPublic } = publicVisibilitySchema.parse(request.body);
+    const actorId = getCurrentUser(response).id;
+    const updated = await db.transaction(async (transaction) => {
+      const [row] = await transaction
+        .update(canvas)
+        .set({ isPublic })
+        .where(and(eq(canvas.id, item.id), eq(canvas.projectId, project.id)))
+        .returning(summary);
+      if (!row) throw new HttpError(404, "NOT_FOUND", "Canvas not found");
+      await transaction.insert(workspaceAudit).values({
+        workspaceId: project.workspaceId,
+        actorId,
+        action: "canvas.visibility_updated",
+        targetType: "canvas",
+        targetId: item.id,
+      });
+      return row;
+    });
     response.json(updated);
   });
 

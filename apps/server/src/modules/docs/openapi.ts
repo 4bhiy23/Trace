@@ -73,6 +73,7 @@ const openApiDocument = {
     { name: "Invitations" },
     { name: "Projects" },
     { name: "Canvases" },
+    { name: "Public" },
   ],
   paths: {
     [apiPaths.health]: {
@@ -509,6 +510,66 @@ const openApiDocument = {
         },
       },
     },
+    [openApiPath(apiPaths.projectPublic)]: {
+      parameters: [{ $ref: "#/components/parameters/ProjectId" }],
+      patch: {
+        tags: ["Projects"],
+        summary: "Update a project's public visibility",
+        description:
+          "Requires a workspace owner or admin and an active project. Making a project public exposes its canvases on public share links.",
+        security: [{ cookieAuth: [] }],
+        requestBody: jsonBody("PublicVisibility"),
+        responses: {
+          "200": jsonResponse("Updated project", "Project"),
+          ...securedErrors,
+        },
+      },
+    },
+    [openApiPath(apiPaths.canvasPublic)]: {
+      parameters: [{ $ref: "#/components/parameters/CanvasId" }],
+      patch: {
+        tags: ["Canvases"],
+        summary: "Update a canvas's public visibility",
+        description:
+          "Requires a workspace owner or admin and an active project. Does not make the parent project public.",
+        security: [{ cookieAuth: [] }],
+        requestBody: jsonBody("PublicVisibility"),
+        responses: {
+          "200": jsonResponse("Updated canvas", "CanvasSummary"),
+          ...securedErrors,
+        },
+      },
+    },
+    [openApiPath(apiPaths.publicProject)]: {
+      parameters: [{ $ref: "#/components/parameters/ProjectId" }],
+      get: {
+        tags: ["Public"],
+        summary: "Get a publicly shared project and its canvases",
+        description:
+          "Unauthenticated read-only endpoint. Returns 404 when the project is private, archived, or missing.",
+        security: [],
+        responses: {
+          "200": jsonResponse("Public project and canvases", "PublicProject"),
+          "400": errorResponse,
+          "404": errorResponse,
+        },
+      },
+    },
+    [openApiPath(apiPaths.publicCanvas)]: {
+      parameters: [{ $ref: "#/components/parameters/CanvasId" }],
+      get: {
+        tags: ["Public"],
+        summary: "Get a publicly shared canvas and its latest draft",
+        description:
+          "Unauthenticated read-only endpoint. Accessible when the canvas or its active parent project is public.",
+        security: [],
+        responses: {
+          "200": jsonResponse("Public canvas and draft", "PublicCanvas"),
+          "400": errorResponse,
+          "404": errorResponse,
+        },
+      },
+    },
   },
   components: {
     parameters: {
@@ -674,6 +735,7 @@ const openApiDocument = {
           "workspaceId",
           "name",
           "access",
+          "isPublic",
           "createdAt",
           "updatedAt",
         ],
@@ -682,10 +744,18 @@ const openApiDocument = {
           workspaceId: { type: "string", format: "uuid" },
           name: { type: "string" },
           access: { type: "string", enum: projectAccessSchema.options },
+          isPublic: { type: "boolean" },
           canvasCount: { type: "integer", minimum: 0 },
           archivedAt: { type: ["string", "null"], format: "date-time" },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      PublicVisibility: {
+        type: "object",
+        required: ["isPublic"],
+        properties: {
+          isPublic: { type: "boolean" },
         },
       },
       ProjectCreate: projectNameRequest,
@@ -720,6 +790,31 @@ const openApiDocument = {
               "projectId",
               "name",
               "subtype",
+              "isPublic",
+              "createdAt",
+              "updatedAt",
+            ],
+            properties: {
+              id: { type: "string", format: "uuid" },
+              projectId: { type: "string", format: "uuid" },
+              name: { type: "string" },
+              isPublic: { type: "boolean" },
+              createdAt: { type: "string", format: "date-time" },
+              updatedAt: { type: "string", format: "date-time" },
+            },
+          },
+        ],
+      },
+      PublicCanvasSummary: {
+        allOf: [
+          ref("CanvasIdentity"),
+          {
+            type: "object",
+            required: [
+              "id",
+              "projectId",
+              "name",
+              "subtype",
               "createdAt",
               "updatedAt",
             ],
@@ -732,6 +827,67 @@ const openApiDocument = {
             },
           },
         ],
+      },
+      PublicProject: {
+        type: "object",
+        required: ["workspaceName", "project", "canvases"],
+        properties: {
+          workspaceName: { type: "string" },
+          project: {
+            type: "object",
+            required: ["id", "name", "createdAt", "updatedAt"],
+            properties: {
+              id: { type: "string", format: "uuid" },
+              name: { type: "string" },
+              createdAt: { type: "string", format: "date-time" },
+              updatedAt: { type: "string", format: "date-time" },
+            },
+          },
+          canvases: {
+            type: "array",
+            items: ref("PublicCanvasSummary"),
+          },
+        },
+      },
+      PublicCanvas: {
+        type: "object",
+        required: ["workspaceName", "projectName", "isProjectPublic", "canvas"],
+        properties: {
+          workspaceName: { type: "string" },
+          projectName: { type: "string" },
+          isProjectPublic: { type: "boolean" },
+          canvas: {
+            allOf: [
+              ref("PublicCanvasSummary"),
+              {
+                type: "object",
+                required: ["draft"],
+                properties: {
+                  draft: {
+                    type: "object",
+                    required: ["identity", "layout"],
+                    properties: {
+                      identity: ref("CanvasIdentity"),
+                      source: { type: "string" },
+                      model: {},
+                      layout: {
+                        type: "object",
+                        additionalProperties: {
+                          type: "object",
+                          required: ["x", "y"],
+                          properties: {
+                            x: { type: "number" },
+                            y: { type: "number" },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        },
       },
       CanvasDetail: {
         allOf: [

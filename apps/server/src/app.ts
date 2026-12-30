@@ -11,6 +11,7 @@ import { registerCanvasRoutes } from "./modules/canvases/canvas.routes";
 import { registerAuthRoutes } from "./modules/auth/auth.routes";
 import { registerHealthRoutes } from "./modules/health/health.routes";
 import { registerProjectRoutes } from "./modules/projects/project.routes";
+import { registerPublicRoutes } from "./modules/public/public.routes";
 import { registerDocsRoutes } from "./modules/docs/docs.routes";
 import { registerWorkspaceRoutes } from "./modules/workspaces/workspace.routes";
 import { logger, requestLogger } from "./shared/logger";
@@ -31,6 +32,7 @@ export function createApp(rooms: CanvasRooms) {
   registerWorkspaceRoutes(app);
   registerProjectRoutes(app);
   registerCanvasRoutes(app, rooms);
+  registerPublicRoutes(app, rooms);
   registerHealthRoutes(app);
   app.use(
     (

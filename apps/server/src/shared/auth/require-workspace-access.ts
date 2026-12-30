@@ -46,6 +46,7 @@ export function getProjectContext(response: Response) {
         id: string;
         workspaceId: string;
         name: string;
+        isPublic: boolean;
         archivedAt: Date | null;
         createdAt: Date;
         updatedAt: Date;
@@ -141,6 +142,7 @@ export async function authorizeProject(
     id: result.id,
     workspaceId: result.workspaceId,
     name: result.name,
+    isPublic: result.isPublic,
     archivedAt: result.archivedAt,
     createdAt: result.createdAt,
     updatedAt: result.updatedAt,
@@ -155,6 +157,7 @@ export async function findProjectMembership(userId: string, projectId: string) {
       id: project.id,
       workspaceId: project.workspaceId,
       name: project.name,
+      isPublic: project.isPublic,
       archivedAt: project.archivedAt,
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,

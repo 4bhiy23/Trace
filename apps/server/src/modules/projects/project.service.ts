@@ -105,6 +105,44 @@ export async function updateProject(
 }
 
 /**
+ * Updates whether an active project is publicly accessible via its share URL.
+ * Callers must authorize manage access; archived projects raise 409.
+ */
+export async function setProjectPublic(
+  projectId: string,
+  workspaceId: string,
+  isPublic: boolean,
+  actorId: string,
+  access: ProjectAccess,
+) {
+  return db.transaction(async (transaction) => {
+    const [existing] = await transaction
+      .select({ id: project.id, archivedAt: project.archivedAt })
+      .from(project)
+      .where(
+        and(eq(project.id, projectId), eq(project.workspaceId, workspaceId)),
+      );
+    if (!existing) throw new HttpError(404, "NOT_FOUND", "Project not found");
+    if (existing.archivedAt) {
+      throw new HttpError(409, "CONFLICT", "Project is archived");
+    }
+
+    const [updated] = await transaction
+      .update(project)
+      .set({ isPublic })
+      .where(eq(project.id, projectId))
+      .returning();
+    if (!updated) throw new HttpError(404, "NOT_FOUND", "Project not found");
+    await transaction
+      .insert(workspaceAudit)
+      .values(
+        audit(workspaceId, actorId, "project.visibility_updated", projectId),
+      );
+    return { ...updated, access };
+  });
+}
+
+/**
  * Marks a project archived and writes an audit entry atomically.
  * Callers must authorize access and supply the project's workspace; missing projects raise 404.
  */

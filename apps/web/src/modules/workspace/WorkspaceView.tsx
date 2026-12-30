@@ -5,6 +5,9 @@ import {
   HelpCircle,
   ArrowLeft,
   ArchiveRestore,
+  Globe,
+  Link2,
+  Lock,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -35,7 +38,12 @@ import {
   ProjectMemberAssignment,
 } from "./types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { canvasApi, canvasHref } from "@/modules/canvas/canvas-api";
+import {
+  canvasApi,
+  canvasHref,
+  publicFileHref,
+  publicProjectHref,
+} from "@/modules/canvas/canvas-api";
 import { forgetOfflineDraft } from "@/modules/canvas/offline-drafts";
 import {
   canEditProject,
@@ -50,6 +58,7 @@ import { workspaceQueries } from "@/features/workspaces/queries/workspace.option
 import { projectQueries } from "@/features/projects/queries/project.options";
 import {
   useUpdateProject,
+  useSetProjectPublic,
   useArchiveProject,
   useUnarchiveProject,
   usePermanentlyDeleteArchivedProject,
@@ -205,6 +214,7 @@ export function WorkspaceView() {
         name: p.name,
         count: p.canvasCount ?? 0,
         access: p.access,
+        isPublic: p.isPublic,
         archivedAt: p.archivedAt,
         createdAt: formattedDate,
         updatedAt: formattedDate,
@@ -224,6 +234,7 @@ export function WorkspaceView() {
   }, [allProjects]);
 
   const updateProjectMutation = useUpdateProject(effectiveWorkspaceId);
+  const setProjectPublicMutation = useSetProjectPublic(effectiveWorkspaceId);
   const archiveProjectMutation = useArchiveProject(effectiveWorkspaceId);
   const unarchiveProjectMutation = useUnarchiveProject(effectiveWorkspaceId);
   const permanentlyDeleteProjectMutation =
@@ -655,6 +666,70 @@ export function WorkspaceView() {
     showToast(`Deleted canvas "${file.name}"`);
   };
 
+  const copyPublicPath = useCallback(
+    async (path: string, label: string) => {
+      const fullUrl =
+        typeof window !== "undefined"
+          ? `${window.location.origin}${path}`
+          : path;
+      try {
+        await navigator.clipboard.writeText(fullUrl);
+        showToast(`${label} copied: ${path}`);
+      } catch {
+        showToast(`${label}: ${path}`);
+      }
+    },
+    [showToast],
+  );
+
+  const handleToggleProjectPublic = useCallback(
+    async (projectId: string, isPublic: boolean) => {
+      try {
+        await setProjectPublicMutation.mutateAsync({ projectId, isPublic });
+        if (isPublic) {
+          await copyPublicPath(
+            publicProjectHref(projectId),
+            "Public project link",
+          );
+        } else {
+          showToast("Project is now private");
+        }
+      } catch (err: unknown) {
+        showToast(
+          err instanceof Error
+            ? err.message
+            : "Could not update project visibility",
+        );
+      }
+    },
+    [setProjectPublicMutation, copyPublicPath, showToast],
+  );
+
+  const handleToggleCanvasPublic = useCallback(
+    async (file: CanvasSummary, isPublic: boolean) => {
+      try {
+        const updated = await canvasApi.setPublic(file.id, isPublic);
+        const queryKey = ["canvases", updated.projectId];
+        queryClient.setQueryData<CanvasSummary[]>(queryKey, (files) =>
+          files?.map((item) => (item.id === updated.id ? updated : item)),
+        );
+        void queryClient.invalidateQueries({ queryKey });
+        if (isPublic) {
+          await copyPublicPath(publicFileHref(updated.id), "Public file link");
+        } else {
+          showToast(`"${updated.name}" is now private`);
+        }
+      } catch (err: unknown) {
+        showToast(
+          err instanceof Error
+            ? err.message
+            : "Could not update canvas visibility",
+        );
+      }
+    },
+    [queryClient, copyPublicPath, showToast],
+  );
+
   const handleCanvasRenamed = async (file: CanvasSummary, nextName: string) => {
     const parsed = canvasRenameSchema.safeParse({ name: nextName });
     if (!parsed.success || parsed.data.name === file.name) return;
@@ -880,9 +955,18 @@ export function WorkspaceView() {
                             </span>
                           </div>
 
-                          <h1 className="font-notebook-title truncate text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl">
-                            {selectedProject.name}
-                          </h1>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <h1 className="font-notebook-title truncate text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl">
+                              {selectedProject.name}
+                            </h1>
+                            {selectedProject.isPublic &&
+                              !selectedProject.archivedAt && (
+                                <span className="paper-box paper-box--sm paper-box--purple inline-flex shrink-0 items-center gap-1 px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                                  <Globe className="h-2.5 w-2.5 stroke-[2.2]" />
+                                  PUBLIC
+                                </span>
+                              )}
+                          </div>
                           {selectedProject.description && (
                             <p className="mt-1 truncate font-mono text-xs text-[var(--ink-mute)]">
                               {selectedProject.description}
@@ -891,23 +975,6 @@ export function WorkspaceView() {
                         </div>
 
                         <div className="flex shrink-0 items-center gap-2 self-start sm:self-center">
-                          {isOwnerOrAdmin && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                openRename({
-                                  kind: "project",
-                                  id: selectedProject.id,
-                                  name: selectedProject.name,
-                                })
-                              }
-                            >
-                              <Pencil aria-hidden="true" />
-                              Rename
-                            </Button>
-                          )}
                           {isOwnerOrAdmin && selectedProject.archivedAt && (
                             <Button
                               type="button"
@@ -921,7 +988,7 @@ export function WorkspaceView() {
                               Unarchive
                             </Button>
                           )}
-                          {isOwnerOrAdmin && !selectedProject.archivedAt && (
+                          {isOwnerOrAdmin && (
                             <div className="relative">
                               <button
                                 type="button"
@@ -952,16 +1019,83 @@ export function WorkspaceView() {
                                       type="button"
                                       onClick={() => {
                                         setIsProjectHeaderMenuOpen(false);
-                                        handleArchiveProject(
-                                          selectedProject.id,
-                                        );
-                                        handleSelectView("dashboard");
+                                        openRename({
+                                          kind: "project",
+                                          id: selectedProject.id,
+                                          name: selectedProject.name,
+                                        });
                                       }}
-                                      className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--danger-ink)] hover:bg-[var(--danger-fill)]"
+                                      className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
                                     >
-                                      <Trash2 className="h-3.5 w-3.5 stroke-[2]" />
-                                      <span>Archive Project</span>
+                                      <Pencil className="h-3.5 w-3.5 stroke-[2]" />
+                                      <span>Rename Project</span>
                                     </button>
+                                    {!selectedProject.archivedAt &&
+                                      (selectedProject.isPublic ? (
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setIsProjectHeaderMenuOpen(false);
+                                              void copyPublicPath(
+                                                publicProjectHref(
+                                                  selectedProject.id,
+                                                ),
+                                                "Public project link",
+                                              );
+                                            }}
+                                            className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                                          >
+                                            <Link2 className="h-3.5 w-3.5 stroke-[2]" />
+                                            <span>Copy Public Link</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setIsProjectHeaderMenuOpen(false);
+                                              void handleToggleProjectPublic(
+                                                selectedProject.id,
+                                                false,
+                                              );
+                                            }}
+                                            className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                                          >
+                                            <Lock className="h-3.5 w-3.5 stroke-[2]" />
+                                            <span>Make Private</span>
+                                          </button>
+                                        </>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setIsProjectHeaderMenuOpen(false);
+                                            void handleToggleProjectPublic(
+                                              selectedProject.id,
+                                              true,
+                                            );
+                                          }}
+                                          className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                                        >
+                                          <Globe className="h-3.5 w-3.5 stroke-[2]" />
+                                          <span>Make Public</span>
+                                        </button>
+                                      ))}
+                                    {!selectedProject.archivedAt && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setIsProjectHeaderMenuOpen(false);
+                                          handleArchiveProject(
+                                            selectedProject.id,
+                                          );
+                                          handleSelectView("dashboard");
+                                        }}
+                                        className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--danger-ink)] hover:bg-[var(--danger-fill)]"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5 stroke-[2]" />
+                                        <span>Archive Project</span>
+                                      </button>
+                                    )}
                                   </div>
                                 </>
                               )}
@@ -1069,11 +1203,33 @@ export function WorkspaceView() {
                       sortField={sortField}
                       sortDirection={sortDirection}
                       onSort={handleSort}
+                      isProjectPublic={Boolean(selectedProject.isPublic)}
                       onCanvasDeleted={
                         canManageCanvases ? handleCanvasDeleted : undefined
                       }
                       onRenameCanvas={
                         canManageCanvases ? handleCanvasRenamed : undefined
+                      }
+                      onToggleCanvasPublic={
+                        canManageCanvases ? handleToggleCanvasPublic : undefined
+                      }
+                      onCopyCanvasPublicLink={
+                        canManageCanvases
+                          ? (fileId) =>
+                              void copyPublicPath(
+                                publicFileHref(fileId),
+                                "Public file link",
+                              )
+                          : undefined
+                      }
+                      onCopyProjectPublicLink={
+                        canManageCanvases && selectedProject.isPublic
+                          ? () =>
+                              void copyPublicPath(
+                                publicProjectHref(selectedProject.id),
+                                "Public project link",
+                              )
+                          : undefined
                       }
                       onOpenNewFileModal={
                         canCreateInProject
@@ -1105,6 +1261,21 @@ export function WorkspaceView() {
                       isOwnerOrAdmin
                         ? (id, name) =>
                             openRename({ kind: "project", id, name })
+                        : undefined
+                    }
+                    onToggleProjectPublic={
+                      isOwnerOrAdmin
+                        ? (id, isPublic) =>
+                            void handleToggleProjectPublic(id, isPublic)
+                        : undefined
+                    }
+                    onCopyProjectPublicLink={
+                      isOwnerOrAdmin
+                        ? (id) =>
+                            void copyPublicPath(
+                              publicProjectHref(id),
+                              "Public project link",
+                            )
                         : undefined
                     }
                     onArchiveProject={

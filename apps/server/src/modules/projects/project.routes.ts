@@ -5,6 +5,7 @@ import {
   projectCreateSchema,
   projectEditorCreateSchema,
   projectUpdateSchema,
+  publicVisibilitySchema,
 } from "@trace/shared";
 import {
   getCurrentUser,
@@ -25,6 +26,7 @@ import {
   permanentlyDeleteArchivedProject,
   listProjects,
   removeProjectEditor,
+  setProjectPublic,
   unarchiveProject,
   updateProject,
 } from "./project.service";
@@ -88,6 +90,25 @@ export function registerProjectRoutes(app: Express) {
           project.id,
           project.workspaceId,
           input.name,
+          getCurrentUser(response).id,
+          project.access,
+        ),
+      );
+    },
+  );
+
+  app.patch(
+    apiPaths.projectPublic,
+    requireAuth,
+    requireProjectAccess("manage"),
+    async (request, response) => {
+      const input = publicVisibilitySchema.parse(request.body);
+      const project = getProjectContext(response);
+      response.json(
+        await setProjectPublic(
+          project.id,
+          project.workspaceId,
+          input.isPublic,
           getCurrentUser(response).id,
           project.access,
         ),

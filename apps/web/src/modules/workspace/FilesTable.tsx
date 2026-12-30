@@ -7,6 +7,9 @@ import { useMutation } from "@tanstack/react-query";
 import {
   ArrowUpRight,
   FileText,
+  Globe,
+  Link2,
+  Lock,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -16,6 +19,7 @@ import {
   canvasRenameSchema,
   type CanvasSummary,
   type CanvasType,
+  type PublicCanvasSummary,
   type UmlSubtype,
 } from "@trace/shared";
 import { Button } from "@/components/ui/button";
@@ -34,16 +38,27 @@ import {
   handleSpatialContainerKeyDown,
 } from "./keyboard-navigation";
 
+type CanvasCardItem = PublicCanvasSummary & { isPublic?: boolean };
+
 interface FilesTableProps {
-  files: CanvasSummary[];
-  sortField: SortField;
-  sortDirection: SortDirection;
-  onSort: (field: SortField) => void;
+  files: CanvasCardItem[];
+  sortField?: SortField;
+  sortDirection?: SortDirection;
+  onSort?: (field: SortField) => void;
+  getCanvasHref?: (fileId: string) => string;
+  readOnly?: boolean;
+  isProjectPublic?: boolean;
   onOpenNewFileModal?: () => void;
   onRenameCanvas?: (
     file: CanvasSummary,
     newName: string,
   ) => Promise<void> | void;
+  onToggleCanvasPublic?: (
+    file: CanvasSummary,
+    isPublic: boolean,
+  ) => Promise<void> | void;
+  onCopyCanvasPublicLink?: (fileId: string) => void;
+  onCopyProjectPublicLink?: () => void;
   onCanvasDeleted?: (file: CanvasSummary) => void;
 }
 
@@ -256,8 +271,14 @@ function getBadgeLabel(type: CanvasType, subtype?: UmlSubtype | null) {
 
 export function FilesTable({
   files,
+  getCanvasHref = canvasHref,
+  readOnly = false,
+  isProjectPublic = false,
   onOpenNewFileModal,
   onRenameCanvas,
+  onToggleCanvasPublic,
+  onCopyCanvasPublicLink,
+  onCopyProjectPublicLink,
   onCanvasDeleted,
 }: FilesTableProps) {
   const router = useRouter();
@@ -558,14 +579,22 @@ export function FilesTable({
                         subtype={file.subtype}
                       />
 
-                      <span
-                        className={cn(
-                          "paper-box paper-box--sm absolute top-2 right-2 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.04em] whitespace-nowrap",
-                          getBadgeStyle(file.type),
+                      <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                        {!readOnly && file.isPublic && (
+                          <span className="paper-box paper-box--sm paper-box--purple flex items-center gap-1 px-2 py-0.5 font-mono text-[10px] font-bold uppercase whitespace-nowrap">
+                            <Globe className="h-2.5 w-2.5 stroke-[2.2]" />
+                            PUBLIC
+                          </span>
                         )}
-                      >
-                        {getBadgeLabel(file.type, file.subtype)}
-                      </span>
+                        <span
+                          className={cn(
+                            "paper-box paper-box--sm px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.04em] whitespace-nowrap",
+                            getBadgeStyle(file.type),
+                          )}
+                        >
+                          {getBadgeLabel(file.type, file.subtype)}
+                        </span>
+                      </div>
                     </div>
 
                     {/* Canvas Title (Inline transparent input when renaming, otherwise stretched Link) */}
@@ -582,7 +611,7 @@ export function FilesTable({
                           if (e.key === "Enter") {
                             e.preventDefault();
                             e.stopPropagation();
-                            void commitEditing(file);
+                            void commitEditing(file as CanvasSummary);
                           } else if (e.key === "Escape") {
                             e.preventDefault();
                             e.stopPropagation();
@@ -601,11 +630,12 @@ export function FilesTable({
                     ) : (
                       <h3 className="font-notebook-title truncate text-base leading-snug font-bold text-[var(--ink)] sm:text-[17px]">
                         <Link
-                          href={canvasHref(file.id)}
+                          href={getCanvasHref(file.id)}
                           data-nav-item="true"
                           tabIndex={effectiveActiveIndex === navIdx ? 0 : -1}
                           onFocus={() => setActiveNavIndex(navIdx)}
                           onKeyDown={(e) => {
+                            if (readOnly) return;
                             if (
                               e.key === "ContextMenu" ||
                               (e.shiftKey && e.key === "F10")
@@ -622,7 +652,7 @@ export function FilesTable({
                               onRenameCanvas
                             ) {
                               e.preventDefault();
-                              startEditing(file);
+                              startEditing(file as CanvasSummary);
                             } else if (
                               ((e.metaKey &&
                                 !e.ctrlKey &&
@@ -636,7 +666,7 @@ export function FilesTable({
                             ) {
                               e.preventDefault();
                               deletion.reset();
-                              setCanvasToDelete(file);
+                              setCanvasToDelete(file as CanvasSummary);
                             }
                           }}
                           className="outline-none group-hover:underline focus-visible:underline after:absolute after:inset-0 after:z-10"
@@ -656,92 +686,161 @@ export function FilesTable({
                       Edited {editedDate}
                     </span>
 
-                    <div className="relative z-20 shrink-0">
-                      <button
-                        type="button"
-                        aria-label={`Canvas actions: ${file.name}`}
-                        aria-haspopup="menu"
-                        aria-expanded={isMenuOpen}
-                        title="Canvas actions (⌥)"
-                        onClick={() =>
-                          setActiveMenuId(isMenuOpen ? null : file.id)
-                        }
-                        className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)]"
-                      >
-                        <MoreHorizontal className="h-4 w-4 stroke-[2.2]" />
-                      </button>
+                    {!readOnly && (
+                      <div className="relative z-20 shrink-0">
+                        <button
+                          type="button"
+                          aria-label={`Canvas actions: ${file.name}`}
+                          aria-haspopup="menu"
+                          aria-expanded={isMenuOpen}
+                          title="Canvas actions (⌥)"
+                          onClick={() =>
+                            setActiveMenuId(isMenuOpen ? null : file.id)
+                          }
+                          className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)]"
+                        >
+                          <MoreHorizontal className="h-4 w-4 stroke-[2.2]" />
+                        </button>
 
-                      {isMenuOpen && (
-                        <>
-                          <div
-                            className="fixed inset-0 z-40"
-                            onClick={() => setActiveMenuId(null)}
-                          />
-                          <div
-                            ref={menuRef}
-                            role="menu"
-                            aria-label={`Actions for ${file.name}`}
-                            onKeyDown={(e) =>
-                              handleActionMenuKeyDown(e, () =>
-                                closeMenuAndRefocus(file.id),
-                              )
-                            }
-                            className="paper-box paper-box--notepad paper-box--shadow absolute top-full right-0 z-50 mt-1.5 w-44 p-1.5 text-xs"
-                          >
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setActiveMenuId(null);
-                                router.push(canvasHref(file.id));
-                              }}
-                              className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
+                        {isMenuOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-40"
+                              onClick={() => setActiveMenuId(null)}
+                            />
+                            <div
+                              ref={menuRef}
+                              role="menu"
+                              aria-label={`Actions for ${file.name}`}
+                              onKeyDown={(e) =>
+                                handleActionMenuKeyDown(e, () =>
+                                  closeMenuAndRefocus(file.id),
+                                )
+                              }
+                              className="paper-box paper-box--notepad paper-box--shadow absolute top-full right-0 z-50 mt-1.5 w-48 p-1.5 text-xs"
                             >
-                              <ArrowUpRight className="h-3.5 w-3.5 stroke-[2]" />
-                              <span>Open Canvas</span>
-                            </button>
-
-                            {onRenameCanvas && (
                               <button
                                 type="button"
                                 role="menuitem"
-                                onMouseDown={(e) => {
-                                  if (editingId === file.id) e.preventDefault();
-                                }}
                                 onClick={() => {
                                   setActiveMenuId(null);
-                                  if (editingId === file.id) {
-                                    renameInputRef.current?.focus();
-                                  } else {
-                                    startEditing(file);
-                                  }
+                                  router.push(getCanvasHref(file.id));
                                 }}
                                 className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
                               >
-                                <Pencil className="h-3.5 w-3.5 stroke-[2]" />
-                                <span>Rename Canvas</span>
+                                <ArrowUpRight className="h-3.5 w-3.5 stroke-[2]" />
+                                <span>Open Canvas</span>
                               </button>
-                            )}
 
-                            {onCanvasDeleted && (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setActiveMenuId(null);
-                                  deletion.reset();
-                                  setCanvasToDelete(file);
-                                }}
-                                className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--danger-ink)] outline-none hover:bg-[var(--danger-fill)] focus:bg-[var(--danger-fill)]"
-                              >
-                                <Trash2 className="h-3.5 w-3.5 stroke-[2]" />
-                                <span>Delete Canvas</span>
-                              </button>
-                            )}
-                          </div>
-                        </>
-                      )}
-                    </div>
+                              {isProjectPublic
+                                ? onCopyProjectPublicLink && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setActiveMenuId(null);
+                                        onCopyProjectPublicLink();
+                                      }}
+                                      className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
+                                    >
+                                      <Link2 className="h-3.5 w-3.5 stroke-[2]" />
+                                      <span>Copy Public Link</span>
+                                    </button>
+                                  )
+                                : onToggleCanvasPublic &&
+                                  (file.isPublic ? (
+                                    <>
+                                      {onCopyCanvasPublicLink && (
+                                        <button
+                                          type="button"
+                                          role="menuitem"
+                                          onClick={() => {
+                                            setActiveMenuId(null);
+                                            onCopyCanvasPublicLink(file.id);
+                                          }}
+                                          className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
+                                        >
+                                          <Link2 className="h-3.5 w-3.5 stroke-[2]" />
+                                          <span>Copy Public Link</span>
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                          setActiveMenuId(null);
+                                          void onToggleCanvasPublic(
+                                            file as CanvasSummary,
+                                            false,
+                                          );
+                                        }}
+                                        className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
+                                      >
+                                        <Lock className="h-3.5 w-3.5 stroke-[2]" />
+                                        <span>Make Private</span>
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setActiveMenuId(null);
+                                        void onToggleCanvasPublic(
+                                          file as CanvasSummary,
+                                          true,
+                                        );
+                                      }}
+                                      className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
+                                    >
+                                      <Globe className="h-3.5 w-3.5 stroke-[2]" />
+                                      <span>Make Public</span>
+                                    </button>
+                                  ))}
+
+                              {onRenameCanvas && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onMouseDown={(e) => {
+                                    if (editingId === file.id)
+                                      e.preventDefault();
+                                  }}
+                                  onClick={() => {
+                                    setActiveMenuId(null);
+                                    if (editingId === file.id) {
+                                      renameInputRef.current?.focus();
+                                    } else {
+                                      startEditing(file as CanvasSummary);
+                                    }
+                                  }}
+                                  className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--ink)] outline-none hover:bg-[#E9FFA3] hover:text-[#111111] focus:bg-[#E9FFA3] focus:text-[#111111]"
+                                >
+                                  <Pencil className="h-3.5 w-3.5 stroke-[2]" />
+                                  <span>Rename Canvas</span>
+                                </button>
+                              )}
+
+                              {onCanvasDeleted && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setActiveMenuId(null);
+                                    deletion.reset();
+                                    setCanvasToDelete(file as CanvasSummary);
+                                  }}
+                                  className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono text-xs font-bold text-[var(--danger-ink)] outline-none hover:bg-[var(--danger-fill)] focus:bg-[var(--danger-fill)]"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 stroke-[2]" />
+                                  <span>Delete Canvas</span>
+                                </button>
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </RoughBox>
               </div>

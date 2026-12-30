@@ -40,6 +40,15 @@ export const projectApi = {
     }),
 
   /**
+   * Updates whether an active project is publicly accessible.
+   */
+  setPublic: (projectId: string, isPublic: boolean) =>
+    apiClient<Project>(apiRoutes.projectPublic(projectId), {
+      method: "PATCH",
+      body: JSON.stringify({ isPublic }),
+    }),
+
+  /**
    * Archives (soft-deletes) a project.
    */
   archive: (projectId: string) =>

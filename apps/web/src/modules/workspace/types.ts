@@ -38,6 +38,7 @@ export interface WorkspaceProject {
   description?: string;
   count: number;
   access?: AccessPermission;
+  isPublic?: boolean;
   members?: ProjectMemberAssignment[];
   archivedAt?: string | null;
   createdAt?: string;
