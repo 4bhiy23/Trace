@@ -746,3 +746,8 @@ html.dark body::before,
     display: none !important;
   }
 }
+
+/* Replaced by Trace's unified CanvasZoomControls across Flow and UML canvases */
+.mw-canvas .mw-zoom-controls {
+  display: none !important;
+}

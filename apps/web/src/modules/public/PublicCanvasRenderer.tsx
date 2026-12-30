@@ -23,7 +23,6 @@ import { MermaidCanvasView } from "@visimer/dom";
 import {
   Background,
   BackgroundVariant,
-  Controls,
   Handle,
   MarkerType,
   Position,
@@ -33,19 +32,14 @@ import {
   type NodeProps,
   type ReactFlowInstance,
 } from "@xyflow/react";
-import {
-  ArrowLeft,
-  Check,
-  Copy,
-  Focus,
-  Maximize2,
-  Minimize2,
-  Minus,
-  Plus,
-} from "lucide-react";
+import { ArrowLeft, Check, Copy, Maximize2, Minimize2 } from "lucide-react";
 import mermaid from "mermaid";
 import type { PublicCanvasResponse, UmlSubtype } from "@trace/shared";
 import { cn } from "@/lib/utils";
+import {
+  CanvasZoomControls,
+  useVisimerZoom,
+} from "@/modules/canvas/CanvasZoomControls";
 import {
   MobileSourceOverlay,
   MobileSourceToggleButton,
@@ -216,32 +210,31 @@ function PublicMarkdownView({
   }, [source]);
 
   return (
-    <div className={`${markdownStyles.desk} grid-paper`}>
-      {source.trim() && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[11px] text-[var(--ink-mute)]">
-            {stats.words.toLocaleString()}{" "}
-            {stats.words === 1 ? "word" : "words"} · {stats.minutes} min read
-          </span>
-          <button
-            type="button"
-            onClick={() => void copy(source)}
-            className="paper-btn paper-btn--white paper-btn--shadow h-7.5 px-2.5 font-mono text-[11px] font-bold text-[var(--ink)]"
-          >
-            {copied ? (
-              <Check className="h-3.5 w-3.5 stroke-[2.4]" />
-            ) : (
-              <Copy className="h-3.5 w-3.5 stroke-[2.2]" />
-            )}
-            <span className="sm:hidden">{copied ? "Copied" : "Copy"}</span>
-            <span className="hidden sm:inline">
-              {copied ? "Copied Markdown" : "Copy Markdown"}
-            </span>
-          </button>
-        </div>
-      )}
-
+    <div className={markdownStyles.desk}>
       <div className={`${markdownStyles.notebook} canvas-pane`}>
+        {source.trim() && (
+          <div className={markdownStyles.sheetBar}>
+            <span className="font-mono text-[11px] text-[var(--ink-mute)]">
+              {stats.words.toLocaleString()}{" "}
+              {stats.words === 1 ? "word" : "words"} · {stats.minutes} min read
+            </span>
+            <button
+              type="button"
+              onClick={() => void copy(source)}
+              className="paper-btn paper-btn--white h-7.5 px-2.5 font-mono text-[11px] font-bold text-[var(--ink)]"
+            >
+              {copied ? (
+                <Check className="h-3.5 w-3.5 stroke-[2.4]" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 stroke-[2.2]" />
+              )}
+              <span className="sm:hidden">{copied ? "Copied" : "Copy"}</span>
+              <span className="hidden sm:inline">
+                {copied ? "Copied Markdown" : "Copy Markdown"}
+              </span>
+            </button>
+          </div>
+        )}
         <div className={markdownStyles.sheet} ref={mount} />
       </div>
 
@@ -316,6 +309,10 @@ const dbmlFitOptions = { padding: 0.18 };
 function PublicDbmlView({ canvas }: { canvas: PublicCanvas }) {
   const source = canvas.draft.source ?? "";
   const layout = canvas.draft.layout ?? {};
+  const [flow, setFlow] = useState<ReactFlowInstance<ReadOnlyTableNode> | null>(
+    null,
+  );
+  const [zoom, setZoom] = useState(1);
 
   const { nodes, edges, parseError } = useMemo<{
     nodes: ReadOnlyTableNode[];
@@ -415,9 +412,11 @@ function PublicDbmlView({ canvas }: { canvas: PublicCanvas }) {
       sourceLabel="DBML Source"
     >
       <div
-        className={`${dbmlStyles.shell} ${dbmlStyles.diagram} relative !h-full w-full overflow-hidden`}
+        className={`${dbmlStyles.shell} ${dbmlStyles.diagram} relative w-full overflow-hidden`}
         style={
           {
+            height: "100%",
+            minHeight: 0,
             background: "var(--canvas-paper, #ffffff)",
             "--xy-background-color": "var(--canvas-paper, #ffffff)",
           } as CSSProperties
@@ -427,6 +426,8 @@ function PublicDbmlView({ canvas }: { canvas: PublicCanvas }) {
           nodes={nodes}
           edges={edges}
           nodeTypes={dbmlNodeTypes}
+          onInit={setFlow}
+          onMove={(_, viewport) => setZoom(viewport.zoom)}
           fitView
           fitViewOptions={dbmlFitOptions}
           minZoom={0.15}
@@ -443,8 +444,15 @@ function PublicDbmlView({ canvas }: { canvas: PublicCanvas }) {
             size={1.2}
             color="var(--canvas-rule, #d1c5b5)"
           />
-          <Controls showInteractive={false} />
         </ReactFlow>
+        <CanvasZoomControls
+          zoom={zoom}
+          minZoom={0.15}
+          maxZoom={2.5}
+          onZoomOut={() => void flow?.zoomOut()}
+          onZoomIn={() => void flow?.zoomIn()}
+          onFit={() => void flow?.fitView(dbmlFitOptions)}
+        />
       </div>
     </PublicDiagramFrame>
   );
@@ -536,7 +544,8 @@ function PublicArchitectureView({ source }: { source: string }) {
       sourceLabel="Mermaid Architecture Source"
     >
       <div
-        className={`${architectureStyles.panel} ${architectureStyles.diagram} ${architectureStyles.stage} relative !h-full w-full overflow-hidden`}
+        className={`${architectureStyles.panel} ${architectureStyles.diagram} ${architectureStyles.stage} relative w-full overflow-hidden`}
+        style={{ height: "100%" }}
       >
         {svg ? (
           <>
@@ -565,42 +574,14 @@ function PublicArchitectureView({ source }: { source: string }) {
                 color="var(--diagram-dot)"
               />
             </ReactFlow>
-            <div
-              className={`${architectureStyles.zoomTools} paper-box paper-box--sm paper-box--white paper-box--shadow`}
-              role="group"
-              aria-label="Zoom controls"
-            >
-              <button
-                type="button"
-                className={architectureStyles.iconTool}
-                title="Zoom out"
-                aria-label="Zoom out"
-                disabled={zoom <= 0.04}
-                onClick={() => void flow?.zoomOut()}
-              >
-                <Minus size={16} aria-hidden="true" />
-              </button>
-              <output aria-label="Zoom level">{Math.round(zoom * 100)}%</output>
-              <button
-                type="button"
-                className={architectureStyles.iconTool}
-                title="Zoom in"
-                aria-label="Zoom in"
-                disabled={zoom >= 4}
-                onClick={() => void flow?.zoomIn()}
-              >
-                <Plus size={16} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={architectureStyles.fitTool}
-                title="Fit diagram"
-                aria-label="Fit diagram"
-                onClick={() => void flow?.fitView(architectureFitOptions)}
-              >
-                <Focus size={16} aria-hidden="true" /> <span>Fit</span>
-              </button>
-            </div>
+            <CanvasZoomControls
+              zoom={zoom}
+              minZoom={0.04}
+              maxZoom={4}
+              onZoomOut={() => void flow?.zoomOut()}
+              onZoomIn={() => void flow?.zoomIn()}
+              onFit={() => void flow?.fitView(architectureFitOptions)}
+            />
           </>
         ) : (
           <div className="flex h-full items-center justify-center">
@@ -625,6 +606,8 @@ function PublicVisimerView({
   umlSubtype?: UmlSubtype | null;
 }) {
   const mount = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<MermaidCanvasView | null>(null);
+  const zoom = useVisimerZoom(mount);
   const [invalid, setInvalid] = useState(false);
 
   useEffect(() => {
@@ -670,11 +653,13 @@ function PublicVisimerView({
       },
     });
 
+    viewRef.current = view;
     const offRender = view.on("render", ({ ok }) => {
       setInvalid(!ok);
     });
 
     return () => {
+      viewRef.current = null;
       offRender();
       view.destroy();
     };
@@ -697,6 +682,14 @@ function PublicVisimerView({
         className={`${flowStyles.diagram} ${umlSubtype ? umlStyles.diagram : ""} relative h-full w-full overflow-hidden`}
       >
         <div ref={mount} className="h-full w-full" />
+        <CanvasZoomControls
+          zoom={zoom}
+          minZoom={0.1}
+          maxZoom={4}
+          onZoomOut={() => viewRef.current?.zoomBy(1 / 1.25)}
+          onZoomIn={() => viewRef.current?.zoomBy(1.25)}
+          onFit={() => viewRef.current?.fitView()}
+        />
         {invalid && (
           <p className="paper-box paper-box--white absolute bottom-4 left-4 px-3 py-1.5 font-mono text-xs text-[var(--ink-mute)]">
             Diagram source has a syntax error and cannot be rendered yet.

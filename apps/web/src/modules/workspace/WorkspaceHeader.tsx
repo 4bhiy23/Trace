@@ -14,7 +14,6 @@ const FILTER_TABS: { id: FilterTab; label: string }[] = [
 ];
 
 interface WorkspaceHeaderProps {
-  title?: string;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onOpenMobileNav?: () => void;
@@ -22,7 +21,6 @@ interface WorkspaceHeaderProps {
 }
 
 export function WorkspaceHeader({
-  title,
   searchQuery,
   onSearchChange,
   onOpenMobileNav,
@@ -62,12 +60,6 @@ export function WorkspaceHeader({
           >
             <Menu className="h-4 w-4 stroke-[2.2]" />
           </button>
-        )}
-
-        {title && (
-          <p className="font-notebook-title hidden truncate text-base font-bold text-[var(--ink)] lg:block">
-            {title}
-          </p>
         )}
       </div>
 

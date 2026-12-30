@@ -32,6 +32,7 @@ import {
 import { canvasCollaboration, type CanvasDetail } from "@trace/shared";
 import { MermaidWysiwygEditor } from "@visimer/core";
 import { MermaidCanvasView } from "@visimer/dom";
+import { CanvasZoomControls, useVisimerZoom } from "../CanvasZoomControls";
 import {
   ArrowLeft,
   Lock,
@@ -129,6 +130,7 @@ export function FlowCanvas({
   const [previewSettled, setPreviewSettled] = useState(false);
   const editorMount = useRef<HTMLDivElement>(null);
   const diagramMount = useRef<HTMLDivElement>(null);
+  const zoom = useVisimerZoom(diagramMount);
   const activeEngine = useRef<MermaidWysiwygEditor>(null);
   const editorRef = useRef<EditorView | null>(null);
   const diagramViewRef = useRef<MermaidCanvasView | null>(null);
@@ -568,6 +570,16 @@ export function FlowCanvas({
               aria-hidden={(isMobile && showMobileSource) || undefined}
               className={`${styles.diagram} ${isMobile && showMobileSource ? "invisible" : ""}`}
             />
+            {!(isMobile && showMobileSource) && (
+              <CanvasZoomControls
+                zoom={zoom}
+                minZoom={0.1}
+                maxZoom={4}
+                onZoomOut={() => diagramViewRef.current?.zoomBy(1 / 1.25)}
+                onZoomIn={() => diagramViewRef.current?.zoomBy(1.25)}
+                onFit={() => diagramViewRef.current?.fitView()}
+              />
+            )}
             <MobileSourceOverlay
               open={isMobile && showMobileSource}
               label="Mermaid Source"

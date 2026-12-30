@@ -473,6 +473,17 @@ export function ArchitectureCanvas({
               </div>
             )}
             <div className={styles.panels} data-fullscreen={fullscreen}>
+              <section
+                className={`${styles.panel} ${fullscreen ? "" : "canvas-pane"}`}
+                hidden={fullscreen || isMobile}
+                aria-label="Source pane"
+              >
+                <h2>Mermaid source</h2>
+                <div
+                  className={`${styles.editor} ${canvas.remoteCursors}`}
+                  ref={mount}
+                />
+              </section>
               <ArchitectureDiagram
                 preview={preview}
                 source={source}
@@ -490,17 +501,6 @@ export function ArchitectureCanvas({
                 error={error?.source === source ? error.message : undefined}
                 applyEdit={applyEdit}
               />
-              <section
-                className={`${styles.panel} ${fullscreen ? "" : "canvas-pane"}`}
-                hidden={fullscreen || isMobile}
-                aria-label="Source pane"
-              >
-                <h2>Mermaid source</h2>
-                <div
-                  className={`${styles.editor} ${canvas.remoteCursors}`}
-                  ref={mount}
-                />
-              </section>
             </div>
           </>
         )}

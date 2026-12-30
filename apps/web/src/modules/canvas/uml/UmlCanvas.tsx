@@ -30,6 +30,7 @@ import {
   type UmlSubtype,
 } from "@trace/shared";
 import { CanvasParticipants } from "../CanvasParticipants";
+import { CanvasZoomControls, useVisimerZoom } from "../CanvasZoomControls";
 import { cacheCanvasPage } from "../cache-canvas-page";
 import { canvasHref } from "../canvas-api";
 import type {
@@ -116,6 +117,7 @@ export function UmlCanvas({
   const saving = syncing || status === "Saving on device";
   const editorMount = useRef<HTMLDivElement>(null);
   const diagramMount = useRef<HTMLDivElement>(null);
+  const zoom = useVisimerZoom(diagramMount);
   const activeEngine = useRef<MermaidWysiwygEditor>(null);
   const editorRef = useRef<EditorView | null>(null);
   const diagramRef = useRef<MermaidCanvasView | null>(null);
@@ -574,6 +576,16 @@ export function UmlCanvas({
                 aria-hidden={(isMobile && showMobileSource) || undefined}
                 className={`${styles.diagram} ${umlStyles.diagram} ${isMobile && showMobileSource ? "invisible" : ""}`}
               />
+              {!(isMobile && showMobileSource) && (
+                <CanvasZoomControls
+                  zoom={zoom}
+                  minZoom={0.1}
+                  maxZoom={4}
+                  onZoomOut={() => diagramRef.current?.zoomBy(1 / 1.25)}
+                  onZoomIn={() => diagramRef.current?.zoomBy(1.25)}
+                  onFit={() => diagramRef.current?.fitView()}
+                />
+              )}
               <MobileSourceOverlay
                 open={isMobile && showMobileSource}
                 label="Mermaid Source"

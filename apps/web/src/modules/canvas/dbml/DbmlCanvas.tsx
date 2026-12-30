@@ -46,7 +46,6 @@ import {
 } from "@codemirror/view";
 import {
   Background,
-  Controls,
   Handle,
   MarkerType,
   Position,
@@ -56,7 +55,9 @@ import {
   type Node,
   type NodeChangeset,
   type NodeProps,
+  type ReactFlowInstance,
 } from "@xyflow/react";
+import { CanvasZoomControls } from "../CanvasZoomControls";
 import {
   ArrowLeft,
   Check,
@@ -335,6 +336,11 @@ export function DbmlCanvas({
   const [locked, setLocked] = useState(false);
   const isMobile = useIsMobile();
   const [showMobileSource, setShowMobileSource] = useState(false);
+  const [flow, setFlow] = useState<Pick<
+    ReactFlowInstance<TableNode>,
+    "zoomIn" | "zoomOut" | "fitView"
+  > | null>(null);
+  const [zoom, setZoom] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);
   const readOnly = accessReadOnly || locked || isMobile;
   const [draft, setDraft] = useState<Draft>({ source: "", layout: {} });
@@ -1304,6 +1310,11 @@ export function DbmlCanvas({
                     nodes={nodes}
                     edges={edges}
                     nodeTypes={nodeTypes}
+                    onInit={(instance) => {
+                      setFlow(instance);
+                      setZoom(instance.getZoom());
+                    }}
+                    onMove={(_, viewport) => setZoom(viewport.zoom)}
                     fitView
                     onlyRenderVisibleElements={tables.length >= 100}
                     nodesDraggable={!readOnly}
@@ -1311,6 +1322,7 @@ export function DbmlCanvas({
                     edgesReconnectable={false}
                     deleteKeyCode={null}
                     minZoom={0.2}
+                    maxZoom={2.5}
                     onNodeClick={(_event, node) =>
                       reveal(node.data.table.range)
                     }
@@ -1333,8 +1345,17 @@ export function DbmlCanvas({
                       gap={20}
                       size={1.2}
                     />
-                    <Controls showInteractive={false} />
                   </ReactFlow>
+                )}
+                {tables.length > 0 && !(isMobile && showMobileSource) && (
+                  <CanvasZoomControls
+                    zoom={zoom}
+                    minZoom={0.2}
+                    maxZoom={2.5}
+                    onZoomOut={() => void flow?.zoomOut()}
+                    onZoomIn={() => void flow?.zoomIn()}
+                    onFit={() => void flow?.fitView({ padding: 0.18 })}
+                  />
                 )}
               </div>
               <MobileSourceOverlay

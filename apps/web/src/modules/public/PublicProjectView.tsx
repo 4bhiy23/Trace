@@ -3,10 +3,9 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Folder, Lock, Search, X } from "lucide-react";
+import { Lock, Search, X } from "lucide-react";
 import type { CanvasType } from "@trace/shared";
 import { ApiClientError } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
 import { publicFileHref } from "@/modules/canvas/canvas-api";
 import { FilesTable } from "@/modules/workspace/FilesTable";
 import { RoughBox } from "@/modules/workspace/RoughBox";
@@ -68,15 +67,6 @@ export function PublicProjectView({ projectId }: { projectId: string }) {
         return sortDirection === "asc" ? diff : -diff;
       });
   }, [canvases, searchQuery, typeFilter, sortField, sortDirection]);
-
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
-    } else {
-      setSortField(field);
-      setSortDirection(field === "name" || field === "type" ? "asc" : "desc");
-    }
-  };
 
   if (isPending) {
     return (
@@ -141,154 +131,149 @@ export function PublicProjectView({ projectId }: { projectId: string }) {
 
   return (
     <div className="grid-paper flex min-h-dvh flex-col">
-      <PublicHeader workspaceName={data.workspaceName} />
+      <PublicHeader />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        <div className="mb-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-3 pb-8 sm:px-6 sm:pt-4 sm:pb-10">
+        <div className="mb-5">
           <RoughBox
             seed={9}
             fill="var(--paper-sheet)"
-            amp={1.45}
+            amp={1.35}
             rings="none"
             shadow="drop-shadow(3px 4px 0 rgba(21,20,15,0.12))"
-            bodyClassName="flex flex-col gap-3 px-4 pt-4 pb-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:pt-5 sm:pb-6"
+            className="w-full"
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="paper-box paper-box--sm paper-box--lime flex h-10 w-10 shrink-0 items-center justify-center">
-                <Folder className="h-5 w-5 stroke-[2]" />
-              </div>
-              <div className="min-w-0">
-                <h1 className="font-notebook-title truncate text-3xl leading-[1.08] font-bold tracking-tight text-[var(--ink)] sm:text-4xl">
-                  {data.project.name}
-                </h1>
-                <p className="font-mono text-xs text-[var(--ink-mute)]">
-                  {canvases.length}{" "}
-                  {canvases.length === 1 ? "canvas" : "canvases"} · Read only
-                </p>
-              </div>
+            <svg
+              viewBox="0 0 96 96"
+              width="104"
+              height="104"
+              role="img"
+              aria-label="Public project"
+              className="pointer-events-none absolute -top-[13px] -right-[13px] z-20 overflow-visible select-none drop-shadow-[0_2px_0_rgba(17,17,17,0.16)]"
+            >
+              <path
+                d="M 14 7 L 14 16 L 23 16 Z"
+                fill="#9b77e0"
+                stroke="#111111"
+                strokeWidth="1.75"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M 89 82 L 80 82 L 80 73 Z"
+                fill="#9b77e0"
+                stroke="#111111"
+                strokeWidth="1.75"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M 14 7 L 44 7 L 89 52 L 89 82 Z"
+                fill="#d3b8fc"
+                stroke="#111111"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+              <text
+                x="59"
+                y="37"
+                textAnchor="middle"
+                dominantBaseline="central"
+                transform="rotate(45 59 37)"
+                fill="#111111"
+                className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em]"
+              >
+                PUBLIC
+              </text>
+            </svg>
+            <div className="px-5 py-6 sm:px-7 sm:py-7">
+              <h1 className="font-notebook-title truncate pr-10 text-3xl leading-[1.08] font-bold tracking-tight text-[var(--ink)] sm:text-4xl md:text-[2.75rem]">
+                {data.project.name}
+              </h1>
             </div>
-
-            {typeCounts.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {typeCounts.map(([type, count]) => (
-                  <span
-                    key={type}
-                    className="paper-box paper-box--sm paper-box--cream px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[var(--ink-mute)]"
-                  >
-                    {count} {TYPE_LABELS[type]}
-                  </span>
-                ))}
-              </div>
-            )}
           </RoughBox>
         </div>
 
-        {canvases.length > 1 && (
-          <div className="mb-5 space-y-3">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="paper-input-wrap relative flex h-9 w-full items-center px-3 sm:max-w-xs">
-                <Search className="pointer-events-none mr-2 h-4 w-4 shrink-0 stroke-[2.2] text-[var(--ink)]" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search canvases…"
-                  aria-label="Search canvases in this project"
-                  className="w-full border-none bg-transparent font-mono text-base font-medium text-[var(--ink)] outline-none placeholder:text-[var(--ink-faint)] sm:text-xs"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Clear search"
-                    className="ml-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center text-[var(--ink-mute)] hover:text-[var(--ink)]"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div
-                className="flex flex-wrap items-center gap-1 font-mono text-[11px]"
-                role="group"
-                aria-label="Sort canvases"
-              >
-                <span className="mr-1 text-[var(--ink-faint)]">Sort:</span>
-                {(
-                  [
-                    { id: "edited", label: "Edited" },
-                    { id: "name", label: "Name" },
-                    { id: "type", label: "Type" },
-                  ] as { id: SortField; label: string }[]
-                ).map((opt) => {
-                  const active = sortField === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => handleSort(opt.id)}
-                      className={
-                        active
-                          ? "paper-box paper-box--sm paper-box--cream cursor-pointer px-2 py-0.5 font-bold text-[var(--ink)]"
-                          : "cursor-pointer px-1.5 py-0.5 text-[var(--ink-mute)] hover:text-[var(--ink)]"
-                      }
-                    >
-                      {opt.label}
-                      {active && (
-                        <span className="ml-1">
-                          {sortDirection === "asc" ? "↑" : "↓"}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+        <div className="mb-4">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex shrink-0 items-baseline gap-2">
+              <h2 className="font-notebook-title text-lg font-bold text-[var(--ink)]">
+                Canvases
+              </h2>
+              <span className="font-mono text-xs text-[var(--ink-mute)] tabular-nums">
+                ({filteredCanvases.length})
+              </span>
             </div>
 
-            {typeCounts.length > 1 && (
-              <div
-                role="tablist"
-                aria-label="Filter by canvas type"
-                className="flex flex-wrap items-center gap-2"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={typeFilter === "all"}
-                  onClick={() => setTypeFilter("all")}
-                  className={cn(
-                    "paper-btn h-7.5 shrink-0 px-2.5 font-mono text-[11px] font-bold whitespace-nowrap",
-                    typeFilter === "all"
-                      ? "paper-btn--lime paper-btn--shadow"
-                      : "paper-btn--white",
-                  )}
-                >
-                  All ({canvases.length})
-                </button>
-                {typeCounts.map(([type, count]) => {
-                  const active = typeFilter === type;
-                  return (
+            <div className="hidden min-w-6 flex-1 border-t border-[var(--ink)]/15 sm:block" />
+
+            {canvases.length > 1 && (
+              <div className="flex w-full items-center gap-2 sm:w-auto">
+                {/* Search bar on the left */}
+                <div className="paper-input-wrap relative flex h-8 min-w-0 flex-1 items-center px-2.5 sm:w-64 sm:flex-none">
+                  <Search className="pointer-events-none mr-1.5 h-3.5 w-3.5 shrink-0 stroke-[2.2] text-[var(--ink-mute)]" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search canvases…"
+                    aria-label="Search canvases in this project"
+                    className="w-full min-w-0 border-none bg-transparent font-mono text-xs font-medium text-[var(--ink)] outline-none placeholder:text-[var(--ink-faint)]"
+                  />
+                  {searchQuery && (
                     <button
-                      key={type}
                       type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setTypeFilter(type)}
-                      className={cn(
-                        "paper-btn h-7.5 shrink-0 px-2.5 font-mono text-[11px] font-bold whitespace-nowrap",
-                        active
-                          ? "paper-btn--lime paper-btn--shadow"
-                          : "paper-btn--white",
-                      )}
+                      onClick={() => setSearchQuery("")}
+                      aria-label="Clear search"
+                      className="ml-1 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center text-[var(--ink-mute)] hover:text-[var(--ink)]"
                     >
-                      {TYPE_LABELS[type]} ({count})
+                      <X className="h-3 w-3" />
                     </button>
-                  );
-                })}
+                  )}
+                </div>
+
+                {/* Type dropdown */}
+                {typeCounts.length > 1 && (
+                  <div className="paper-box paper-box--sm paper-box--white flex h-8 shrink-0 items-center px-1.5 sm:px-2">
+                    <select
+                      aria-label="Filter by canvas type"
+                      value={typeFilter}
+                      onChange={(e) =>
+                        setTypeFilter(e.target.value as CanvasType | "all")
+                      }
+                      className="max-w-[78px] cursor-pointer truncate bg-transparent font-mono text-[11px] font-bold text-[var(--ink)] outline-none sm:max-w-none"
+                    >
+                      <option value="all">All types</option>
+                      {typeCounts.map(([type, count]) => (
+                        <option key={type} value={type}>
+                          {TYPE_LABELS[type]} ({count})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Sort dropdown */}
+                <div className="paper-box paper-box--sm paper-box--white flex h-8 shrink-0 items-center px-1.5 sm:px-2">
+                  <select
+                    aria-label="Sort canvases"
+                    value={sortField}
+                    onChange={(e) => {
+                      const next = e.target.value as SortField;
+                      setSortField(next);
+                      setSortDirection(
+                        next === "name" || next === "type" ? "asc" : "desc",
+                      );
+                    }}
+                    className="max-w-[66px] cursor-pointer truncate bg-transparent font-mono text-[11px] font-bold text-[var(--ink)] outline-none sm:max-w-none"
+                  >
+                    <option value="edited">Edited</option>
+                    <option value="name">Name</option>
+                    <option value="type">Type</option>
+                  </select>
+                </div>
               </div>
             )}
           </div>
-        )}
+        </div>
 
         {hasActiveFilters && filteredCanvases.length === 0 ? (
           <RoughBox

@@ -23,14 +23,19 @@
   position: sticky;
   z-index: 2;
   top: 0;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
   align-items: center;
   gap: 0.625rem 1rem;
-  padding: 0.75rem
-    max(var(--canvas-gutter), calc((100% - var(--canvas-width)) / 2));
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.6rem var(--canvas-gutter);
   border-bottom: 1.85px solid var(--ink);
   background: var(--canvas-toolbar);
+}
+
+.toolbar[hidden] {
+  display: none;
 }
 
 .back,
@@ -52,6 +57,7 @@
 }
 
 .back {
+  justify-self: start;
   padding: 0.4rem 0.75rem;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-weight: 700;
@@ -65,7 +71,9 @@
 }
 
 .title {
-  flex: 1 1 0;
+  justify-self: center;
+  justify-content: center;
+  max-width: 100%;
   min-width: 0;
   font-family: var(--font-serif), Georgia, serif;
   font-size: 1.2rem;
@@ -119,6 +127,7 @@
 }
 
 .activity {
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -179,7 +188,7 @@
 @media (max-width: 40rem) {
   .toolbar {
     min-height: 3.5rem;
-    flex-wrap: nowrap;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     padding: 0.5rem 0.75rem;
     gap: 0.625rem;
   }

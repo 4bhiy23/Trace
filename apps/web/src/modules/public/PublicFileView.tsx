@@ -97,10 +97,6 @@ export function PublicFileView({ canvasId }: { canvasId: string }) {
     );
   }
 
-  const badge =
-    data.canvas.type === "uml" && data.canvas.subtype === "sequence"
-      ? "SEQUENCE"
-      : data.canvas.type.toUpperCase();
   const backHref = data.isProjectPublic
     ? publicProjectHref(data.canvas.projectId)
     : undefined;
@@ -110,9 +106,8 @@ export function PublicFileView({ canvasId }: { canvasId: string }) {
       className={`grid-paper flex min-h-dvh flex-col ${canvasStyles.canvas}`}
     >
       <PublicHeader
-        workspaceName={data.workspaceName}
         title={data.canvas.name}
-        badge={badge}
+        canvasType={data.canvas.type}
         backHref={backHref}
         backLabel={data.projectName}
       />

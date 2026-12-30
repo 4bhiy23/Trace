@@ -10,17 +10,16 @@ import {
 import {
   ArrowRight,
   Box,
-  Focus,
   FolderPlus,
   Link2,
   Lock,
   LockOpen,
   Maximize2,
   Minimize2,
-  Minus,
   Plus,
   X,
 } from "lucide-react";
+import { CanvasZoomControls } from "../CanvasZoomControls";
 import type { ChangeSpec } from "@codemirror/state";
 import {
   addArchitectureItem,
@@ -449,43 +448,15 @@ export function ArchitectureDiagram({
                 : "Rendering diagram…"}
             </div>
           )}
-          <div
-            className={`${styles.zoomTools} paper-box paper-box--sm paper-box--white paper-box--shadow`}
-            role="group"
-            aria-label="Zoom controls"
-          >
-            <button
-              type="button"
-              className={styles.iconTool}
-              title="Zoom out"
-              aria-label="Zoom out"
-              disabled={!geometry || zoom <= 0.04}
-              onClick={() => void flow?.zoomOut()}
-            >
-              <Minus size={16} aria-hidden="true" />
-            </button>
-            <output aria-label="Zoom level">{Math.round(zoom * 100)}%</output>
-            <button
-              type="button"
-              className={styles.iconTool}
-              title="Zoom in"
-              aria-label="Zoom in"
-              disabled={!geometry || zoom >= 4}
-              onClick={() => void flow?.zoomIn()}
-            >
-              <Plus size={16} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className={styles.fitTool}
-              title="Fit diagram"
-              aria-label="Fit diagram"
-              disabled={!geometry}
-              onClick={() => void flow?.fitView(fitOptions)}
-            >
-              <Focus size={16} aria-hidden="true" /> <span>Fit</span>
-            </button>
-          </div>
+          <CanvasZoomControls
+            zoom={zoom}
+            minZoom={0.04}
+            maxZoom={4}
+            disabled={!geometry}
+            onZoomOut={() => void flow?.zoomOut()}
+            onZoomIn={() => void flow?.zoomIn()}
+            onFit={() => void flow?.fitView(fitOptions)}
+          />
         </div>
         <MobileSourceOverlay
           open={viewOnlyMobile && showMobileSource}

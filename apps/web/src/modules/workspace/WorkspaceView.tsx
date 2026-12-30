@@ -1,9 +1,16 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, {
+  useState,
+  useMemo,
+  useEffect,
+  useCallback,
+  useRef,
+} from "react";
 import {
+  AlertCircle,
+  Check,
   HelpCircle,
-  ArrowLeft,
   ArchiveRestore,
   Globe,
   Link2,
@@ -11,6 +18,7 @@ import {
   MoreHorizontal,
   Pencil,
   Trash2,
+  X,
 } from "lucide-react";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { WorkspaceFilterTabs, WorkspaceHeader } from "./WorkspaceHeader";
@@ -161,7 +169,12 @@ export function WorkspaceView() {
     name: string;
   } | null>(null);
   const [newName, setNewName] = useState("");
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    id: number;
+    message: string;
+    tone: "success" | "error";
+  } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   // Live Workspaces Query
   const { data: workspacesData = [] } = useQuery(workspaceQueries.list());
@@ -300,11 +313,37 @@ export function WorkspaceView() {
     navigateWorkspaceUrl,
   ]);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 2800);
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
+  }, []);
+
+  const showToast = useCallback(
+    (msg: string, tone: "success" | "error" = "success") => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      setToast({ id: Date.now(), message: msg, tone });
+      toastTimerRef.current = window.setTimeout(
+        () => {
+          setToast(null);
+          toastTimerRef.current = null;
+        },
+        tone === "error" ? 4500 : 3200,
+      );
+    },
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
   }, []);
 
   const handleWorkspaceDeleted = useCallback(
@@ -718,6 +757,7 @@ export function WorkspaceView() {
           err instanceof Error
             ? err.message
             : "Could not update project visibility",
+          "error",
         );
       }
     },
@@ -743,6 +783,7 @@ export function WorkspaceView() {
           err instanceof Error
             ? err.message
             : "Could not update canvas visibility",
+          "error",
         );
       }
     },
@@ -763,7 +804,10 @@ export function WorkspaceView() {
       void queryClient.invalidateQueries({ queryKey });
       showToast(`Renamed canvas to "${updated.name}"`);
     } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : "Could not rename canvas");
+      showToast(
+        err instanceof Error ? err.message : "Could not rename canvas",
+        "error",
+      );
       throw err;
     }
   };
@@ -856,6 +900,7 @@ export function WorkspaceView() {
     } catch (err: unknown) {
       showToast(
         err instanceof Error ? err.message : "Failed to archive project",
+        "error",
       );
     }
   };
@@ -868,6 +913,7 @@ export function WorkspaceView() {
     } catch (err: unknown) {
       showToast(
         err instanceof Error ? err.message : "Failed to unarchive project",
+        "error",
       );
     }
   };
@@ -886,7 +932,7 @@ export function WorkspaceView() {
         err instanceof Error
           ? err.message
           : "Failed to permanently delete project";
-      showToast(message);
+      showToast(message, "error");
       throw err;
     }
   };
@@ -944,13 +990,6 @@ export function WorkspaceView() {
       <div className="flex h-dvh min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Header Bar */}
         <WorkspaceHeader
-          title={
-            currentView === "collaborators"
-              ? "Collaborators"
-              : isArchivedView
-                ? "Archived projects"
-                : undefined
-          }
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onOpenMobileNav={() => setIsMobileNavOpen(true)}
@@ -1037,22 +1076,7 @@ export function WorkspaceView() {
                             </text>
                           </svg>
                         )}
-                      <div className="space-y-2.5 px-4 pt-3 pb-4 sm:px-6 sm:pt-3.5 sm:pb-5">
-                        <div className="flex min-w-0 items-center gap-1.5 pr-16 font-mono text-[11px] text-[var(--ink-mute)]">
-                          <button
-                            type="button"
-                            onClick={() => handleSelectView("dashboard")}
-                            className="inline-flex cursor-pointer items-center gap-1 hover:text-[var(--ink)] hover:underline"
-                          >
-                            <ArrowLeft className="h-3 w-3 stroke-[2.4]" />
-                            <span>Projects</span>
-                          </button>
-                          <span aria-hidden="true">/</span>
-                          <span className="truncate">
-                            {selectedProject.archivedAt ? "Archived" : "Active"}
-                          </span>
-                        </div>
-
+                      <div className="px-5 py-6 sm:px-7 sm:py-7">
                         <div className="flex items-center justify-between gap-3">
                           <div className="min-w-0 flex-1">
                             <h1 className="font-notebook-title truncate text-3xl leading-[1.08] font-bold tracking-tight text-[var(--ink)] sm:text-4xl md:text-[2.75rem]">
@@ -1065,14 +1089,7 @@ export function WorkspaceView() {
                             )}
                           </div>
 
-                          <div
-                            className={
-                              selectedProject.isPublic &&
-                              !selectedProject.archivedAt
-                                ? "mr-4 flex shrink-0 items-center gap-2 sm:mr-8"
-                                : "flex shrink-0 items-center gap-2"
-                            }
-                          >
+                          <div className="flex shrink-0 items-center gap-2">
                             {isOwnerOrAdmin && selectedProject.archivedAt && (
                               <Button
                                 type="button"
@@ -1613,9 +1630,46 @@ export function WorkspaceView() {
       />
 
       {/* Action Toast */}
-      {toastMessage && (
-        <div className="paper-box paper-box--ink paper-box--shadow fixed bottom-5 left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 px-4 py-2.5 text-center font-mono text-xs font-bold sm:px-5 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
-          {toastMessage}
+      {toast && (
+        <div
+          key={toast.id}
+          role={toast.tone === "error" ? "alert" : "status"}
+          aria-live={toast.tone === "error" ? "assertive" : "polite"}
+          className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex justify-center sm:inset-x-auto sm:right-6 sm:bottom-6 sm:justify-end"
+        >
+          <div
+            className={`paper-box paper-box--shadow pointer-events-auto flex w-full max-w-sm items-center gap-3 px-3.5 py-2.5 drop-shadow-[0_6px_14px_rgba(17,17,17,0.22)] sm:w-auto sm:min-w-[260px] sm:max-w-md animate-in fade-in-0 slide-in-from-bottom-2 duration-200 ${
+              toast.tone === "error"
+                ? "paper-box--danger-solid text-white"
+                : "paper-box--ink text-[#faf7f2] dark:text-[#111111]"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`flex h-6 w-6 shrink-0 items-center justify-center border-[1.5px] ${
+                toast.tone === "error"
+                  ? "border-white/80 bg-white text-[#c92a2a]"
+                  : "border-[#E9FFA3] bg-[#E9FFA3] text-[#111111] dark:border-[#111111]"
+              }`}
+            >
+              {toast.tone === "error" ? (
+                <AlertCircle className="h-3.5 w-3.5 stroke-[2.4]" />
+              ) : (
+                <Check className="h-3.5 w-3.5 stroke-[2.8]" />
+              )}
+            </span>
+            <p className="min-w-0 flex-1 font-mono text-xs leading-snug font-semibold break-words">
+              {toast.message}
+            </p>
+            <button
+              type="button"
+              onClick={dismissToast}
+              aria-label="Dismiss notification"
+              className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center opacity-70 transition-opacity hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5 stroke-[2.4]" />
+            </button>
+          </div>
         </div>
       )}
     </div>
