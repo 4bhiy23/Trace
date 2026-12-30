@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { markdownTabSchema } from "./markdown-tabs";
 
 export const workspaceRoleSchema = z.enum(["owner", "admin", "member"]);
 export type WorkspaceRole = z.infer<typeof workspaceRoleSchema>;
@@ -118,6 +119,7 @@ export function readCanvasLayout(entries: Iterable<[string, unknown]>) {
 export const canvasDraftSchema = z.object({
   identity: canvasIdentitySchema,
   source: z.string().optional(),
+  tabs: z.array(markdownTabSchema).optional(),
   model: z.unknown().optional(),
   layout: canvasLayoutSchema.default({}),
 });
@@ -446,6 +448,9 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
 
 export const canvasCollaboration = {
   text: "markdown",
+  tabs: "tabs",
+  tabContents: "tabContents",
+  activeTab: "activeTab",
   layout: "layout",
   drag: "drag",
   accessDenied: "Canvas access denied",

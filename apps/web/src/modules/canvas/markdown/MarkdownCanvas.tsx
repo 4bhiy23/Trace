@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   LockOpen,
   Maximize2,
   Minimize2,
+  PanelLeft,
 } from "lucide-react";
 import {
   acceptCompletion,
@@ -30,10 +31,24 @@ import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { GFM } from "@lezer/markdown";
-import { canvasCollaboration } from "@trace/shared";
+import {
+  canvasCollaboration,
+  collectSubtreeIds,
+  computeTabMove,
+  DEFAULT_MARKDOWN_TAB_ID,
+  DEFAULT_MARKDOWN_TAB_TITLE,
+  getFirstRootTabId,
+  nextSiblingTabOrder,
+  sanitizeTabTitle,
+  UNTITLED_MARKDOWN_TAB_TITLE,
+  type MarkdownTabMeta,
+  type TabDropPosition,
+} from "@trace/shared";
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
 import * as Y from "yjs";
 import { markdownPreview } from "./markdown-preview";
+import { readTabUrlParam, writeTabUrlParam } from "./markdown-tab-url";
+import { MarkdownTabsSidebar } from "./MarkdownTabsSidebar";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import type { OfflineCanvas, OfflineDraft } from "../offline-drafts";
@@ -78,10 +93,48 @@ const editAccess = (readOnly: boolean) => [
           ...yUndoManagerKeymap,
         ]),
       ]),
-  placeholder(
-    readOnly ? "This canvas is empty." : "Start writing in Markdown…",
-  ),
+  placeholder(readOnly ? "This tab is empty." : "Start writing in Markdown…"),
 ];
+
+function readTabsMetaFromDoc(document: Y.Doc): {
+  tabs: MarkdownTabMeta[];
+  usesLegacyText: boolean;
+} {
+  const tabsMap = document.getMap<Y.Map<unknown>>(canvasCollaboration.tabs);
+  if (tabsMap.size === 0) {
+    return {
+      tabs: [
+        {
+          id: DEFAULT_MARKDOWN_TAB_ID,
+          title: DEFAULT_MARKDOWN_TAB_TITLE,
+          parentId: null,
+          order: 0,
+        },
+      ],
+      usesLegacyText: true,
+    };
+  }
+  const tabs: MarkdownTabMeta[] = [];
+  for (const [id, meta] of tabsMap.entries()) {
+    if (!(meta instanceof Y.Map)) continue;
+    const rawTitle = meta.get("title");
+    const rawParentId = meta.get("parentId");
+    const rawOrder = meta.get("order");
+    tabs.push({
+      id,
+      title: sanitizeTabTitle(typeof rawTitle === "string" ? rawTitle : ""),
+      parentId:
+        typeof rawParentId === "string" && rawParentId.length > 0
+          ? rawParentId
+          : null,
+      order:
+        typeof rawOrder === "number" && Number.isFinite(rawOrder)
+          ? rawOrder
+          : 0,
+    });
+  }
+  return { tabs, usesLegacyText: false };
+}
 
 export function MarkdownCanvas({
   canvas,
@@ -99,22 +152,112 @@ export function MarkdownCanvas({
   const isMobile = useIsMobile();
   const [locked, setLocked] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
-  const { room, status, people, selfId, unprotected } = useCanvasRoom(
-    canvas,
-    local,
-    {
-      recoverReadOnly: true,
-    },
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [tabsState, setTabsState] = useState<{
+    tabs: MarkdownTabMeta[];
+    usesLegacyText: boolean;
+  }>(() => ({
+    tabs: [
+      {
+        id: DEFAULT_MARKDOWN_TAB_ID,
+        title: DEFAULT_MARKDOWN_TAB_TITLE,
+        parentId: null,
+        order: 0,
+      },
+    ],
+    usesLegacyText: true,
+  }));
+  const [activeTabId, setActiveTabId] = useState<string>(
+    () => readTabUrlParam() ?? DEFAULT_MARKDOWN_TAB_ID,
   );
+  const previousParentRef = useRef<string | null>(null);
+
+  const { room, status, people, selfId, peersByTab, unprotected } =
+    useCanvasRoom(canvas, local, {
+      recoverReadOnly: true,
+      trackActiveTab: true,
+    });
   const accessReadOnly = room?.readOnly ?? true;
   const readOnly = accessReadOnly || locked || isMobile;
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
 
+  // Observe Yjs tab metadata map.
+  useEffect(() => {
+    if (!room) return;
+    const tabsMap = room.document.getMap<Y.Map<unknown>>(
+      canvasCollaboration.tabs,
+    );
+    const syncTabs = () => {
+      setTabsState(readTabsMetaFromDoc(room.document));
+    };
+    syncTabs();
+    tabsMap.observeDeep(syncTabs);
+    return () => {
+      tabsMap.unobserveDeep(syncTabs);
+    };
+  }, [room]);
+
+  // Keep activeTabId valid when tabs load or another user deletes the active tab.
+  useEffect(() => {
+    const { tabs } = tabsState;
+    if (tabs.length === 0) return;
+    const current = tabs.find((tab) => tab.id === activeTabId);
+    if (current) {
+      previousParentRef.current = current.parentId;
+      return;
+    }
+    const parentFallback = previousParentRef.current
+      ? tabs.find((tab) => tab.id === previousParentRef.current)?.id
+      : null;
+    const fallback =
+      parentFallback ?? getFirstRootTabId(tabs) ?? tabs[0]?.id ?? "";
+    if (fallback && fallback !== activeTabId) {
+      setActiveTabId(fallback);
+    }
+  }, [tabsState, activeTabId]);
+
+  // Sync URL query param (?tab=<id>) and collaborator awareness.
+  useEffect(() => {
+    if (!activeTabId) return;
+    if (!tabsState.tabs.some((tab) => tab.id === activeTabId)) return;
+    writeTabUrlParam(activeTabId);
+    room?.publishActiveTab(activeTabId);
+  }, [activeTabId, room, tabsState.tabs]);
+
+  const effectiveTabExists = tabsState.tabs.some(
+    (tab) => tab.id === activeTabId,
+  );
+  const boundTabId = effectiveTabExists
+    ? activeTabId
+    : (getFirstRootTabId(tabsState.tabs) ?? DEFAULT_MARKDOWN_TAB_ID);
+
+  // Bind CodeMirror + yCollab to the active tab's Y.Text.
   useEffect(() => {
     if (!room || !mount.current) return;
 
-    const text = room.document.getText(canvasCollaboration.text);
+    let text: Y.Text;
+    if (tabsState.usesLegacyText) {
+      text = room.document.getText(canvasCollaboration.text);
+    } else {
+      const contentsMap = room.document.getMap<Y.Text>(
+        canvasCollaboration.tabContents,
+      );
+      const existing = contentsMap.get(boundTabId);
+      if (existing instanceof Y.Text) {
+        text = existing;
+      } else {
+        // Defensive fallback if metadata synced slightly ahead of tabContents.
+        text = new Y.Text();
+        if (!room.readOnly) {
+          room.document.transact(() => {
+            if (!contentsMap.has(boundTabId)) contentsMap.set(boundTabId, text);
+          });
+          text = contentsMap.get(boundTabId) ?? text;
+        }
+      }
+    }
+
     const undoManager = new Y.UndoManager(text);
     const view = new EditorView({
       parent: mount.current,
@@ -151,7 +294,7 @@ export function MarkdownCanvas({
       view.destroy();
       undoManager.destroy();
     };
-  }, [room]);
+  }, [room, boundTabId, tabsState.usesLegacyText]);
 
   // Dynamically toggle read-only preview mode (hides raw Markdown source & locks edits)
   const effectivePreviewOnly = readOnly || fullscreen;
@@ -174,6 +317,137 @@ export function MarkdownCanvas({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [fullscreen]);
+
+  const ensureMaterializedTabs = useCallback(() => {
+    if (!room || room.readOnly) return;
+    const tabsMap = room.document.getMap<Y.Map<unknown>>(
+      canvasCollaboration.tabs,
+    );
+    if (tabsMap.size > 0) return;
+    const contentsMap = room.document.getMap<Y.Text>(
+      canvasCollaboration.tabContents,
+    );
+    const legacy = room.document.getText(canvasCollaboration.text).toString();
+    room.document.transact(() => {
+      const meta = new Y.Map<unknown>();
+      meta.set("title", DEFAULT_MARKDOWN_TAB_TITLE);
+      meta.set("parentId", null);
+      meta.set("order", 0);
+      tabsMap.set(DEFAULT_MARKDOWN_TAB_ID, meta);
+      const text = new Y.Text();
+      if (legacy) text.insert(0, legacy);
+      contentsMap.set(DEFAULT_MARKDOWN_TAB_ID, text);
+    });
+  }, [room]);
+
+  const handleCreateTab = useCallback(
+    (parentId: string | null) => {
+      if (!room || readOnly) return;
+      ensureMaterializedTabs();
+      const currentTabs = readTabsMetaFromDoc(room.document).tabs;
+      const newId = crypto.randomUUID();
+      const order = nextSiblingTabOrder(currentTabs, parentId);
+      const tabsMap = room.document.getMap<Y.Map<unknown>>(
+        canvasCollaboration.tabs,
+      );
+      const contentsMap = room.document.getMap<Y.Text>(
+        canvasCollaboration.tabContents,
+      );
+      room.document.transact(() => {
+        const meta = new Y.Map<unknown>();
+        meta.set("title", UNTITLED_MARKDOWN_TAB_TITLE);
+        meta.set("parentId", parentId);
+        meta.set("order", order);
+        tabsMap.set(newId, meta);
+        contentsMap.set(newId, new Y.Text());
+      });
+      setActiveTabId(newId);
+      return newId;
+    },
+    [ensureMaterializedTabs, readOnly, room],
+  );
+
+  const handleRenameTab = useCallback(
+    (tabId: string, title: string) => {
+      if (!room || readOnly) return;
+      ensureMaterializedTabs();
+      const tabsMap = room.document.getMap<Y.Map<unknown>>(
+        canvasCollaboration.tabs,
+      );
+      const meta = tabsMap.get(tabId);
+      if (!(meta instanceof Y.Map)) return;
+      const next = sanitizeTabTitle(title);
+      if (meta.get("title") === next) return;
+      room.document.transact(() => {
+        meta.set("title", next);
+      });
+    },
+    [ensureMaterializedTabs, readOnly, room],
+  );
+
+  const handleDeleteTab = useCallback(
+    (tabId: string) => {
+      if (!room || readOnly) return;
+      const { tabs } = readTabsMetaFromDoc(room.document);
+      if (tabs.length <= 1) return;
+      const subtreeIds = collectSubtreeIds(tabs, tabId);
+      if (subtreeIds.length >= tabs.length) return;
+
+      const contentsMap = room.document.getMap<Y.Text>(
+        canvasCollaboration.tabContents,
+      );
+      const hasSubtabs = subtreeIds.length > 1;
+      const hasContent = subtreeIds.some(
+        (id) => (contentsMap.get(id)?.toString().trim().length ?? 0) > 0,
+      );
+      if (hasSubtabs || hasContent) {
+        const targetTitle =
+          tabs.find((tab) => tab.id === tabId)?.title ?? "this tab";
+        const message = hasSubtabs
+          ? `Delete "${targetTitle}" and its ${subtreeIds.length - 1} sub-tab(s)?`
+          : `Delete "${targetTitle}" and its content?`;
+        if (!window.confirm(message)) return;
+      }
+
+      const tabsMap = room.document.getMap<Y.Map<unknown>>(
+        canvasCollaboration.tabs,
+      );
+      room.document.transact(() => {
+        for (const id of subtreeIds) {
+          tabsMap.delete(id);
+          contentsMap.delete(id);
+        }
+      });
+    },
+    [readOnly, room],
+  );
+
+  const handleMoveTab = useCallback(
+    (draggedId: string, targetId: string, position: TabDropPosition) => {
+      if (!room || readOnly) return;
+      ensureMaterializedTabs();
+      const { tabs } = readTabsMetaFromDoc(room.document);
+      const move = computeTabMove(tabs, draggedId, targetId, position);
+      if (!move) return;
+
+      const tabsMap = room.document.getMap<Y.Map<unknown>>(
+        canvasCollaboration.tabs,
+      );
+      room.document.transact(() => {
+        const draggedMeta = tabsMap.get(draggedId);
+        if (draggedMeta instanceof Y.Map) {
+          draggedMeta.set("parentId", move.parentId);
+        }
+        for (const update of move.updates) {
+          const meta = tabsMap.get(update.id);
+          if (meta instanceof Y.Map) {
+            meta.set("order", update.order);
+          }
+        }
+      });
+    },
+    [ensureMaterializedTabs, readOnly, room],
+  );
 
   const label =
     status === "Draft saved"
@@ -241,75 +515,116 @@ export function MarkdownCanvas({
           </p>
         )}
 
-        <div className={`${styles.notebook} canvas-pane`}>
-          {!isMobile && (
-            <div className={styles.sheetBar}>
-              <div className={styles.sheetBarTitle}>
-                <span>{fullscreen ? canvas.name : "Markdown"}</span>
-                {(locked || fullscreen) && (
-                  <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-                    {locked ? "Locked" : "Preview"}
-                  </span>
-                )}
-              </div>
-
-              <div className={styles.sheetBarActions}>
-                {!accessReadOnly && (
+        <div className={styles.workspace}>
+          <MarkdownTabsSidebar
+            tabs={tabsState.tabs}
+            activeTabId={boundTabId}
+            open={sidebarOpen}
+            readOnly={readOnly}
+            peersByTab={peersByTab}
+            selfId={selfId}
+            onClose={() => setSidebarOpen(false)}
+            onSelectTab={setActiveTabId}
+            onCreateTab={handleCreateTab}
+            onRenameTab={handleRenameTab}
+            onDeleteTab={handleDeleteTab}
+            onMoveTab={handleMoveTab}
+          />
+          <div className={styles.notebookWrap}>
+            <div className={`${styles.notebook} canvas-pane`}>
+              <div className={styles.sheetBar}>
+                <div className={styles.sheetBarTitle}>
                   <button
                     type="button"
-                    aria-pressed={locked}
+                    aria-pressed={sidebarOpen}
                     aria-label={
-                      locked ? "Unlock canvas editing" : "Lock canvas editing"
+                      sidebarOpen ? "Hide document tabs" : "Show document tabs"
                     }
                     title={
-                      locked ? "Unlock editing" : "Lock document & diagrams"
+                      sidebarOpen ? "Hide document tabs" : "Show document tabs"
                     }
-                    onClick={() => setLocked((prev) => !prev)}
+                    onClick={() => setSidebarOpen((prev) => !prev)}
                     className={`paper-btn h-7.5 px-2.5 text-xs ${
-                      locked ? "paper-btn--lime" : "paper-btn--white"
+                      sidebarOpen ? "paper-btn--lime" : "paper-btn--white"
                     }`}
                   >
-                    {locked ? (
-                      <Lock size={13} aria-hidden="true" />
-                    ) : (
-                      <LockOpen size={13} aria-hidden="true" />
-                    )}
-                    <span>{locked ? "Locked" : "Lock"}</span>
+                    <PanelLeft size={13} aria-hidden="true" />
+                    <span>Tabs</span>
                   </button>
-                )}
-
-                <button
-                  type="button"
-                  aria-pressed={fullscreen}
-                  aria-label={
-                    fullscreen
-                      ? "Exit rendered full screen"
-                      : "Enter rendered full screen"
-                  }
-                  title={
-                    fullscreen
-                      ? "Exit full screen (Esc)"
-                      : "Full screen rendered view"
-                  }
-                  onClick={() => setFullscreen((prev) => !prev)}
-                  className={`paper-btn h-7.5 px-2.5 text-xs ${
-                    fullscreen ? "paper-btn--lime" : "paper-btn--white"
-                  }`}
-                >
-                  {fullscreen ? (
-                    <Minimize2 size={13} aria-hidden="true" />
-                  ) : (
-                    <Maximize2 size={13} aria-hidden="true" />
+                  {!isMobile && (
+                    <span>{fullscreen ? canvas.name : "Markdown"}</span>
                   )}
-                  <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
-                </button>
+                  {(locked || fullscreen) && (
+                    <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                      {locked ? "Locked" : "Preview"}
+                    </span>
+                  )}
+                </div>
+
+                {!isMobile && (
+                  <div className={styles.sheetBarActions}>
+                    {!accessReadOnly && (
+                      <button
+                        type="button"
+                        aria-pressed={locked}
+                        aria-label={
+                          locked
+                            ? "Unlock canvas editing"
+                            : "Lock canvas editing"
+                        }
+                        title={
+                          locked ? "Unlock editing" : "Lock document & diagrams"
+                        }
+                        onClick={() => setLocked((prev) => !prev)}
+                        className={`paper-btn h-7.5 px-2.5 text-xs ${
+                          locked ? "paper-btn--lime" : "paper-btn--white"
+                        }`}
+                      >
+                        {locked ? (
+                          <Lock size={13} aria-hidden="true" />
+                        ) : (
+                          <LockOpen size={13} aria-hidden="true" />
+                        )}
+                        <span>{locked ? "Locked" : "Lock"}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      aria-pressed={fullscreen}
+                      aria-label={
+                        fullscreen
+                          ? "Exit rendered full screen"
+                          : "Enter rendered full screen"
+                      }
+                      title={
+                        fullscreen
+                          ? "Exit full screen (Esc)"
+                          : "Full screen rendered view"
+                      }
+                      onClick={() => setFullscreen((prev) => !prev)}
+                      className={`paper-btn h-7.5 px-2.5 text-xs ${
+                        fullscreen ? "paper-btn--lime" : "paper-btn--white"
+                      }`}
+                    >
+                      {fullscreen ? (
+                        <Minimize2 size={13} aria-hidden="true" />
+                      ) : (
+                        <Maximize2 size={13} aria-hidden="true" />
+                      )}
+                      <span>
+                        {fullscreen ? "Exit full screen" : "Full screen"}
+                      </span>
+                    </button>
+                  </div>
+                )}
               </div>
+              <div
+                className={`${styles.sheet} ${canvasStyles.remoteCursors}`}
+                ref={mount}
+              />
             </div>
-          )}
-          <div
-            className={`${styles.sheet} ${canvasStyles.remoteCursors}`}
-            ref={mount}
-          />
+          </div>
         </div>
       </div>
     </>

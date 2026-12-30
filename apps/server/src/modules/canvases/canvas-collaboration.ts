@@ -5,11 +5,18 @@ import {
   canEditProject,
   canvasCollaboration,
   canvasDragSchema,
+  DEFAULT_MARKDOWN_TAB_ID,
+  DEFAULT_MARKDOWN_TAB_TITLE,
+  getFirstRootTabId,
+  markdownTabIdSchema,
   readCanvasLayout,
+  resolveMarkdownTabs,
+  sanitizeTabTitle,
   umlSubtypeSchema,
   type CanvasDraft,
   type CanvasParticipant,
   type CanvasType,
+  type MarkdownTab,
   type UmlSubtype,
 } from "@trace/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -68,6 +75,95 @@ export function disconnectCanvasRoom(rooms: CanvasRooms, canvasId: string) {
   }
 }
 
+export function seedMarkdownTabsInDoc(
+  document: Y.Doc,
+  draft: Pick<CanvasDraft, "source" | "tabs">,
+): boolean {
+  const tabsMap = document.getMap<Y.Map<unknown>>(canvasCollaboration.tabs);
+  const contentsMap = document.getMap<Y.Text>(canvasCollaboration.tabContents);
+  if (tabsMap.size > 0) return false;
+
+  const legacyText = document.getText(canvasCollaboration.text).toString();
+  const tabs =
+    draft.tabs && draft.tabs.length > 0
+      ? resolveMarkdownTabs(draft)
+      : [
+          {
+            id: DEFAULT_MARKDOWN_TAB_ID,
+            title: DEFAULT_MARKDOWN_TAB_TITLE,
+            parentId: null,
+            order: 0,
+            source: legacyText || draft.source || "",
+          },
+        ];
+
+  document.transact(() => {
+    for (const tab of tabs) {
+      const meta = new Y.Map<unknown>();
+      meta.set("title", sanitizeTabTitle(tab.title));
+      meta.set("parentId", tab.parentId);
+      meta.set("order", tab.order);
+      tabsMap.set(tab.id, meta);
+
+      const text = new Y.Text();
+      if (tab.source) text.insert(0, tab.source);
+      contentsMap.set(tab.id, text);
+    }
+  });
+  return true;
+}
+
+export function readMarkdownTabsFromDoc(document: Y.Doc): {
+  tabs: MarkdownTab[];
+  primarySource: string;
+} {
+  const tabsMap = document.getMap<Y.Map<unknown>>(canvasCollaboration.tabs);
+  const contentsMap = document.getMap<Y.Text>(canvasCollaboration.tabContents);
+
+  if (tabsMap.size === 0) {
+    const source = document.getText(canvasCollaboration.text).toString();
+    return {
+      tabs: [
+        {
+          id: DEFAULT_MARKDOWN_TAB_ID,
+          title: DEFAULT_MARKDOWN_TAB_TITLE,
+          parentId: null,
+          order: 0,
+          source,
+        },
+      ],
+      primarySource: source,
+    };
+  }
+
+  const tabs: MarkdownTab[] = [];
+  for (const [id, meta] of tabsMap.entries()) {
+    if (!(meta instanceof Y.Map)) continue;
+    const rawTitle = meta.get("title");
+    const rawParentId = meta.get("parentId");
+    const rawOrder = meta.get("order");
+    const text = contentsMap.get(id);
+    tabs.push({
+      id,
+      title: sanitizeTabTitle(typeof rawTitle === "string" ? rawTitle : ""),
+      parentId:
+        typeof rawParentId === "string" && rawParentId.length > 0
+          ? rawParentId
+          : null,
+      order:
+        typeof rawOrder === "number" && Number.isFinite(rawOrder)
+          ? rawOrder
+          : 0,
+      source: text instanceof Y.Text ? text.toString() : "",
+    });
+  }
+
+  const firstRootId = getFirstRootTabId(tabs);
+  const primarySource =
+    tabs.find((tab) => tab.id === firstRootId)?.source ?? tabs[0]?.source ?? "";
+  return { tabs, primarySource };
+}
+
 /**
  * Reads the freshest canvas draft, preferring the active in-memory Yjs room when loaded
  * so public refreshes reflect edits even before the debounced Postgres flush completes.
@@ -80,6 +176,10 @@ export function readLiveCanvasDraft(
 ): CanvasDraft {
   const document = rooms.documents.get(canvasId);
   if (!document || !savedDrafts.has(document)) return storedDraft;
+  if (type === "markdown") {
+    const { tabs, primarySource } = readMarkdownTabsFromDoc(document);
+    return { ...storedDraft, source: primarySource, tabs };
+  }
   const source = document.getText(canvasCollaboration.text).toString();
   const layout =
     type === "dbml"
@@ -187,8 +287,31 @@ async function loadDraft(document: Document) {
       : storedSource;
   if (item.yjsState) {
     Y.applyUpdate(document, item.yjsState);
+    if (
+      item.type === "markdown" &&
+      seedMarkdownTabsInDoc(document, item.draft)
+    ) {
+      const { tabs, primarySource } = readMarkdownTabsFromDoc(document);
+      const nextDraft = sql`jsonb_set(jsonb_set(${canvas.draft}, '{source}', to_jsonb(${primarySource}::text)), '{tabs}', ${JSON.stringify(tabs)}::jsonb)`;
+      const [migrated] = await db
+        .update(canvas)
+        .set({
+          yjsState: Buffer.from(Y.encodeStateAsUpdate(document)),
+          draft: nextDraft,
+          updatedAt: canvas.updatedAt,
+        })
+        .where(
+          and(eq(canvas.id, document.name), eq(canvas.revision, item.revision)),
+        )
+        .returning({ id: canvas.id });
+      if (!migrated) throw new Error("Canvas draft changed while opening");
+    }
   } else {
-    if (source) document.getText(canvasCollaboration.text).insert(0, source);
+    if (item.type === "markdown") {
+      seedMarkdownTabsInDoc(document, item.draft);
+    } else if (source) {
+      document.getText(canvasCollaboration.text).insert(0, source);
+    }
     if (item.type === "dbml") {
       const layout = document.getMap(canvasCollaboration.layout);
       for (const [id, position] of Object.entries(item.draft.layout ?? {}))
@@ -211,10 +334,14 @@ async function loadDraft(document: Document) {
       .returning({ id: canvas.id });
     if (!seed) throw new Error("Canvas draft changed while opening");
   }
+  const initialSource =
+    item.type === "markdown"
+      ? readMarkdownTabsFromDoc(document).primarySource
+      : source;
   savedDrafts.set(document, {
     type: item.type,
     revision: item.revision,
-    source,
+    source: initialSource,
     snapshot: Y.snapshot(document),
   });
 }
@@ -225,20 +352,27 @@ async function storeDraft(document: Document) {
   const snapshot = Y.snapshot(document);
   if (Y.equalSnapshots(saved.snapshot, snapshot)) return;
 
-  const source = document.getText(canvasCollaboration.text).toString();
+  const markdownState =
+    saved.type === "markdown" ? readMarkdownTabsFromDoc(document) : undefined;
+  const source = markdownState
+    ? markdownState.primarySource
+    : document.getText(canvasCollaboration.text).toString();
   try {
-    const draft = sql`jsonb_set(${canvas.draft}, '{source}', to_jsonb(${source}::text))`;
+    const baseDraft = sql`jsonb_set(${canvas.draft}, '{source}', to_jsonb(${source}::text))`;
     const layout =
       saved.type === "dbml"
         ? readCanvasLayout(document.getMap(canvasCollaboration.layout))
         : undefined;
+    const draft = markdownState
+      ? sql`jsonb_set(${baseDraft}, '{tabs}', ${JSON.stringify(markdownState.tabs)}::jsonb)`
+      : layout
+        ? sql`jsonb_set(${baseDraft}, '{layout}', ${JSON.stringify(layout)}::jsonb)`
+        : baseDraft;
     const [updated] = await db
       .update(canvas)
       .set({
         yjsState: Buffer.from(Y.encodeStateAsUpdate(document)),
-        draft: layout
-          ? sql`jsonb_set(${draft}, '{layout}', ${JSON.stringify(layout)}::jsonb)`
-          : draft,
+        draft,
         revision: sql`${canvas.revision} + 1`,
       })
       .where(
@@ -379,6 +513,16 @@ export function createCollaborationServer(handleRequest: RequestListener) {
           const parsed = canvasDragSchema.safeParse(drag);
           if (parsed.success) state[canvasCollaboration.drag] = parsed.data;
         }
+        const activeTab = state[canvasCollaboration.activeTab];
+        delete state[canvasCollaboration.activeTab];
+        if (
+          activeTab !== undefined &&
+          getSavedDraft(document).type === "markdown"
+        ) {
+          const parsed = markdownTabIdSchema.safeParse(activeTab);
+          if (parsed.success)
+            state[canvasCollaboration.activeTab] = parsed.data;
+        }
       }
       for (const clientId of removedClients) {
         if (active.get(clientId)?.user?.id !== participant.id) {
@@ -448,7 +592,23 @@ export async function replaceCollaborativeDraft(
     await document.saveMutex.runExclusive(async () => {
       await connection.transact(() => {
         const saved = getSavedDraft(document);
-        const text = document.getText(canvasCollaboration.text);
+        const text =
+          saved.type === "markdown"
+            ? (() => {
+                const { tabs } = readMarkdownTabsFromDoc(document);
+                const firstId =
+                  getFirstRootTabId(tabs) ?? DEFAULT_MARKDOWN_TAB_ID;
+                const contents = document.getMap<Y.Text>(
+                  canvasCollaboration.tabContents,
+                );
+                let target = contents.get(firstId);
+                if (!(target instanceof Y.Text)) {
+                  target = new Y.Text();
+                  contents.set(firstId, target);
+                }
+                return target;
+              })()
+            : document.getText(canvasCollaboration.text);
         const nextSource =
           saved.type === "dbml" || saved.type === "flow" || saved.type === "uml"
             ? source.replace(/\r\n?/g, "\n")

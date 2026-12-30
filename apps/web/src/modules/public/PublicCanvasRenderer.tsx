@@ -32,9 +32,22 @@ import {
   type NodeProps,
   type ReactFlowInstance,
 } from "@xyflow/react";
-import { ArrowLeft, Check, Copy, Maximize2, Minimize2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Maximize2,
+  Minimize2,
+  PanelLeft,
+} from "lucide-react";
 import mermaid from "mermaid";
-import type { PublicCanvasResponse, UmlSubtype } from "@trace/shared";
+import {
+  getFirstRootTabId,
+  resolveMarkdownTabs,
+  type CanvasDraft,
+  type PublicCanvasResponse,
+  type UmlSubtype,
+} from "@trace/shared";
 import { cn } from "@/lib/utils";
 import {
   CanvasZoomControls,
@@ -49,6 +62,11 @@ import { parseDbml, type DbmlTable } from "@/modules/canvas/dbml/dbml-model";
 import dbmlStyles from "@/modules/canvas/dbml/DbmlCanvas.module.css";
 import flowStyles from "@/modules/canvas/flow/FlowCanvas.module.css";
 import { markdownPreview } from "@/modules/canvas/markdown/markdown-preview";
+import {
+  readTabUrlParam,
+  writeTabUrlParam,
+} from "@/modules/canvas/markdown/markdown-tab-url";
+import { MarkdownTabsSidebar } from "@/modules/canvas/markdown/MarkdownTabsSidebar";
 import markdownStyles from "@/modules/canvas/markdown/MarkdownCanvas.module.css";
 import { renderMermaid } from "@/modules/canvas/render-mermaid";
 import umlStyles from "@/modules/canvas/uml/UmlCanvas.module.css";
@@ -162,22 +180,43 @@ function PublicDiagramFrame({
 }
 
 function PublicMarkdownView({
-  source,
+  draft,
   backHref,
   backLabel,
 }: {
-  source: string;
+  draft: CanvasDraft;
   backHref?: string;
   backLabel?: string;
 }) {
   const mount = useRef<HTMLDivElement>(null);
   const { copied, copy } = useCopyText();
+  const tabs = useMemo(() => resolveMarkdownTabs(draft), [draft]);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [activeTabId, setActiveTabId] = useState<string>(() => {
+    const requested = readTabUrlParam();
+    if (requested && tabs.some((tab) => tab.id === requested)) return requested;
+    return getFirstRootTabId(tabs) ?? tabs[0]?.id ?? "";
+  });
+
+  const activeTab = useMemo(() => {
+    const matched = tabs.find((tab) => tab.id === activeTabId);
+    if (matched) return matched;
+    const firstId = getFirstRootTabId(tabs);
+    return tabs.find((tab) => tab.id === firstId) ?? tabs[0];
+  }, [tabs, activeTabId]);
+
+  const resolvedTabId = activeTab?.id ?? "";
+  const source = activeTab?.source ?? "";
 
   const stats = useMemo(() => {
     const words = source.trim() ? source.trim().split(/\s+/).length : 0;
     const minutes = Math.max(1, Math.ceil(words / 220));
     return { words, minutes };
   }, [source]);
+
+  useEffect(() => {
+    if (resolvedTabId) writeTabUrlParam(resolvedTabId);
+  }, [resolvedTabId]);
 
   useEffect(() => {
     if (!mount.current) return;
@@ -200,42 +239,77 @@ function PublicMarkdownView({
             "aria-label": "Markdown document",
             tabindex: "0",
           }),
-          placeholder("This canvas is empty."),
+          placeholder("This tab is empty."),
           markdownPreview,
         ],
       }),
     });
 
-    return () => view.destroy();
-  }, [source]);
+    return () => {
+      view.destroy();
+    };
+  }, [source, resolvedTabId]);
 
   return (
     <div className={markdownStyles.desk}>
-      <div className={`${markdownStyles.notebook} canvas-pane`}>
-        {source.trim() && (
-          <div className={markdownStyles.sheetBar}>
-            <span className="font-mono text-[11px] text-[var(--ink-mute)]">
-              {stats.words.toLocaleString()}{" "}
-              {stats.words === 1 ? "word" : "words"} · {stats.minutes} min read
-            </span>
-            <button
-              type="button"
-              onClick={() => void copy(source)}
-              className="paper-btn paper-btn--white h-7.5 px-2.5 font-mono text-[11px] font-bold text-[var(--ink)]"
-            >
-              {copied ? (
-                <Check className="h-3.5 w-3.5 stroke-[2.4]" />
-              ) : (
-                <Copy className="h-3.5 w-3.5 stroke-[2.2]" />
+      <div className={markdownStyles.workspace}>
+        <MarkdownTabsSidebar
+          tabs={tabs}
+          activeTabId={resolvedTabId}
+          open={sidebarOpen}
+          readOnly
+          onClose={() => setSidebarOpen(false)}
+          onSelectTab={setActiveTabId}
+        />
+        <div className={markdownStyles.notebookWrap}>
+          <div className={`${markdownStyles.notebook} canvas-pane`}>
+            <div className={markdownStyles.sheetBar}>
+              <div className={markdownStyles.sheetBarTitle}>
+                <button
+                  type="button"
+                  aria-pressed={sidebarOpen}
+                  aria-label={
+                    sidebarOpen ? "Hide document tabs" : "Show document tabs"
+                  }
+                  onClick={() => setSidebarOpen((prev) => !prev)}
+                  className={`paper-btn h-7.5 px-2.5 text-xs ${
+                    sidebarOpen ? "paper-btn--lime" : "paper-btn--white"
+                  }`}
+                >
+                  <PanelLeft size={13} aria-hidden="true" />
+                  <span>Tabs</span>
+                </button>
+                {source.trim() && (
+                  <span className="font-mono text-[11px] font-normal text-[var(--ink-mute)]">
+                    {stats.words.toLocaleString()}{" "}
+                    {stats.words === 1 ? "word" : "words"} · {stats.minutes} min
+                    read
+                  </span>
+                )}
+              </div>
+              {source.trim() && (
+                <button
+                  type="button"
+                  onClick={() => void copy(source)}
+                  className="paper-btn paper-btn--white h-7.5 px-2.5 font-mono text-[11px] font-bold text-[var(--ink)]"
+                >
+                  {copied ? (
+                    <Check className="h-3.5 w-3.5 stroke-[2.4]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5 stroke-[2.2]" />
+                  )}
+                  <span className="sm:hidden">
+                    {copied ? "Copied" : "Copy"}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {copied ? "Copied Markdown" : "Copy Markdown"}
+                  </span>
+                </button>
               )}
-              <span className="sm:hidden">{copied ? "Copied" : "Copy"}</span>
-              <span className="hidden sm:inline">
-                {copied ? "Copied Markdown" : "Copy Markdown"}
-              </span>
-            </button>
+            </div>
+            <div className={markdownStyles.sheet} ref={mount} />
           </div>
-        )}
-        <div className={markdownStyles.sheet} ref={mount} />
+        </div>
       </div>
 
       {backHref && (
@@ -714,7 +788,7 @@ export function PublicCanvasRenderer({
   if (canvas.type === "markdown") {
     return (
       <PublicMarkdownView
-        source={source}
+        draft={canvas.draft}
         backHref={backHref}
         backLabel={backLabel}
       />

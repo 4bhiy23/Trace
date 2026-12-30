@@ -5,6 +5,7 @@ import {
   canvasCollaboration,
   canvasDragSchema,
   canvasParticipantSchema,
+  markdownTabIdSchema,
   type CanvasDrag,
   type CanvasParticipant,
 } from "@trace/shared";
@@ -26,6 +27,7 @@ type Room = {
   readOnly: boolean;
   retrySave: () => void;
   publishDrag: (drag?: CanvasDrag) => void;
+  publishActiveTab: (tabId?: string) => void;
 };
 
 type RemoteDrag = CanvasDrag & { person: CanvasParticipant; clientId: number };
@@ -47,11 +49,13 @@ export function useCanvasRoom(
   {
     enabled = true,
     trackDrag = false,
+    trackActiveTab = false,
     recoverReadOnly = false,
     offlineCacheOnly = false,
   }: {
     enabled?: boolean;
     trackDrag?: boolean;
+    trackActiveTab?: boolean;
     recoverReadOnly?: boolean;
     offlineCacheOnly?: boolean;
   } = {},
@@ -67,7 +71,10 @@ export function useCanvasRoom(
   const [room, setRoom] = useState<Room | null>(null);
   const [status, setStatus] = useState<Status>("Connecting");
   const [people, setPeople] = useState<CanvasParticipant[]>([]);
-  const [drags, setDrags] = useState(new Map<string, RemoteDrag>());
+  const [drags, setDrags] = useState<Map<string, RemoteDrag>>(() => new Map());
+  const [peersByTab, setPeersByTab] = useState<
+    Map<string, CanvasParticipant[]>
+  >(() => new Map());
   const [selfId, setSelfId] = useState<string>();
   const unprotected = useRef(false);
 
@@ -92,6 +99,18 @@ export function useCanvasRoom(
     let nextDrag: CanvasDrag | undefined;
     let lastDragAt = -Infinity;
     let publishedDrag = false;
+    let desiredActiveTab: string | undefined;
+
+    function publishActiveTab(tabId?: string) {
+      if (!trackActiveTab) return;
+      desiredActiveTab = tabId;
+      if (connected && !denied && !disposed) {
+        provider.setAwarenessField(
+          canvasCollaboration.activeTab,
+          tabId ?? null,
+        );
+      }
+    }
 
     function sendDrag() {
       dragTimer = undefined;
@@ -123,6 +142,7 @@ export function useCanvasRoom(
     function clearPresence() {
       setPeople([]);
       setDrags((previous) => (previous.size ? new Map() : previous));
+      setPeersByTab((previous) => (previous.size ? new Map() : previous));
       publishDrag();
     }
 
@@ -195,7 +215,14 @@ export function useCanvasRoom(
     function openEditor() {
       if (opened) return;
       opened = true;
-      setRoom({ document, provider, readOnly, publishDrag, retrySave });
+      setRoom({
+        document,
+        provider,
+        readOnly,
+        publishDrag,
+        publishActiveTab,
+        retrySave,
+      });
     }
 
     function retrySave() {
@@ -271,12 +298,39 @@ export function useCanvasRoom(
         if (synced) {
           openEditor();
           cacheDraft();
+          if (trackActiveTab && desiredActiveTab) {
+            provider.setAwarenessField(
+              canvasCollaboration.activeTab,
+              desiredActiveTab,
+            );
+          }
         }
         refreshStatus();
       },
       onAwarenessChange({ states }) {
         if (!connected || denied || disposed) return;
         setPeople((previous) => canvasPeople(states, previous));
+        if (trackActiveTab) {
+          const nextByTab = new Map<string, Map<string, CanvasParticipant>>();
+          for (const state of states) {
+            const tabParsed = markdownTabIdSchema.safeParse(
+              state[canvasCollaboration.activeTab],
+            );
+            if (!tabParsed.success) continue;
+            const person = canvasParticipantSchema.safeParse(state.user);
+            if (!person.success) continue;
+            const bucket = nextByTab.get(tabParsed.data) ?? new Map();
+            bucket.set(person.data.id, person.data);
+            nextByTab.set(tabParsed.data, bucket);
+          }
+          const flat = new Map<string, CanvasParticipant[]>();
+          for (const [tabId, bucket] of nextByTab) {
+            flat.set(tabId, [...bucket.values()]);
+          }
+          setPeersByTab((previous) =>
+            previous.size || flat.size ? flat : previous,
+          );
+        }
         if (!trackDrag) return;
         const next = new Map<string, RemoteDrag>();
         for (const state of states) {
@@ -394,8 +448,9 @@ export function useCanvasRoom(
     projectId,
     queryClient,
     recoverReadOnly,
+    trackActiveTab,
     trackDrag,
   ]);
 
-  return { room, status, people, selfId, drags, unprotected };
+  return { room, status, people, selfId, drags, peersByTab, unprotected };
 }

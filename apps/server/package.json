@@ -8,7 +8,7 @@
     "build": "tsc",
     "typecheck": "tsc",
     "db:migrate": "node --import tsx src/db/migrate.ts",
-    "test": "tsx --test src/shared/auth/workspace-permissions.test.ts src/modules/auth/auth.test.ts src/modules/docs/openapi.test.ts src/modules/workspaces/workspace.email.test.ts"
+    "test": "tsx --test src/shared/auth/workspace-permissions.test.ts src/modules/auth/auth.test.ts src/modules/canvases/markdown-tabs.test.ts src/modules/docs/openapi.test.ts src/modules/workspaces/workspace.email.test.ts"
   },
   "dependencies": {
     "@hocuspocus/server": "^4.9.0",

@@ -5,6 +5,7 @@ import {
   canvasDraftUpdateSchema,
   canvasRenameSchema,
   publicVisibilitySchema,
+  resolveMarkdownTabs,
   type UmlSubtype,
 } from "@trace/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -104,6 +105,9 @@ export function registerCanvasRoutes(app: Express, rooms: CanvasRooms) {
                   : identity.subtype
                     ? umlStarterSource[identity.subtype]
                     : "",
+            ...(identity.type === "markdown"
+              ? { tabs: resolveMarkdownTabs({ source: "" }) }
+              : {}),
             layout: {},
           },
         })
