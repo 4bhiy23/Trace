@@ -2,15 +2,26 @@
 
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Crown, UserMinus, UserPlus, X } from "lucide-react";
+import { canWorkspace } from "@trace/shared";
+import {
+  AlertTriangle,
+  Ban,
+  Crown,
+  Mail,
+  UserMinus,
+  UserPlus,
+  X,
+} from "lucide-react";
 import {
   useRemoveMember,
+  useRevokeInvite,
   useTransferWorkspace,
   useUpdateMemberRole,
 } from "@/features/workspaces/queries/workspace.mutations";
 import { workspaceQueries } from "@/features/workspaces/queries/workspace.options";
 import type {
   InviteRole,
+  WorkspaceInvite,
   WorkspaceRole,
 } from "@/features/workspaces/types/workspace.types";
 import { RoughBox } from "./RoughBox";
@@ -19,6 +30,16 @@ import { cn } from "@/lib/utils";
 
 const roleLabel = (role: "owner" | "admin" | "member") =>
   role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Member";
+
+const formatInviteDate = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+};
 
 export function CollaboratorsDirectory({
   workspaceId,
@@ -47,13 +68,36 @@ export function CollaboratorsDirectory({
     name: string;
   } | null>(null);
   const [transferError, setTransferError] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<WorkspaceInvite | null>(
+    null,
+  );
+  const [revokeError, setRevokeError] = useState<string | null>(null);
+
+  const canManageInvites = workspaceRole
+    ? canWorkspace(workspaceRole, "member:invite")
+    : false;
+
   const {
     data: members = [],
     isPending,
     isError,
   } = useQuery(workspaceQueries.members(workspaceId));
+  const {
+    data: invites = [],
+    isPending: isInvitesPending,
+    isError: isInvitesError,
+    refetch: refetchInvites,
+  } = useQuery({
+    ...workspaceQueries.invites(workspaceId),
+    enabled: Boolean(workspaceId) && canManageInvites,
+  });
+  const pendingInvites = invites.filter(
+    (invite) => invite.status === "pending",
+  );
+
   const updateMemberRole = useUpdateMemberRole(workspaceId);
   const removeMember = useRemoveMember(workspaceId);
+  const revokeInvite = useRevokeInvite(workspaceId);
   const transferWorkspace = useTransferWorkspace(workspaceId);
 
   const changeRole = async (userId: string, role: InviteRole) => {
@@ -86,7 +130,7 @@ export function CollaboratorsDirectory({
   const actionPending = removeMember.isPending;
 
   useEffect(() => {
-    if (!action && !transferTarget) return;
+    if (!action && !transferTarget && !revokeTarget) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (action && !actionPending) {
@@ -95,11 +139,34 @@ export function CollaboratorsDirectory({
       } else if (transferTarget && !transferWorkspace.isPending) {
         e.preventDefault();
         setTransferTarget(null);
+      } else if (revokeTarget && !revokeInvite.isPending) {
+        e.preventDefault();
+        setRevokeTarget(null);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [action, actionPending, transferTarget, transferWorkspace.isPending]);
+  }, [
+    action,
+    actionPending,
+    transferTarget,
+    transferWorkspace.isPending,
+    revokeTarget,
+    revokeInvite.isPending,
+  ]);
+
+  const confirmRevoke = async () => {
+    if (!revokeTarget) return;
+    setRevokeError(null);
+    try {
+      await revokeInvite.mutateAsync(revokeTarget.id);
+      setRevokeTarget(null);
+    } catch (err: unknown) {
+      setRevokeError(
+        err instanceof Error ? err.message : "Could not revoke invitation.",
+      );
+    }
+  };
 
   const confirmTransfer = async () => {
     if (!transferTarget) return;
@@ -297,6 +364,115 @@ export function CollaboratorsDirectory({
         </div>
       </RoughBox>
 
+      {canManageInvites && (
+        <>
+          <div className="pt-2">
+            <div className="flex items-center gap-2.5">
+              <h2 className="font-notebook-title text-lg font-bold text-[var(--ink)]">
+                Pending invitations
+              </h2>
+              <span className="font-mono text-xs text-[var(--ink-mute)] tabular-nums">
+                ({pendingInvites.length})
+              </span>
+              <div className="flex-1 border-t border-[var(--ink)]/15" />
+            </div>
+          </div>
+
+          <RoughBox
+            seed={29}
+            fill="var(--paper-sheet)"
+            rings="full"
+            tape="none"
+            ruled={false}
+            marginRule={true}
+            className="w-full"
+          >
+            <div className="relative my-[30px] mr-[10px] ml-[52px] sm:my-[34px] sm:mr-[16px] sm:ml-[58px]">
+              <div className="paper-box paper-box--sm paper-box--tan grid min-h-[44px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 font-mono text-xs font-bold uppercase tracking-[0.5px] text-[var(--ink)]">
+                <span>Invited email</span>
+                <span>Role</span>
+                <span className="sr-only">Actions</span>
+              </div>
+
+              {isInvitesPending ? (
+                <p className="px-4 py-10 text-center font-mono text-xs text-[var(--ink-mute)]">
+                  Loading invitations…
+                </p>
+              ) : isInvitesError ? (
+                <p className="px-4 py-10 text-center font-mono text-xs text-[var(--ink-mute)]">
+                  Could not load invitations.{" "}
+                  <button
+                    type="button"
+                    onClick={() => void refetchInvites()}
+                    className="cursor-pointer font-bold text-[var(--ink)] underline"
+                  >
+                    Retry
+                  </button>
+                </p>
+              ) : pendingInvites.length === 0 ? (
+                <p className="px-4 py-10 text-center font-mono text-xs text-[var(--ink-mute)]">
+                  No pending invitations.
+                </p>
+              ) : (
+                pendingInvites.map((invite) => {
+                  const sentDate = formatInviteDate(invite.updatedAt);
+                  const canRevoke =
+                    workspaceRole === "owner" || invite.role !== "admin";
+                  return (
+                    <div
+                      key={invite.id}
+                      className="grid min-h-[74px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-dashed border-[var(--ink)]/20 px-4 py-3 transition-colors hover:bg-[#e9ffa3]/20 dark:hover:bg-white/[0.04]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[var(--ink)]/50 bg-[var(--paper-notepad)] text-[var(--ink)]">
+                          <Mail
+                            aria-hidden="true"
+                            className="h-4 w-4 stroke-[2.2]"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-notebook-title truncate text-base font-bold text-[var(--ink)]">
+                            {invite.email}
+                          </p>
+                          <p className="truncate font-mono text-xs text-[var(--ink-mute)]">
+                            {sentDate ? `Sent ${sentDate}` : "Pending"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <span className="paper-box paper-box--sm paper-box--tan px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide">
+                        {roleLabel(invite.role)}
+                      </span>
+
+                      {canRevoke ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRevokeTarget(invite);
+                            setRevokeError(null);
+                          }}
+                          className="paper-btn paper-btn--white paper-btn--shadow flex h-8 items-center gap-1.5 px-2.5 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--danger-ink)]"
+                          aria-label={`Revoke invitation for ${invite.email}`}
+                          title="Revoke invitation"
+                        >
+                          <Ban
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 stroke-[2.2]"
+                          />
+                          <span>Revoke</span>
+                        </button>
+                      ) : (
+                        <span aria-hidden="true" />
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </RoughBox>
+        </>
+      )}
+
       {action && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
@@ -458,6 +634,89 @@ export function CollaboratorsDirectory({
                   {transferWorkspace.isPending
                     ? "Transferring…"
                     : "Transfer ownership"}
+                </button>
+              </div>
+            </RoughBox>
+          </div>
+        </div>
+      )}
+
+      {revokeTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          onClick={() => !revokeInvite.isPending && setRevokeTarget(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="workspace-revoke-invite-title"
+            className="relative w-full max-w-md pt-5"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="pointer-events-none absolute top-0 right-6 left-6 z-20">
+              <SpiralBinding seed={23} />
+            </div>
+            <RoughBox
+              seed={27}
+              fill="var(--paper-notepad)"
+              rings="none"
+              ruled={true}
+              marginRule={false}
+              underSheet={true}
+              className="w-full"
+              bodyClassName="p-6 pt-10"
+            >
+              <button
+                type="button"
+                onClick={() => setRevokeTarget(null)}
+                disabled={revokeInvite.isPending}
+                aria-label="Close dialog"
+                className="paper-btn paper-btn--white paper-btn--shadow absolute top-8 right-5 flex h-8 w-8 items-center justify-center p-0"
+              >
+                <X className="h-4 w-4 stroke-[2.4]" />
+              </button>
+              <div className="flex items-start gap-3">
+                <div className="paper-box paper-box--danger paper-box--shadow flex h-11 w-11 shrink-0 items-center justify-center">
+                  <AlertTriangle className="h-5 w-5 stroke-[2.2]" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--danger-ink)]">
+                    Revoke invitation
+                  </p>
+                  <h2
+                    id="workspace-revoke-invite-title"
+                    className="font-notebook-title mt-1 break-all text-xl font-bold text-[var(--ink)]"
+                  >
+                    {`Revoke ${revokeTarget.email}?`}
+                  </h2>
+                </div>
+              </div>
+              <p className="mt-4 font-mono text-xs leading-relaxed text-[var(--ink-mute)]">
+                This invitation link will stop working immediately. You can send
+                a new invitation later if needed.
+              </p>
+              {revokeError && (
+                <p className="paper-box paper-box--sm paper-box--danger mt-4 p-2.5 font-mono text-xs font-bold">
+                  {revokeError}
+                </p>
+              )}
+              <div className="mt-6 flex justify-end gap-3 border-t border-dashed border-[var(--ink)]/25 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setRevokeTarget(null)}
+                  disabled={revokeInvite.isPending}
+                  className="paper-btn paper-btn--white paper-btn--shadow paper-btn--fold h-9 px-3.5 text-xs uppercase"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void confirmRevoke()}
+                  disabled={revokeInvite.isPending}
+                  className="paper-btn paper-btn--danger paper-btn--shadow paper-btn--fold h-9 px-3.5 text-xs uppercase"
+                >
+                  <Ban className="h-4 w-4" />
+                  {revokeInvite.isPending ? "Revoking…" : "Revoke invitation"}
                 </button>
               </div>
             </RoughBox>

@@ -64,14 +64,14 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-xs animate-in fade-in-0 duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs animate-in fade-in-0 duration-200"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="shortcuts-modal-title"
-        className="relative my-6 w-full max-w-[460px] pt-5 select-none animate-in zoom-in-95 duration-200"
+        className="relative w-full max-w-[460px] pt-5 select-none animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="pointer-events-none absolute top-0 right-6 left-6 z-20">
@@ -86,9 +86,9 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
           marginRule={false}
           underSheet={true}
           className="w-full"
-          bodyClassName="p-5 sm:p-7 pt-10 sm:pt-11"
+          bodyClassName="flex max-h-[calc(100dvh-4rem)] flex-col p-5 pt-10 sm:p-7 sm:pt-11"
         >
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex shrink-0 items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-3.5">
               <div className="paper-box paper-box--lime paper-box--shadow flex h-12 w-12 shrink-0 items-center justify-center">
                 <Keyboard className="h-6 w-6 stroke-[2.2]" />
@@ -132,25 +132,25 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
             </button>
           </div>
 
-          <div className="my-4 w-full border-b border-dashed border-[var(--ink)]/35" />
+          <div className="my-4 w-full shrink-0 border-b border-dashed border-[var(--ink)]/35" />
 
-          <div className="space-y-2.5">
+          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain pr-1">
             {shortcuts.map((s) => (
               <div
                 key={s.key}
-                className="paper-box paper-box--white flex items-center justify-between px-3.5 py-2.5"
+                className="paper-box paper-box--white flex items-center justify-between gap-3 px-3.5 py-2.5"
               >
                 <span className="font-notebook-title text-sm font-bold text-[var(--ink)]">
                   {s.description}
                 </span>
-                <kbd className="paper-box paper-box--sm paper-box--lime paper-box--shadow px-2 py-0.5 font-mono text-[11px] font-bold">
+                <kbd className="paper-box paper-box--sm paper-box--lime paper-box--shadow shrink-0 whitespace-nowrap px-2 py-0.5 font-mono text-[11px] font-bold">
                   {s.key}
                 </kbd>
               </div>
             ))}
           </div>
 
-          <div className="mt-5 flex items-center justify-between border-t border-dashed border-[var(--ink)]/35 pt-3 font-mono text-[11px] text-[var(--ink-mute)]">
+          <div className="mt-5 flex shrink-0 items-center justify-between border-t border-dashed border-[var(--ink)]/35 pt-3 font-mono text-[11px] text-[var(--ink-mute)]">
             <div className="flex items-center gap-1.5">
               <HelpCircle className="h-4 w-4 stroke-[2.2] text-[var(--ink)]" />
               <span className="font-medium text-[var(--ink)]">
@@ -162,7 +162,7 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
             </span>
           </div>
 
-          <div className="mt-5 flex justify-end">
+          <div className="mt-5 flex shrink-0 justify-end">
             <button
               type="button"
               onClick={onClose}
