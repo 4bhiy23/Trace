@@ -705,7 +705,7 @@ export function FilesTable({
                           onClick={() =>
                             setActiveMenuId(isMenuOpen ? null : file.id)
                           }
-                          className="paper-btn paper-btn--ghost flex h-8 w-8 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)] sm:h-7 sm:w-7"
+                          className="paper-btn paper-btn--ghost flex h-9 w-9 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)] sm:h-7 sm:w-7"
                         >
                           <MoreHorizontal className="h-4 w-4 stroke-[2.2]" />
                         </button>
@@ -877,7 +877,7 @@ export function FilesTable({
               {deletion.error.message}
             </p>
           )}
-          <div className="flex flex-wrap justify-end gap-2.5 border-t border-dashed border-[var(--ink)]/25 pt-3">
+          <div className="flex flex-col-reverse gap-2.5 border-t border-dashed border-[var(--ink)]/25 pt-3 sm:flex-row sm:justify-end">
             <Button
               ref={cancelButton}
               type="button"

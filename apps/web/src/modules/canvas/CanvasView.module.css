@@ -178,16 +178,34 @@
 
 @media (max-width: 40rem) {
   .toolbar {
-    padding: 0.625rem var(--canvas-gutter);
-    gap: 0.5rem 0.625rem;
+    min-height: 3.5rem;
+    flex-wrap: nowrap;
+    padding: 0.5rem 0.75rem;
+    gap: 0.625rem;
+  }
+
+  .back {
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    justify-content: center;
+    flex-shrink: 0;
   }
 
   .title {
-    font-size: 1.05rem;
+    font-size: 0.95rem;
   }
 
-  .activity:has(.participants) {
-    flex: 1 0 100%;
-    justify-content: space-between;
+  .title svg {
+    display: none;
+  }
+
+  .activity {
+    flex-shrink: 0;
+    gap: 0.4rem;
+  }
+
+  .status {
+    font-size: 0.68rem;
   }
 }

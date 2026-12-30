@@ -36,7 +36,6 @@ import {
 import {
   ArrowLeft,
   Check,
-  Code2,
   Copy,
   Focus,
   Maximize2,
@@ -47,6 +46,10 @@ import {
 import mermaid from "mermaid";
 import type { PublicCanvasResponse, UmlSubtype } from "@trace/shared";
 import { cn } from "@/lib/utils";
+import {
+  MobileSourceOverlay,
+  MobileSourceToggleButton,
+} from "@/modules/canvas/MobileSourceOverlay";
 import architectureStyles from "@/modules/canvas/architecture/ArchitectureCanvas.module.css";
 import { parseDbml, type DbmlTable } from "@/modules/canvas/dbml/dbml-model";
 import dbmlStyles from "@/modules/canvas/dbml/DbmlCanvas.module.css";
@@ -88,7 +91,6 @@ function PublicDiagramFrame({
 }) {
   const [showSource, setShowSource] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
-  const { copied, copy } = useCopyText();
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -107,7 +109,7 @@ function PublicDiagramFrame({
       className={cn(
         fullscreen
           ? "fixed inset-0 z-50 flex h-dvh w-full flex-col bg-[var(--paper-desk)] p-2 sm:p-3"
-          : "mx-auto flex h-[calc(100dvh-4.25rem)] max-w-6xl flex-col p-2 sm:p-4 md:p-6",
+          : "mx-auto flex h-[calc(100dvh-3.5rem)] max-w-6xl flex-col p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4 md:p-6",
       )}
     >
       <div className="canvas-pane flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -123,18 +125,10 @@ function PublicDiagramFrame({
 
           <div className="flex items-center gap-1.5">
             {source.trim() && (
-              <button
-                type="button"
-                aria-pressed={showSource}
-                onClick={() => setShowSource((prev) => !prev)}
-                className={cn(
-                  "paper-btn h-7.5 px-2.5 font-mono text-[11px] font-bold",
-                  showSource ? "paper-btn--lime" : "paper-btn--white",
-                )}
-              >
-                <Code2 className="h-3.5 w-3.5 stroke-[2.2]" />
-                <span>{showSource ? "Diagram" : "Source"}</span>
-              </button>
+              <MobileSourceToggleButton
+                open={showSource}
+                onToggle={() => setShowSource((prev) => !prev)}
+              />
             )}
 
             <button
@@ -162,30 +156,11 @@ function PublicDiagramFrame({
             {children}
           </div>
 
-          {showSource && (
-            <div className="absolute inset-0 z-20 flex flex-col bg-[var(--canvas-paper)]">
-              <div className="flex items-center justify-between gap-2 border-b border-dashed border-[var(--canvas-rule)] px-3 py-2">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink-mute)]">
-                  {sourceLabel}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void copy(source)}
-                  className="paper-btn paper-btn--white h-7 px-2.5 font-mono text-[11px] font-bold"
-                >
-                  {copied ? (
-                    <Check className="h-3.5 w-3.5 stroke-[2.4]" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5 stroke-[2.2]" />
-                  )}
-                  <span>{copied ? "Copied" : "Copy source"}</span>
-                </button>
-              </div>
-              <pre className="min-h-0 flex-1 overflow-auto p-4 font-mono text-xs leading-relaxed text-[var(--ink)]">
-                <code>{source}</code>
-              </pre>
-            </div>
-          )}
+          <MobileSourceOverlay
+            open={showSource}
+            label={sourceLabel}
+            source={source}
+          />
         </div>
       </div>
     </div>
@@ -258,7 +233,10 @@ function PublicMarkdownView({
             ) : (
               <Copy className="h-3.5 w-3.5 stroke-[2.2]" />
             )}
-            <span>{copied ? "Copied Markdown" : "Copy Markdown"}</span>
+            <span className="sm:hidden">{copied ? "Copied" : "Copy"}</span>
+            <span className="hidden sm:inline">
+              {copied ? "Copied Markdown" : "Copy Markdown"}
+            </span>
           </button>
         </div>
       )}

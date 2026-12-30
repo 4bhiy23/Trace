@@ -151,14 +151,14 @@ export function PublicProjectView({ projectId }: { projectId: string }) {
             amp={1.45}
             rings="none"
             shadow="drop-shadow(3px 4px 0 rgba(21,20,15,0.12))"
-            bodyClassName="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+            bodyClassName="flex flex-col gap-3 px-4 pt-4 pb-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:pt-5 sm:pb-6"
           >
             <div className="flex min-w-0 items-center gap-3">
               <div className="paper-box paper-box--sm paper-box--lime flex h-10 w-10 shrink-0 items-center justify-center">
                 <Folder className="h-5 w-5 stroke-[2]" />
               </div>
               <div className="min-w-0">
-                <h1 className="font-notebook-title truncate text-xl font-bold text-[var(--ink)] sm:text-2xl">
+                <h1 className="font-notebook-title truncate text-3xl leading-[1.08] font-bold tracking-tight text-[var(--ink)] sm:text-4xl">
                   {data.project.name}
                 </h1>
                 <p className="font-mono text-xs text-[var(--ink-mute)]">
@@ -194,7 +194,7 @@ export function PublicProjectView({ projectId }: { projectId: string }) {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search canvases…"
                   aria-label="Search canvases in this project"
-                  className="w-full border-none bg-transparent font-mono text-xs font-medium text-[var(--ink)] outline-none placeholder:text-[var(--ink-faint)]"
+                  className="w-full border-none bg-transparent font-mono text-base font-medium text-[var(--ink)] outline-none placeholder:text-[var(--ink-faint)] sm:text-xs"
                 />
                 {searchQuery && (
                   <button
@@ -249,7 +249,7 @@ export function PublicProjectView({ projectId }: { projectId: string }) {
               <div
                 role="tablist"
                 aria-label="Filter by canvas type"
-                className="flex items-center gap-1.5 overflow-x-auto pb-1"
+                className="flex flex-wrap items-center gap-2"
               >
                 <button
                   type="button"
@@ -326,7 +326,7 @@ export function PublicProjectView({ projectId }: { projectId: string }) {
         )}
       </main>
 
-      <footer className="ink-divider-top bg-[var(--paper-cream)]">
+      <footer className="ink-divider-top bg-[var(--paper-cream)] pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 font-mono text-[11px] text-[var(--ink-mute)] sm:px-6">
           <span>Shared publicly via Trace · Read-only</span>
           <Link

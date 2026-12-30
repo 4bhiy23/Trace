@@ -543,6 +543,17 @@
     min-height: 100dvh;
   }
 
+  .shell:has(.panes[data-editor-open="false"]) {
+    height: 100dvh;
+  }
+
+  .header {
+    min-height: 3.5rem;
+    flex-wrap: nowrap;
+    padding: 0.5rem 0.75rem;
+    gap: 0.625rem;
+  }
+
   .panes {
     width: calc(100% - 1rem);
     margin: 0.5rem auto;
@@ -564,6 +575,6 @@
   }
 
   .panes[data-editor-open="false"] .canvas {
-    min-height: calc(100dvh - 6rem);
+    min-height: 0;
   }
 }

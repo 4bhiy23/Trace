@@ -34,6 +34,8 @@ import { canvasCollaboration } from "@trace/shared";
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
 import * as Y from "yjs";
 import { markdownPreview } from "./markdown-preview";
+import { useIsMobile } from "@/lib/use-is-mobile";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import type { OfflineCanvas, OfflineDraft } from "../offline-drafts";
 import { CanvasParticipants } from "../CanvasParticipants";
 import { useCanvasRoom } from "../use-canvas-room";
@@ -94,6 +96,7 @@ export function MarkdownCanvas({
   const mount = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const editCompartment = useRef(new Compartment());
+  const isMobile = useIsMobile();
   const [locked, setLocked] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const { room, status, people, selfId, unprotected } = useCanvasRoom(
@@ -104,7 +107,7 @@ export function MarkdownCanvas({
     },
   );
   const accessReadOnly = room?.readOnly ?? true;
-  const readOnly = accessReadOnly || locked;
+  const readOnly = accessReadOnly || locked || isMobile;
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
 
@@ -186,6 +189,7 @@ export function MarkdownCanvas({
       <header className={canvasStyles.toolbar} hidden={fullscreen}>
         <button
           type="button"
+          aria-label="Back to project"
           className={`${canvasStyles.back} paper-btn paper-btn--white paper-btn--shadow`}
           onClick={() => {
             if (
@@ -197,7 +201,7 @@ export function MarkdownCanvas({
           }}
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          Back to project
+          <span className="hidden sm:inline">Back to project</span>
         </button>
         <h1 className={canvasStyles.title}>
           <FileText size={17} aria-hidden="true" />
@@ -207,9 +211,15 @@ export function MarkdownCanvas({
           {people.length > 0 && (
             <CanvasParticipants people={people} selfId={selfId} />
           )}
-          <span className={canvasStyles.status} role="status">
-            {label}
-          </span>
+          {!isMobile && (
+            <span className={canvasStyles.status} role="status">
+              {label}
+            </span>
+          )}
+          <ThemeToggle
+            aria-label="Toggle color theme"
+            className="paper-btn paper-btn--white paper-btn--shadow flex h-9 w-9 shrink-0 items-center justify-center p-0 sm:h-8 sm:w-8"
+          />
         </div>
       </header>
       <div className={`${styles.desk} grid-paper`} data-fullscreen={fullscreen}>
@@ -228,70 +238,72 @@ export function MarkdownCanvas({
           </p>
         )}
 
-        <div className={styles.sheetBar}>
-          <div className={styles.sheetBarTitle}>
-            {fullscreen && (
-              <span className="font-notebook-title text-base font-bold">
-                {canvas.name}
-              </span>
-            )}
-            {(locked || fullscreen) && (
-              <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-                {locked ? "Locked" : "Preview"}
-              </span>
-            )}
-          </div>
+        {!isMobile && (
+          <div className={styles.sheetBar}>
+            <div className={styles.sheetBarTitle}>
+              {fullscreen && (
+                <span className="font-notebook-title text-base font-bold">
+                  {canvas.name}
+                </span>
+              )}
+              {(locked || fullscreen) && (
+                <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                  {locked ? "Locked" : "Preview"}
+                </span>
+              )}
+            </div>
 
-          <div className={styles.sheetBarActions}>
-            {!accessReadOnly && (
+            <div className={styles.sheetBarActions}>
+              {!accessReadOnly && (
+                <button
+                  type="button"
+                  aria-pressed={locked}
+                  aria-label={
+                    locked ? "Unlock canvas editing" : "Lock canvas editing"
+                  }
+                  title={locked ? "Unlock editing" : "Lock document & diagrams"}
+                  onClick={() => setLocked((prev) => !prev)}
+                  className={`paper-btn h-7.5 px-2.5 text-xs ${
+                    locked ? "paper-btn--lime" : "paper-btn--white"
+                  }`}
+                >
+                  {locked ? (
+                    <Lock size={13} aria-hidden="true" />
+                  ) : (
+                    <LockOpen size={13} aria-hidden="true" />
+                  )}
+                  <span>{locked ? "Locked" : "Lock"}</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                aria-pressed={locked}
+                aria-pressed={fullscreen}
                 aria-label={
-                  locked ? "Unlock canvas editing" : "Lock canvas editing"
+                  fullscreen
+                    ? "Exit rendered full screen"
+                    : "Enter rendered full screen"
                 }
-                title={locked ? "Unlock editing" : "Lock document & diagrams"}
-                onClick={() => setLocked((prev) => !prev)}
+                title={
+                  fullscreen
+                    ? "Exit full screen (Esc)"
+                    : "Full screen rendered view"
+                }
+                onClick={() => setFullscreen((prev) => !prev)}
                 className={`paper-btn h-7.5 px-2.5 text-xs ${
-                  locked ? "paper-btn--lime" : "paper-btn--white"
+                  fullscreen ? "paper-btn--lime" : "paper-btn--white"
                 }`}
               >
-                {locked ? (
-                  <Lock size={13} aria-hidden="true" />
+                {fullscreen ? (
+                  <Minimize2 size={13} aria-hidden="true" />
                 ) : (
-                  <LockOpen size={13} aria-hidden="true" />
+                  <Maximize2 size={13} aria-hidden="true" />
                 )}
-                <span>{locked ? "Locked" : "Lock"}</span>
+                <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
               </button>
-            )}
-
-            <button
-              type="button"
-              aria-pressed={fullscreen}
-              aria-label={
-                fullscreen
-                  ? "Exit rendered full screen"
-                  : "Enter rendered full screen"
-              }
-              title={
-                fullscreen
-                  ? "Exit full screen (Esc)"
-                  : "Full screen rendered view"
-              }
-              onClick={() => setFullscreen((prev) => !prev)}
-              className={`paper-btn h-7.5 px-2.5 text-xs ${
-                fullscreen ? "paper-btn--lime" : "paper-btn--white"
-              }`}
-            >
-              {fullscreen ? (
-                <Minimize2 size={13} aria-hidden="true" />
-              ) : (
-                <Maximize2 size={13} aria-hidden="true" />
-              )}
-              <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
-            </button>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className={`${styles.notebook} canvas-pane`}>
           <div

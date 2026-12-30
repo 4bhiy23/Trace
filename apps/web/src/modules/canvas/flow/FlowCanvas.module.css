@@ -107,4 +107,11 @@
     grid-template-rows: minmax(14rem, 2fr) minmax(18rem, 3fr);
     height: auto;
   }
+
+  .panes:not([data-fullscreen="true"]):has(.pane[hidden]) {
+    grid-template-rows: minmax(0, 1fr);
+    height: calc(100dvh - 4.5rem);
+    width: calc(100% - 1rem);
+    margin: 0.5rem auto;
+  }
 }

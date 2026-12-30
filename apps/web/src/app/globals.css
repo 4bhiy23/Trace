@@ -221,6 +221,7 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
+    overflow-x: clip;
   }
 }
 
@@ -622,73 +623,73 @@ html.dark body::before,
   .dark .paper-input-wrap:focus-within {
     --paper-fill: #232818;
   }
-}
 
-/* Straight-edged canvas workspace panes (editor, diagram, schema nodes) */
-.canvas-pane {
-  border: 1.85px solid var(--ink);
-  border-radius: 2px;
-  background: var(--canvas-paper, var(--paper-sheet));
-  box-shadow: 3px 4px 0 var(--paper-drop-shadow);
-}
+  /* Straight-edged canvas workspace panes (editor, diagram, schema nodes) */
+  .canvas-pane {
+    border: 1.85px solid var(--ink);
+    border-radius: 2px;
+    background: var(--canvas-paper, var(--paper-sheet));
+    box-shadow: 3px 4px 0 var(--paper-drop-shadow);
+  }
 
-.ink-divider-top {
-  position: relative;
-}
-.ink-divider-top::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -1px;
-  height: 4px;
-  pointer-events: none;
-  background-repeat: repeat-x;
-  background-size: 240px 4px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='4' viewBox='0 0 240 4'%3E%3Cpath d='M0 2 C45 0.9 95 3.1 145 1.7 C185 0.9 215 2.8 240 2' fill='none' stroke='%23111111' stroke-width='1.85' stroke-linecap='round'/%3E%3C/svg%3E");
-}
-.dark .ink-divider-top::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='4' viewBox='0 0 240 4'%3E%3Cpath d='M0 2 C45 0.9 95 3.1 145 1.7 C185 0.9 215 2.8 240 2' fill='none' stroke='%23FAF7F2' stroke-opacity='0.45' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
-}
+  .ink-divider-top {
+    position: relative;
+  }
+  .ink-divider-top::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -1px;
+    height: 4px;
+    pointer-events: none;
+    background-repeat: repeat-x;
+    background-size: 240px 4px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='4' viewBox='0 0 240 4'%3E%3Cpath d='M0 2 C45 0.9 95 3.1 145 1.7 C185 0.9 215 2.8 240 2' fill='none' stroke='%23111111' stroke-width='1.85' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+  .dark .ink-divider-top::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='4' viewBox='0 0 240 4'%3E%3Cpath d='M0 2 C45 0.9 95 3.1 145 1.7 C185 0.9 215 2.8 240 2' fill='none' stroke='%23FAF7F2' stroke-opacity='0.45' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
 
-/* Hand-drawn organic structural rules (replaces dead-straight 2px digital borders) */
-.ink-divider-bottom {
-  position: relative;
-}
-.ink-divider-bottom::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 4px;
-  pointer-events: none;
-  background-repeat: repeat-x;
-  background-size: 240px 4px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='4' viewBox='0 0 240 4'%3E%3Cpath d='M0 2 C45 0.9 95 3.1 145 1.7 C185 0.9 215 2.8 240 2' fill='none' stroke='%23111111' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
-}
-.dark .ink-divider-bottom::after {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='4' viewBox='0 0 240 4'%3E%3Cpath d='M0 2 C45 0.9 95 3.1 145 1.7 C185 0.9 215 2.8 240 2' fill='none' stroke='%23FAF7F2' stroke-opacity='0.45' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
-}
+  /* Hand-drawn organic structural rules (replaces dead-straight 2px digital borders) */
+  .ink-divider-bottom {
+    position: relative;
+  }
+  .ink-divider-bottom::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 4px;
+    pointer-events: none;
+    background-repeat: repeat-x;
+    background-size: 240px 4px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='4' viewBox='0 0 240 4'%3E%3Cpath d='M0 2 C45 0.9 95 3.1 145 1.7 C185 0.9 215 2.8 240 2' fill='none' stroke='%23111111' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+  .dark .ink-divider-bottom::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='4' viewBox='0 0 240 4'%3E%3Cpath d='M0 2 C45 0.9 95 3.1 145 1.7 C185 0.9 215 2.8 240 2' fill='none' stroke='%23FAF7F2' stroke-opacity='0.45' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
 
-.ink-divider-right {
-  position: relative;
-}
-.ink-divider-right::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: -1px;
-  width: 4px;
-  pointer-events: none;
-  z-index: 20;
-  background-repeat: repeat-y;
-  background-size: 4px 240px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='240' viewBox='0 0 4 240'%3E%3Cpath d='M2 0 C0.9 45 3.1 95 1.7 145 C0.9 185 2.8 215 2 240' fill='none' stroke='%23111111' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
-}
-.dark .ink-divider-right::after {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='240' viewBox='0 0 4 240'%3E%3Cpath d='M2 0 C0.9 45 3.1 95 1.7 145 C0.9 185 2.8 215 2 240' fill='none' stroke='%23FAF7F2' stroke-opacity='0.45' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  .ink-divider-right {
+    position: relative;
+  }
+  .ink-divider-right::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: -1px;
+    width: 4px;
+    pointer-events: none;
+    z-index: 20;
+    background-repeat: repeat-y;
+    background-size: 4px 240px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='240' viewBox='0 0 4 240'%3E%3Cpath d='M2 0 C0.9 45 3.1 95 1.7 145 C0.9 185 2.8 215 2 240' fill='none' stroke='%23111111' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+  .dark .ink-divider-right::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='240' viewBox='0 0 4 240'%3E%3Cpath d='M2 0 C0.9 45 3.1 95 1.7 145 C0.9 185 2.8 215 2 240' fill='none' stroke='%23FAF7F2' stroke-opacity='0.45' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
 }
 
 /* Sheet, tape & binder annotations */

@@ -40,6 +40,12 @@ import type {
 import { useCanvasRoom } from "../use-canvas-room";
 import { useOfflineTextDraft } from "../use-offline-text-draft";
 import { previewUmlBoxResizing } from "./uml-box-preview";
+import { useIsMobile } from "@/lib/use-is-mobile";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
+import {
+  MobileSourceOverlay,
+  MobileSourceToggleButton,
+} from "../MobileSourceOverlay";
 import canvasStyles from "../CanvasView.module.css";
 import styles from "../flow/FlowCanvas.module.css";
 import umlStyles from "./UmlCanvas.module.css";
@@ -61,6 +67,8 @@ export function UmlCanvas({
   accountId: string;
   cacheKey?: string;
 }) {
+  const isMobile = useIsMobile();
+  const [showMobileSource, setShowMobileSource] = useState(false);
   const isClass = subtype === "class";
   const heading = isClass ? "Class diagram" : "Sequence diagram";
   const diagramHeader = isClass ? "classDiagram" : "sequenceDiagram";
@@ -104,7 +112,7 @@ export function UmlCanvas({
     status === "Access changed" ||
     Boolean(room?.readOnly) ||
     Boolean(!room && local?.state && !pending.length);
-  const readOnly = accessReadOnly || locked;
+  const readOnly = accessReadOnly || locked || isMobile;
   const saving = syncing || status === "Saving on device";
   const editorMount = useRef<HTMLDivElement>(null);
   const diagramMount = useRef<HTMLDivElement>(null);
@@ -332,6 +340,7 @@ export function UmlCanvas({
       <header className={canvasStyles.toolbar}>
         <Link
           href={backHref}
+          aria-label="Back to project"
           className={`${canvasStyles.back} paper-btn paper-btn--white paper-btn--shadow`}
           onNavigate={(event) => {
             if (
@@ -341,7 +350,8 @@ export function UmlCanvas({
               event.preventDefault();
           }}
         >
-          <ArrowLeft size={16} aria-hidden /> Project
+          <ArrowLeft size={16} aria-hidden />
+          <span className="hidden sm:inline">Project</span>
         </Link>
         <h1 className={canvasStyles.title}>
           <Boxes size={18} aria-hidden /> <span>{canvas.name}</span>
@@ -353,15 +363,21 @@ export function UmlCanvas({
               selfId={collaboration.selfId}
             />
           )}
-          <span className={canvasStyles.status} role="status">
-            {denied || room || (joining && ready)
-              ? collaboration.status
-              : syncing
-                ? "Saving draft…"
-                : status === "Synced"
-                  ? "Draft saved"
-                  : status}
-          </span>
+          {!isMobile && (
+            <span className={canvasStyles.status} role="status">
+              {denied || room || (joining && ready)
+                ? collaboration.status
+                : syncing
+                  ? "Saving draft…"
+                  : status === "Synced"
+                    ? "Draft saved"
+                    : status}
+            </span>
+          )}
+          <ThemeToggle
+            aria-label="Toggle color theme"
+            className="paper-btn paper-btn--white paper-btn--shadow flex h-9 w-9 shrink-0 items-center justify-center p-0 sm:h-8 sm:w-8"
+          />
         </div>
       </header>
       {denied && (
@@ -441,7 +457,7 @@ export function UmlCanvas({
         <div className={styles.panes} data-fullscreen={fullscreen}>
           <section
             className={`${styles.pane} ${fullscreen ? "" : "canvas-pane"}`}
-            hidden={fullscreen}
+            hidden={fullscreen || isMobile}
             aria-label="Source"
           >
             <h2>Mermaid source</h2>
@@ -457,80 +473,91 @@ export function UmlCanvas({
             <div className={styles.paneHeader}>
               <div className={styles.paneTitleGroup}>
                 <h2>{heading}</h2>
-                {locked && (
+                {(isMobile || locked) && (
                   <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-                    Locked
+                    {isMobile ? "View only" : "Locked"}
                   </span>
                 )}
               </div>
 
-              <div className={styles.paneActions}>
-                {!readOnly && (
-                  <button
-                    type="button"
-                    className="paper-btn paper-btn--white h-7.5 px-2.5 text-xs"
-                    disabled={preview !== "ready"}
-                    onClick={addElement}
-                  >
-                    {isClass ? "Add class" : "Add participant"}
-                  </button>
-                )}
+              {isMobile ? (
+                <div className={styles.paneActions}>
+                  <MobileSourceToggleButton
+                    open={showMobileSource}
+                    onToggle={() => setShowMobileSource((prev) => !prev)}
+                  />
+                </div>
+              ) : (
+                <div className={styles.paneActions}>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="paper-btn paper-btn--white h-7.5 px-2.5 text-xs"
+                      disabled={preview !== "ready"}
+                      onClick={addElement}
+                    >
+                      {isClass ? "Add class" : "Add participant"}
+                    </button>
+                  )}
 
-                {!accessReadOnly && (
+                  {!accessReadOnly && (
+                    <button
+                      type="button"
+                      aria-pressed={locked}
+                      aria-label={
+                        locked ? "Unlock canvas editing" : "Lock canvas editing"
+                      }
+                      title={
+                        locked
+                          ? "Unlock editing"
+                          : "Lock editing in editor and diagram"
+                      }
+                      onClick={() => setLocked((prev) => !prev)}
+                      className={`paper-btn h-7.5 px-2.5 text-xs ${
+                        locked ? "paper-btn--lime" : "paper-btn--white"
+                      }`}
+                    >
+                      {locked ? (
+                        <Lock size={13} aria-hidden="true" />
+                      ) : (
+                        <LockOpen size={13} aria-hidden="true" />
+                      )}
+                      <span>{locked ? "Locked" : "Lock"}</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    aria-pressed={locked}
+                    aria-pressed={fullscreen}
                     aria-label={
-                      locked ? "Unlock canvas editing" : "Lock canvas editing"
+                      fullscreen
+                        ? "Exit diagram full screen"
+                        : "Enter diagram full screen"
                     }
                     title={
-                      locked
-                        ? "Unlock editing"
-                        : "Lock editing in editor and diagram"
+                      fullscreen
+                        ? "Exit full screen (Esc)"
+                        : "Full screen diagram analysis"
                     }
-                    onClick={() => setLocked((prev) => !prev)}
+                    onClick={() => setFullscreen((prev) => !prev)}
                     className={`paper-btn h-7.5 px-2.5 text-xs ${
-                      locked ? "paper-btn--lime" : "paper-btn--white"
+                      fullscreen ? "paper-btn--lime" : "paper-btn--white"
                     }`}
                   >
-                    {locked ? (
-                      <Lock size={13} aria-hidden="true" />
+                    {fullscreen ? (
+                      <Minimize2 size={13} aria-hidden="true" />
                     ) : (
-                      <LockOpen size={13} aria-hidden="true" />
+                      <Maximize2 size={13} aria-hidden="true" />
                     )}
-                    <span>{locked ? "Locked" : "Lock"}</span>
+                    <span>
+                      {fullscreen ? "Exit full screen" : "Full screen"}
+                    </span>
                   </button>
-                )}
-
-                <button
-                  type="button"
-                  aria-pressed={fullscreen}
-                  aria-label={
-                    fullscreen
-                      ? "Exit diagram full screen"
-                      : "Enter diagram full screen"
-                  }
-                  title={
-                    fullscreen
-                      ? "Exit full screen (Esc)"
-                      : "Full screen diagram analysis"
-                  }
-                  onClick={() => setFullscreen((prev) => !prev)}
-                  className={`paper-btn h-7.5 px-2.5 text-xs ${
-                    fullscreen ? "paper-btn--lime" : "paper-btn--white"
-                  }`}
-                >
-                  {fullscreen ? (
-                    <Minimize2 size={13} aria-hidden="true" />
-                  ) : (
-                    <Maximize2 size={13} aria-hidden="true" />
-                  )}
-                  <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
-                </button>
-              </div>
+                </div>
+              )}
             </div>
 
-            {preview === "invalid" && (
+            {preview === "invalid" && !showMobileSource && (
               <p className={styles.diagramError} role="status">
                 Fix the Mermaid {subtype} source to resume visual editing.
               </p>
@@ -541,10 +568,22 @@ export function UmlCanvas({
                 Drag messages to reorder them.
               </p>
             )}
-            <div
-              ref={diagramMount}
-              className={`${styles.diagram} ${umlStyles.diagram}`}
-            />
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <div
+                ref={diagramMount}
+                aria-hidden={(isMobile && showMobileSource) || undefined}
+                className={`${styles.diagram} ${umlStyles.diagram} ${isMobile && showMobileSource ? "invisible" : ""}`}
+              />
+              <MobileSourceOverlay
+                open={isMobile && showMobileSource}
+                label="Mermaid Source"
+                source={
+                  room
+                    ? room.document.getText(canvasCollaboration.text).toString()
+                    : source
+                }
+              />
+            </div>
           </section>
         </div>
       )}

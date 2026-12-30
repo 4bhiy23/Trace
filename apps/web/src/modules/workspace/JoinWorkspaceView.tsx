@@ -168,7 +168,7 @@ export function JoinWorkspaceView() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3.5 border-t border-dashed border-[var(--ink)]/30 pt-4">
+              <div className="flex flex-col-reverse gap-2.5 border-t border-dashed border-[var(--ink)]/30 pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-3.5">
                 <a
                   href={`/signup?callbackUrl=${encodeURIComponent(currentUrl)}`}
                   className="paper-btn paper-btn--white paper-btn--shadow paper-btn--fold h-10 px-5 text-xs uppercase tracking-wider"
@@ -292,7 +292,7 @@ export function JoinWorkspaceView() {
                 </span>
               </div>
 
-              <div className="flex items-center justify-end gap-3.5 border-t border-dashed border-[var(--ink)]/30 pt-4">
+              <div className="flex flex-col-reverse gap-2.5 border-t border-dashed border-[var(--ink)]/30 pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-3.5">
                 <button
                   type="button"
                   onClick={() => router.push("/workspace")}

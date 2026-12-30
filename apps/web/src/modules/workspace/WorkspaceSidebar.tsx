@@ -140,7 +140,7 @@ export function WorkspaceSidebar({
       <aside
         aria-label="Workspace sidebar"
         className={cn(
-          "ink-divider-right grid-paper fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(296px,86vw)] shrink-0 flex-col bg-[var(--paper-cream)] text-[var(--ink)] transition-transform duration-200 select-none lg:static lg:z-auto lg:w-[296px] lg:translate-x-0",
+          "ink-divider-right grid-paper fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(296px,86vw)] shrink-0 flex-col bg-[var(--paper-cream)] text-[var(--ink)] transition-transform duration-200 select-none lg:relative lg:z-auto lg:w-[296px] lg:translate-x-0",
           mobileOpen
             ? "translate-x-0 shadow-2xl"
             : "-translate-x-full lg:translate-x-0",
@@ -202,7 +202,7 @@ export function WorkspaceSidebar({
                       ? "OWNER"
                       : activeWorkspace?.role?.toUpperCase() || "COLLAB"}
                 </span>
-                <kbd className="paper-box paper-box--sm paper-box--white paper-box--shadow shrink-0 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                <kbd className="paper-box paper-box--sm paper-box--white paper-box--shadow hidden shrink-0 px-1.5 py-0.5 font-mono text-[10px] font-bold md:inline-flex">
                   W
                 </kbd>
               </div>
@@ -335,7 +335,7 @@ export function WorkspaceSidebar({
                                   }}
                                   title="Delete workspace (owner only)"
                                   aria-label={`Delete ${ws.name}`}
-                                  className="cursor-pointer p-0.5 opacity-0 transition-all group-hover/ws:opacity-100 focus-visible:opacity-100 hover:opacity-100! hover:text-[var(--danger-strong)]"
+                                  className="cursor-pointer p-1.5 opacity-100 transition-all focus-visible:opacity-100 hover:opacity-100! hover:text-[var(--danger-strong)] lg:p-0.5 lg:opacity-0 lg:group-hover/ws:opacity-100"
                                 >
                                   <Trash2 className="h-3.5 w-3.5 stroke-[2.2]" />
                                 </button>
@@ -454,7 +454,7 @@ export function WorkspaceSidebar({
                   <LayoutGrid className="h-4 w-4 stroke-[2.2]" />
                   <span>Dashboard</span>
                 </div>
-                <span className="paper-box paper-box--sm paper-box--white paper-box--shadow px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                <span className="paper-box paper-box--sm paper-box--white paper-box--shadow hidden px-1.5 py-0.5 font-mono text-[10px] font-bold md:inline-flex">
                   D
                 </span>
               </button>
@@ -474,7 +474,7 @@ export function WorkspaceSidebar({
                   <Users className="h-4 w-4 stroke-[2.2]" />
                   <span>Collaborators</span>
                 </div>
-                <span className="paper-box paper-box--sm paper-box--white paper-box--shadow px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                <span className="paper-box paper-box--sm paper-box--white paper-box--shadow hidden px-1.5 py-0.5 font-mono text-[10px] font-bold md:inline-flex">
                   C
                 </span>
               </button>
@@ -494,7 +494,7 @@ export function WorkspaceSidebar({
                   <Archive className="h-4 w-4 stroke-[2.2]" />
                   <span>Archived</span>
                 </div>
-                <span className="paper-box paper-box--sm paper-box--white paper-box--shadow px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                <span className="paper-box paper-box--sm paper-box--white paper-box--shadow hidden px-1.5 py-0.5 font-mono text-[10px] font-bold md:inline-flex">
                   A
                 </span>
               </button>
@@ -566,7 +566,7 @@ export function WorkspaceSidebar({
         </nav>
 
         {/* HAND-DRAWN DIVIDER + USER PROFILE */}
-        <div className="shrink-0 space-y-3 px-3.5 pt-1 pb-4">
+        <div className="shrink-0 space-y-3 px-3.5 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="w-full px-0.5 py-1">
             <svg
               width="100%"

@@ -89,7 +89,7 @@ export function ProjectPermissionsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-xs animate-in fade-in-0 duration-200"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 p-3 backdrop-blur-xs sm:items-center sm:p-4 animate-in fade-in-0 duration-200"
       onClick={onClose}
     >
       <div
@@ -200,7 +200,7 @@ export function ProjectPermissionsModal({
                   return (
                     <div
                       key={member.userId}
-                      className="paper-box paper-box--white flex w-full items-center justify-between gap-3 px-3.5 py-2.5"
+                      className="paper-box paper-box--white flex w-full flex-col gap-2.5 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-[#111111] bg-[#111111] font-mono text-xs font-bold text-[#E9FFA3]">
@@ -276,7 +276,7 @@ export function ProjectPermissionsModal({
             )}
           </div>
 
-          <div className="mt-5 flex items-center justify-between gap-3 border-t border-dashed border-[var(--ink)]/30 pt-4">
+          <div className="mt-5 flex flex-col gap-3 border-t border-dashed border-[var(--ink)]/30 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--ink-mute)]">
               <div className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] text-[10px] font-bold">
                 i

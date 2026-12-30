@@ -94,6 +94,12 @@ import {
 } from "./dbml-model";
 import { analyzeDbml, type DbmlAnalysis } from "./dbml-analysis";
 import { dbmlCompletions, dbmlIndent, dbmlLanguage } from "./dbml-editor";
+import { useIsMobile } from "@/lib/use-is-mobile";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
+import {
+  MobileSourceOverlay,
+  MobileSourceToggleButton,
+} from "../MobileSourceOverlay";
 import "@xyflow/react/dist/style.css";
 import canvasStyles from "../CanvasView.module.css";
 import styles from "./DbmlCanvas.module.css";
@@ -327,8 +333,10 @@ export function DbmlCanvas({
   const self = people.find(({ id }) => id === selfId);
   const accessReadOnly = room?.readOnly ?? true;
   const [locked, setLocked] = useState(false);
+  const isMobile = useIsMobile();
+  const [showMobileSource, setShowMobileSource] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
-  const readOnly = accessReadOnly || locked;
+  const readOnly = accessReadOnly || locked || isMobile;
   const [draft, setDraft] = useState<Draft>({ source: "", layout: {} });
   const [preview, setPreview] = useState<{
     source: string | null;
@@ -880,9 +888,10 @@ export function DbmlCanvas({
               event.preventDefault();
           }}
           className={`${canvasStyles.back} paper-btn paper-btn--white paper-btn--shadow`}
+          aria-label="Back to project"
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          Project
+          <span className="hidden sm:inline">Project</span>
         </Link>
         <h1 className={canvasStyles.title}>
           <Database size={18} aria-hidden="true" />
@@ -892,9 +901,15 @@ export function DbmlCanvas({
           {people.length > 0 && (
             <CanvasParticipants people={people} selfId={selfId} />
           )}
-          <span className={canvasStyles.status} role="status">
-            {status}
-          </span>
+          {!isMobile && (
+            <span className={canvasStyles.status} role="status">
+              {status}
+            </span>
+          )}
+          <ThemeToggle
+            aria-label="Toggle color theme"
+            className="paper-btn paper-btn--white paper-btn--shadow flex h-9 w-9 shrink-0 items-center justify-center p-0 sm:h-8 sm:w-8"
+          />
         </div>
       </header>
 
@@ -925,11 +940,14 @@ export function DbmlCanvas({
             : "Connecting to the DBML canvas…"}
         </p>
       ) : (
-        <div className={styles.panes} data-editor-open={!fullscreen}>
+        <div
+          className={styles.panes}
+          data-editor-open={!fullscreen && !isMobile}
+        >
           <section
             id="dbml-source-pane"
             className={`${styles.panel} ${fullscreen ? "" : "canvas-pane"}`}
-            hidden={fullscreen}
+            hidden={fullscreen || isMobile}
             aria-label="DBML source pane"
           >
             <div className={styles.paneHeading}>
@@ -987,9 +1005,9 @@ export function DbmlCanvas({
             <div className={styles.diagramHeader}>
               <div className={styles.diagramTitleGroup}>
                 <h2>Schema diagram</h2>
-                {locked && (
+                {(isMobile || locked) && (
                   <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-                    Locked
+                    {isMobile ? "View only" : "Locked"}
                   </span>
                 )}
 
@@ -1066,64 +1084,75 @@ export function DbmlCanvas({
                 )}
               </div>
 
-              <div className={styles.diagramControls}>
-                {!accessReadOnly && (
+              {isMobile ? (
+                <div className={styles.diagramControls}>
+                  <MobileSourceToggleButton
+                    open={showMobileSource}
+                    onToggle={() => setShowMobileSource((prev) => !prev)}
+                  />
+                </div>
+              ) : (
+                <div className={styles.diagramControls}>
+                  {!accessReadOnly && (
+                    <button
+                      type="button"
+                      aria-pressed={locked}
+                      aria-label={
+                        locked ? "Unlock canvas editing" : "Lock canvas editing"
+                      }
+                      title={
+                        locked
+                          ? "Unlock editing"
+                          : "Lock editing in editor and diagram"
+                      }
+                      onClick={() => {
+                        setForm(null);
+                        setInlineEdit(null);
+                        setActionError("");
+                        setLocked((prev) => !prev);
+                      }}
+                      className={`paper-btn h-7.5 px-2.5 text-xs ${
+                        locked ? "paper-btn--lime" : "paper-btn--white"
+                      }`}
+                    >
+                      {locked ? (
+                        <Lock size={13} aria-hidden="true" />
+                      ) : (
+                        <LockOpen size={13} aria-hidden="true" />
+                      )}
+                      <span>{locked ? "Locked" : "Lock"}</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    aria-pressed={locked}
+                    aria-pressed={fullscreen}
                     aria-label={
-                      locked ? "Unlock canvas editing" : "Lock canvas editing"
+                      fullscreen
+                        ? "Exit diagram full screen"
+                        : "Enter diagram full screen"
                     }
                     title={
-                      locked
-                        ? "Unlock editing"
-                        : "Lock editing in editor and diagram"
+                      fullscreen
+                        ? "Exit full screen (Esc)"
+                        : "Full screen diagram analysis"
                     }
-                    onClick={() => {
-                      setForm(null);
-                      setInlineEdit(null);
-                      setActionError("");
-                      setLocked((prev) => !prev);
-                    }}
+                    onClick={() => setFullscreen((prev) => !prev)}
                     className={`paper-btn h-7.5 px-2.5 text-xs ${
-                      locked ? "paper-btn--lime" : "paper-btn--white"
+                      fullscreen ? "paper-btn--lime" : "paper-btn--white"
                     }`}
                   >
-                    {locked ? (
-                      <Lock size={13} aria-hidden="true" />
+                    {fullscreen ? (
+                      <Minimize2 size={13} aria-hidden="true" />
                     ) : (
-                      <LockOpen size={13} aria-hidden="true" />
+                      <Maximize2 size={13} aria-hidden="true" />
                     )}
-                    <span>{locked ? "Locked" : "Lock"}</span>
+                    <span>
+                      {fullscreen ? "Exit full screen" : "Full screen"}
+                    </span>
                   </button>
-                )}
-
-                <button
-                  type="button"
-                  aria-pressed={fullscreen}
-                  aria-label={
-                    fullscreen
-                      ? "Exit diagram full screen"
-                      : "Enter diagram full screen"
-                  }
-                  title={
-                    fullscreen
-                      ? "Exit full screen (Esc)"
-                      : "Full screen diagram analysis"
-                  }
-                  onClick={() => setFullscreen((prev) => !prev)}
-                  className={`paper-btn h-7.5 px-2.5 text-xs ${
-                    fullscreen ? "paper-btn--lime" : "paper-btn--white"
-                  }`}
-                >
-                  {fullscreen ? (
-                    <Minimize2 size={13} aria-hidden="true" />
-                  ) : (
-                    <Maximize2 size={13} aria-hidden="true" />
-                  )}
-                  <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
-                </button>
-              </div>
+                </div>
+              )}
             </div>
 
             {/* ── Action form ── */}
@@ -1254,49 +1283,65 @@ export function DbmlCanvas({
               </div>
             )}
             <div className={styles.canvas}>
-              {tables.length === 0 ? (
-                <p className={styles.empty}>
-                  {preview.errors.length
-                    ? "Fix the DBML to see its diagram."
-                    : readOnly
-                      ? "This schema has no tables yet."
-                      : "Add a table here or write one in the DBML editor."}
-                </p>
-              ) : (
-                <ReactFlow
-                  nodes={nodes}
-                  edges={edges}
-                  nodeTypes={nodeTypes}
-                  fitView
-                  onlyRenderVisibleElements={tables.length >= 100}
-                  nodesDraggable={!readOnly}
-                  nodesConnectable={editable}
-                  edgesReconnectable={false}
-                  deleteKeyCode={null}
-                  minZoom={0.2}
-                  onNodeClick={(_event, node) => reveal(node.data.table.range)}
-                  onEdgeClick={(_event, edge) => reveal(edge.data.span)}
-                  onEdgesChange={(updates) => {
-                    for (const update of updates) {
-                      if (update.type === "select" && update.selected) {
-                        const span = edges.find(({ id }) => id === update.id)
-                          ?.data.span;
-                        if (span) reveal(span);
-                      }
+              <div
+                aria-hidden={(isMobile && showMobileSource) || undefined}
+                className={
+                  isMobile && showMobileSource
+                    ? "invisible h-full w-full"
+                    : "h-full w-full"
+                }
+              >
+                {tables.length === 0 ? (
+                  <p className={styles.empty}>
+                    {preview.errors.length
+                      ? "Fix the DBML to see its diagram."
+                      : readOnly
+                        ? "This schema has no tables yet."
+                        : "Add a table here or write one in the DBML editor."}
+                  </p>
+                ) : (
+                  <ReactFlow
+                    nodes={nodes}
+                    edges={edges}
+                    nodeTypes={nodeTypes}
+                    fitView
+                    onlyRenderVisibleElements={tables.length >= 100}
+                    nodesDraggable={!readOnly}
+                    nodesConnectable={editable}
+                    edgesReconnectable={false}
+                    deleteKeyCode={null}
+                    minZoom={0.2}
+                    onNodeClick={(_event, node) =>
+                      reveal(node.data.table.range)
                     }
-                  }}
-                  onConnect={connect}
-                  onNodesChange={updateNodes}
-                >
-                  <Background
-                    bgColor="var(--sheet)"
-                    color="var(--line)"
-                    gap={20}
-                    size={1.2}
-                  />
-                  <Controls showInteractive={false} />
-                </ReactFlow>
-              )}
+                    onEdgeClick={(_event, edge) => reveal(edge.data.span)}
+                    onEdgesChange={(updates) => {
+                      for (const update of updates) {
+                        if (update.type === "select" && update.selected) {
+                          const span = edges.find(({ id }) => id === update.id)
+                            ?.data.span;
+                          if (span) reveal(span);
+                        }
+                      }
+                    }}
+                    onConnect={connect}
+                    onNodesChange={updateNodes}
+                  >
+                    <Background
+                      bgColor="var(--sheet)"
+                      color="var(--line)"
+                      gap={20}
+                      size={1.2}
+                    />
+                    <Controls showInteractive={false} />
+                  </ReactFlow>
+                )}
+              </div>
+              <MobileSourceOverlay
+                open={isMobile && showMobileSource}
+                label="DBML Source"
+                source={draft.source}
+              />
             </div>
           </section>
         </div>

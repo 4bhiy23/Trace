@@ -32,7 +32,7 @@ export function AuthPageLayout({
     <div className="grid-paper flex min-h-screen w-full flex-col text-[var(--ink)] selection:bg-[#e9ffa3] selection:text-[#111111]">
       {/* Top Studio Bar */}
       <header className="ink-divider-bottom grid-paper shrink-0 bg-[var(--paper-cream)]/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2.5 px-4 sm:gap-4 sm:px-8">
           <div className="flex items-center gap-4">
             <Link
               href="/"

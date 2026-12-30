@@ -185,7 +185,7 @@ export function CreateProjectModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-xs animate-in fade-in-0 duration-200"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 p-3 backdrop-blur-xs sm:items-center sm:p-4 animate-in fade-in-0 duration-200"
       onClick={onClose}
     >
       <div
@@ -295,7 +295,7 @@ export function CreateProjectModal({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <div className="paper-input-wrap min-w-0 flex-1 px-3 py-2">
                   <input
                     type="email"
@@ -315,27 +315,29 @@ export function CreateProjectModal({
                   />
                 </div>
 
-                <div className="paper-box paper-box--white relative w-28 shrink-0 py-2 pr-6 pl-2.5">
-                  <select
-                    value={newMemberRole}
-                    onChange={(e) => setNewMemberRole(e.target.value as Role)}
-                    className="w-full cursor-pointer appearance-none border-none bg-transparent font-mono text-xs font-bold text-[var(--ink)] outline-none"
-                  >
-                    <option value="editor">Editor</option>
-                    <option value="viewer">Viewer</option>
-                    <option value="owner">Admin</option>
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-4 w-4 -translate-y-1/2 shrink-0 stroke-[2.4] text-[var(--ink)]" />
-                </div>
+                <div className="flex items-center gap-2">
+                  <div className="paper-box paper-box--white relative flex-1 py-2 pr-6 pl-2.5 sm:w-28 sm:flex-none">
+                    <select
+                      value={newMemberRole}
+                      onChange={(e) => setNewMemberRole(e.target.value as Role)}
+                      className="w-full cursor-pointer appearance-none border-none bg-transparent font-mono text-xs font-bold text-[var(--ink)] outline-none"
+                    >
+                      <option value="editor">Editor</option>
+                      <option value="viewer">Viewer</option>
+                      <option value="owner">Admin</option>
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-4 w-4 -translate-y-1/2 shrink-0 stroke-[2.4] text-[var(--ink)]" />
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleAddMember()}
-                  className="paper-btn paper-btn--ink paper-btn--shadow h-9 shrink-0 px-3.5 text-xs uppercase"
-                >
-                  <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-                  <span>Add</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddMember()}
+                    className="paper-btn paper-btn--ink paper-btn--shadow h-9 shrink-0 px-3.5 text-xs uppercase"
+                  >
+                    <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                    <span>Add</span>
+                  </button>
+                </div>
               </div>
 
               {errorMessage && (
@@ -348,7 +350,7 @@ export function CreateProjectModal({
                 {members.map((member) => (
                   <div
                     key={member.email}
-                    className="paper-box paper-box--white flex w-full items-center justify-between px-3.5 py-2"
+                    className="paper-box paper-box--white flex w-full flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#111111] bg-[#111111] font-mono text-xs font-bold text-[#E9FFA3]">
@@ -425,7 +427,7 @@ export function CreateProjectModal({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3.5 border-t border-dashed border-[var(--ink)]/30 pt-4">
+            <div className="flex flex-col-reverse gap-2.5 border-t border-dashed border-[var(--ink)]/30 pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-3.5">
               <button
                 type="button"
                 onClick={onClose}

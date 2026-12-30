@@ -13,7 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
-import { WorkspaceHeader } from "./WorkspaceHeader";
+import { WorkspaceFilterTabs, WorkspaceHeader } from "./WorkspaceHeader";
 import { FilesTable } from "./FilesTable";
 import { ProjectsTable } from "./ProjectsTable";
 import { RoughBox } from "./RoughBox";
@@ -25,9 +25,15 @@ import { CreateWorkspaceModal } from "./CreateWorkspaceModal";
 import { DeleteWorkspaceModal } from "./DeleteWorkspaceModal";
 import { CollaboratorsDirectory } from "./CollaboratorsDirectory";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/modules/auth/AuthGuard";
+import { useIsMobile } from "@/lib/use-is-mobile";
 import {
   WorkspaceProject,
   WorkspaceItem,
@@ -104,6 +110,7 @@ function viewFromRoute(
 
 export function WorkspaceView() {
   const { user } = useAuth();
+  const isMobile = useIsMobile();
   const queryClient = useQueryClient();
   const params = useParams();
   const router = useRouter();
@@ -141,6 +148,8 @@ export function WorkspaceView() {
     useState(false);
   const [workspaceToDelete, setWorkspaceToDelete] =
     useState<WorkspaceItem | null>(null);
+  const [projectToArchive, setProjectToArchive] =
+    useState<WorkspaceProject | null>(null);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   const [isWorkspaceMenuOpen, setIsWorkspaceMenuOpen] = useState(false);
@@ -343,6 +352,7 @@ export function WorkspaceView() {
     isCreateProjectModalOpen ||
     isCreateWorkspaceModalOpen ||
     Boolean(workspaceToDelete) ||
+    Boolean(projectToArchive) ||
     isInviteModalOpen ||
     isShortcutsModalOpen ||
     Boolean(renameTarget);
@@ -519,11 +529,11 @@ export function WorkspaceView() {
         return;
       }
 
-      if (isEditableEventTarget(e)) return;
+      if (isMobile || isEditableEventTarget(e)) return;
 
       const triggerNewShortcut = () => {
         if (selectedProject) {
-          if (canCreateInProject) {
+          if (!isMobile && canCreateInProject) {
             e.preventDefault();
             setIsNewFileModalOpen(true);
           }
@@ -642,6 +652,7 @@ export function WorkspaceView() {
     currentView,
     handleSelectView,
     hasOpenModal,
+    isMobile,
     isMobileNavOpen,
     isOwnerOrAdmin,
     isProjectHeaderMenuOpen,
@@ -827,14 +838,21 @@ export function WorkspaceView() {
       (renameTarget?.kind === "canvas" && canManageCanvases));
   const validName = projectUpdateSchema.safeParse({ name: newName });
 
-  const handleArchiveProject = async (projectId: string) => {
+  const requestArchiveProject = (projectId: string) => {
     const proj = allProjects.find((p) => p.id === projectId);
+    if (proj) setProjectToArchive(proj);
+  };
+
+  const confirmArchiveProject = async () => {
+    if (!projectToArchive || archiveProjectMutation.isPending) return;
+    const target = projectToArchive;
     try {
-      await archiveProjectMutation.mutateAsync(projectId);
-      if (currentView === `project:${projectId}`) {
-        setCurrentView("dashboard");
+      await archiveProjectMutation.mutateAsync(target.id);
+      setProjectToArchive(null);
+      if (currentView === `project:${target.id}`) {
+        handleSelectView("dashboard");
       }
-      showToast(`Archived project "${proj?.name || ""}"`);
+      showToast(`Archived project "${target.name}"`);
     } catch (err: unknown) {
       showToast(
         err instanceof Error ? err.message : "Failed to archive project",
@@ -891,7 +909,7 @@ export function WorkspaceView() {
         }}
         projects={activeProjects}
         onOpenNewProjectModal={
-          isOwnerOrAdmin
+          !isMobile && isOwnerOrAdmin
             ? () => {
                 setIsMobileNavOpen(false);
                 setIsCreateProjectModalOpen(true);
@@ -924,13 +942,19 @@ export function WorkspaceView() {
 
       {/* Main Content Area */}
       <div className="flex h-dvh min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Top Header Filter / Search bar */}
+        {/* Top Header Bar */}
         <WorkspaceHeader
-          currentTab={currentTab}
-          onSelectTab={setCurrentTab}
+          title={
+            currentView === "collaborators"
+              ? "Collaborators"
+              : isArchivedView
+                ? "Archived projects"
+                : undefined
+          }
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onOpenMobileNav={() => setIsMobileNavOpen(true)}
+          onLogoClick={() => handleSelectView("dashboard")}
         />
 
         {/* Content Body with Technical Grid Paper */}
@@ -939,7 +963,7 @@ export function WorkspaceView() {
           tabIndex={-1}
           className="grid-paper relative min-h-0 flex-1 overflow-y-auto p-4 outline-none sm:p-6 md:p-8 animate-in fade-in-0 duration-200 ease-out"
         >
-          <div className="max-w-6xl mx-auto space-y-6 pb-20">
+          <div className="mx-auto max-w-6xl space-y-4 pb-16 sm:space-y-6 sm:pb-20">
             {currentView === "collaborators" ? (
               <CollaboratorsDirectory
                 workspaceId={effectiveWorkspaceId}
@@ -956,7 +980,7 @@ export function WorkspaceView() {
               <>
                 {/* Project Header when a project is chosen */}
                 {selectedProject && (
-                  <div className="relative pt-1">
+                  <div className="relative pt-2">
                     <RoughBox
                       seed={9}
                       fill="var(--paper-sheet)"
@@ -967,179 +991,228 @@ export function WorkspaceView() {
                       shadow="drop-shadow(3px 4px 0 rgba(21,20,15,0.12))"
                       className="w-full"
                     >
-                      <div className="flex flex-col justify-between gap-4 px-5 py-4 sm:flex-row sm:items-center sm:px-6">
-                        <div className="min-w-0">
-                          <div className="mb-1 flex items-center gap-1.5 font-mono text-[11px] text-[var(--ink-mute)]">
-                            <button
-                              type="button"
-                              onClick={() => handleSelectView("dashboard")}
-                              className="inline-flex cursor-pointer items-center gap-1 hover:text-[var(--ink)] hover:underline"
+                      {selectedProject.isPublic &&
+                        !selectedProject.archivedAt && (
+                          <svg
+                            viewBox="0 0 96 96"
+                            width="104"
+                            height="104"
+                            role="img"
+                            aria-label="Public project"
+                            className="pointer-events-none absolute -top-[13px] -right-[13px] z-20 overflow-visible select-none drop-shadow-[0_2px_0_rgba(17,17,17,0.16)]"
+                          >
+                            {/* Folded back flaps wrapping behind the top and right card edges */}
+                            <path
+                              d="M 14 7 L 14 16 L 23 16 Z"
+                              fill="#9b77e0"
+                              stroke="#111111"
+                              strokeWidth="1.75"
+                              strokeLinejoin="round"
+                            />
+                            <path
+                              d="M 89 82 L 80 82 L 80 73 Z"
+                              fill="#9b77e0"
+                              stroke="#111111"
+                              strokeWidth="1.75"
+                              strokeLinejoin="round"
+                            />
+                            {/* Main diagonal corner ribbon */}
+                            <path
+                              d="M 14 7 L 44 7 L 89 52 L 89 82 Z"
+                              fill="#d3b8fc"
+                              stroke="#111111"
+                              strokeWidth="1.8"
+                              strokeLinejoin="round"
+                            />
+                            <text
+                              x="59"
+                              y="37"
+                              textAnchor="middle"
+                              dominantBaseline="central"
+                              transform="rotate(45 59 37)"
+                              fill="#111111"
+                              className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em]"
                             >
-                              <ArrowLeft className="h-3 w-3 stroke-[2.4]" />
-                              <span>Projects</span>
-                            </button>
-                            <span aria-hidden="true">/</span>
-                            <span className="truncate">
-                              {selectedProject.archivedAt
-                                ? "Archived"
-                                : "Active"}
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            <h1 className="font-notebook-title truncate text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl">
-                              {selectedProject.name}
-                            </h1>
-                            {selectedProject.isPublic &&
-                              !selectedProject.archivedAt && (
-                                <span className="paper-box paper-box--sm paper-box--purple inline-flex shrink-0 items-center gap-1 px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-                                  <Globe className="h-2.5 w-2.5 stroke-[2.2]" />
-                                  PUBLIC
-                                </span>
-                              )}
-                          </div>
-                          {selectedProject.description && (
-                            <p className="mt-1 truncate font-mono text-xs text-[var(--ink-mute)]">
-                              {selectedProject.description}
-                            </p>
-                          )}
+                              PUBLIC
+                            </text>
+                          </svg>
+                        )}
+                      <div className="space-y-2.5 px-4 pt-3 pb-4 sm:px-6 sm:pt-3.5 sm:pb-5">
+                        <div className="flex min-w-0 items-center gap-1.5 pr-16 font-mono text-[11px] text-[var(--ink-mute)]">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectView("dashboard")}
+                            className="inline-flex cursor-pointer items-center gap-1 hover:text-[var(--ink)] hover:underline"
+                          >
+                            <ArrowLeft className="h-3 w-3 stroke-[2.4]" />
+                            <span>Projects</span>
+                          </button>
+                          <span aria-hidden="true">/</span>
+                          <span className="truncate">
+                            {selectedProject.archivedAt ? "Archived" : "Active"}
+                          </span>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-2 self-start sm:self-center">
-                          {isOwnerOrAdmin && selectedProject.archivedAt && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              disabled={unarchiveProjectMutation.isPending}
-                              onClick={() =>
-                                void handleUnarchiveProject(selectedProject.id)
-                              }
-                            >
-                              <ArchiveRestore aria-hidden="true" />
-                              Unarchive
-                            </Button>
-                          )}
-                          {isOwnerOrAdmin && (
-                            <div className="relative">
-                              <button
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <h1 className="font-notebook-title truncate text-3xl leading-[1.08] font-bold tracking-tight text-[var(--ink)] sm:text-4xl md:text-[2.75rem]">
+                              {selectedProject.name}
+                            </h1>
+                            {selectedProject.description && (
+                              <p className="mt-1 truncate font-mono text-xs text-[var(--ink-mute)]">
+                                {selectedProject.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <div
+                            className={
+                              selectedProject.isPublic &&
+                              !selectedProject.archivedAt
+                                ? "mr-4 flex shrink-0 items-center gap-2 sm:mr-8"
+                                : "flex shrink-0 items-center gap-2"
+                            }
+                          >
+                            {isOwnerOrAdmin && selectedProject.archivedAt && (
+                              <Button
                                 type="button"
-                                aria-label="Project actions"
+                                size="sm"
+                                disabled={unarchiveProjectMutation.isPending}
                                 onClick={() =>
-                                  setIsProjectHeaderMenuOpen(
-                                    !isProjectHeaderMenuOpen,
+                                  void handleUnarchiveProject(
+                                    selectedProject.id,
                                   )
                                 }
-                                className="paper-btn paper-btn--white paper-btn--shadow flex h-8 w-8 cursor-pointer items-center justify-center p-0 select-none"
                               >
-                                <MoreHorizontal className="h-4 w-4 stroke-[2.2]" />
-                              </button>
+                                <ArchiveRestore aria-hidden="true" />
+                                Unarchive
+                              </Button>
+                            )}
+                            {isOwnerOrAdmin && (
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  aria-label="Project actions"
+                                  onClick={() =>
+                                    setIsProjectHeaderMenuOpen(
+                                      !isProjectHeaderMenuOpen,
+                                    )
+                                  }
+                                  className="paper-btn paper-btn--white paper-btn--shadow flex h-9 w-9 cursor-pointer items-center justify-center p-0 select-none sm:h-8 sm:w-8"
+                                >
+                                  <MoreHorizontal className="h-4 w-4 stroke-[2.2]" />
+                                </button>
 
-                              {isProjectHeaderMenuOpen && (
-                                <>
-                                  <div
-                                    className="fixed inset-0 z-40"
-                                    onClick={() =>
-                                      setIsProjectHeaderMenuOpen(false)
-                                    }
-                                  />
-                                  <div
-                                    className="paper-box paper-box--notepad paper-box--shadow absolute top-full right-0 z-50 mt-2 w-48 p-1.5 text-xs animate-in fade-in-50 duration-150"
-                                    onClick={(e) => e.stopPropagation()}
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setIsProjectHeaderMenuOpen(false);
-                                        openRename({
-                                          kind: "project",
-                                          id: selectedProject.id,
-                                          name: selectedProject.name,
-                                        });
-                                      }}
-                                      className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                                {isProjectHeaderMenuOpen && (
+                                  <>
+                                    <div
+                                      className="fixed inset-0 z-40"
+                                      onClick={() =>
+                                        setIsProjectHeaderMenuOpen(false)
+                                      }
+                                    />
+                                    <div
+                                      className="paper-box paper-box--notepad paper-box--shadow absolute top-full right-0 z-50 mt-2 w-48 p-1.5 text-xs animate-in fade-in-50 duration-150"
+                                      onClick={(e) => e.stopPropagation()}
                                     >
-                                      <Pencil className="h-3.5 w-3.5 stroke-[2]" />
-                                      <span>Rename Project</span>
-                                    </button>
-                                    {!selectedProject.archivedAt &&
-                                      (selectedProject.isPublic ? (
-                                        <>
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setIsProjectHeaderMenuOpen(false);
-                                              void copyPublicPath(
-                                                publicProjectHref(
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setIsProjectHeaderMenuOpen(false);
+                                          openRename({
+                                            kind: "project",
+                                            id: selectedProject.id,
+                                            name: selectedProject.name,
+                                          });
+                                        }}
+                                        className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                                      >
+                                        <Pencil className="h-3.5 w-3.5 stroke-[2]" />
+                                        <span>Rename Project</span>
+                                      </button>
+                                      {!selectedProject.archivedAt &&
+                                        (selectedProject.isPublic ? (
+                                          <>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setIsProjectHeaderMenuOpen(
+                                                  false,
+                                                );
+                                                void copyPublicPath(
+                                                  publicProjectHref(
+                                                    selectedProject.id,
+                                                  ),
+                                                  "Public project link",
+                                                );
+                                              }}
+                                              className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                                            >
+                                              <Link2 className="h-3.5 w-3.5 stroke-[2]" />
+                                              <span>Copy Public Link</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setIsProjectHeaderMenuOpen(
+                                                  false,
+                                                );
+                                                void handleToggleProjectPublic(
                                                   selectedProject.id,
-                                                ),
-                                                "Public project link",
-                                              );
-                                            }}
-                                            className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
-                                          >
-                                            <Link2 className="h-3.5 w-3.5 stroke-[2]" />
-                                            <span>Copy Public Link</span>
-                                          </button>
+                                                  false,
+                                                );
+                                              }}
+                                              className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                                            >
+                                              <Lock className="h-3.5 w-3.5 stroke-[2]" />
+                                              <span>Make Private</span>
+                                            </button>
+                                          </>
+                                        ) : (
                                           <button
                                             type="button"
                                             onClick={() => {
                                               setIsProjectHeaderMenuOpen(false);
                                               void handleToggleProjectPublic(
                                                 selectedProject.id,
-                                                false,
+                                                true,
                                               );
                                             }}
                                             className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
                                           >
-                                            <Lock className="h-3.5 w-3.5 stroke-[2]" />
-                                            <span>Make Private</span>
+                                            <Globe className="h-3.5 w-3.5 stroke-[2]" />
+                                            <span>Make Public</span>
                                           </button>
-                                        </>
-                                      ) : (
+                                        ))}
+                                      {!selectedProject.archivedAt && (
                                         <button
                                           type="button"
                                           onClick={() => {
                                             setIsProjectHeaderMenuOpen(false);
-                                            void handleToggleProjectPublic(
+                                            requestArchiveProject(
                                               selectedProject.id,
-                                              true,
                                             );
                                           }}
-                                          className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--ink)] hover:bg-[#E9FFA3] hover:text-[#111111]"
+                                          className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--danger-ink)] hover:bg-[var(--danger-fill)]"
                                         >
-                                          <Globe className="h-3.5 w-3.5 stroke-[2]" />
-                                          <span>Make Public</span>
+                                          <Trash2 className="h-3.5 w-3.5 stroke-[2]" />
+                                          <span>Archive Project</span>
                                         </button>
-                                      ))}
-                                    {!selectedProject.archivedAt && (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setIsProjectHeaderMenuOpen(false);
-                                          handleArchiveProject(
-                                            selectedProject.id,
-                                          );
-                                          handleSelectView("dashboard");
-                                        }}
-                                        className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left font-mono font-bold text-[var(--danger-ink)] hover:bg-[var(--danger-fill)]"
-                                      >
-                                        <Trash2 className="h-3.5 w-3.5 stroke-[2]" />
-                                        <span>Archive Project</span>
-                                      </button>
-                                    )}
-                                  </div>
-                                </>
-                              )}
-                            </div>
-                          )}
+                                      )}
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </RoughBox>
                   </div>
                 )}
 
-                {/* Clean Editorial Section Header & Sort Controls */}
-                <div className="pt-2">
+                {/* Clean Editorial Section Header, Filter Pills & Sort Controls */}
+                <div className="space-y-3 pt-1">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex shrink-0 items-baseline gap-2">
                       <h2 className="font-notebook-title text-lg font-bold text-[var(--ink)]">
@@ -1161,44 +1234,70 @@ export function WorkspaceView() {
                     <div className="hidden min-w-6 flex-1 border-t border-[var(--ink)]/15 sm:block" />
 
                     {selectedProject && filteredAndSortedFiles.length > 1 && (
-                      <div
-                        className="flex items-center gap-1 font-mono text-[11px]"
-                        role="group"
-                        aria-label="Sort canvases"
-                      >
-                        <span className="mr-1 text-[var(--ink-faint)]">
-                          Sort:
-                        </span>
-                        {(
-                          [
-                            { id: "edited", label: "Edited" },
-                            { id: "created", label: "Created" },
-                            { id: "name", label: "Name" },
-                            { id: "type", label: "Type" },
-                          ] as { id: SortField; label: string }[]
-                        ).map((opt) => {
-                          const active = sortField === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => handleSort(opt.id)}
-                              className={
-                                active
-                                  ? "paper-box paper-box--sm paper-box--cream cursor-pointer px-2 py-0.5 font-bold text-[var(--ink)]"
-                                  : "cursor-pointer px-1.5 py-0.5 text-[var(--ink-mute)] hover:text-[var(--ink)]"
-                              }
-                            >
-                              {opt.label}
-                              {active && (
-                                <span className="ml-1">
-                                  {sortDirection === "asc" ? "↑" : "↓"}
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <>
+                        {/* Compact sort select on mobile */}
+                        <div className="paper-box paper-box--sm paper-box--white flex items-center px-2 py-0.5 sm:hidden">
+                          <select
+                            aria-label="Sort canvases"
+                            value={sortField}
+                            onChange={(e) => {
+                              const next = e.target.value as SortField;
+                              setSortField(next);
+                              setSortDirection(
+                                next === "name" || next === "type"
+                                  ? "asc"
+                                  : "desc",
+                              );
+                            }}
+                            className="cursor-pointer bg-transparent font-mono text-[11px] font-bold text-[var(--ink)] outline-none"
+                          >
+                            <option value="edited">Sort: Edited</option>
+                            <option value="created">Sort: Created</option>
+                            <option value="name">Sort: Name</option>
+                            <option value="type">Sort: Type</option>
+                          </select>
+                        </div>
+
+                        {/* Inline sort controls on sm+ */}
+                        <div
+                          className="hidden items-center gap-1 font-mono text-[11px] sm:flex"
+                          role="group"
+                          aria-label="Sort canvases"
+                        >
+                          <span className="mr-1 text-[var(--ink-faint)]">
+                            Sort:
+                          </span>
+                          {(
+                            [
+                              { id: "edited", label: "Edited" },
+                              { id: "created", label: "Created" },
+                              { id: "name", label: "Name" },
+                              { id: "type", label: "Type" },
+                            ] as { id: SortField; label: string }[]
+                          ).map((opt) => {
+                            const active = sortField === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => handleSort(opt.id)}
+                                className={
+                                  active
+                                    ? "paper-box paper-box--sm paper-box--cream cursor-pointer px-2 py-0.5 font-bold text-[var(--ink)]"
+                                    : "cursor-pointer px-1.5 py-0.5 text-[var(--ink-mute)] hover:text-[var(--ink)]"
+                                }
+                              >
+                                {opt.label}
+                                {active && (
+                                  <span className="ml-1">
+                                    {sortDirection === "asc" ? "↑" : "↓"}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
                     )}
 
                     {!selectedProject && searchQuery.trim() !== "" && (
@@ -1210,6 +1309,13 @@ export function WorkspaceView() {
                       </span>
                     )}
                   </div>
+
+                  {!isArchivedView && (
+                    <WorkspaceFilterTabs
+                      currentTab={currentTab}
+                      onSelectTab={setCurrentTab}
+                    />
+                  )}
                 </div>
 
                 {/* If viewing a project, render FilesTable. If on Dashboard, render ProjectsTable */}
@@ -1263,7 +1369,7 @@ export function WorkspaceView() {
                           : undefined
                       }
                       onOpenNewFileModal={
-                        canCreateInProject
+                        !isMobile && canCreateInProject
                           ? () => setIsNewFileModalOpen(true)
                           : undefined
                       }
@@ -1310,7 +1416,7 @@ export function WorkspaceView() {
                         : undefined
                     }
                     onArchiveProject={
-                      isOwnerOrAdmin ? handleArchiveProject : undefined
+                      isOwnerOrAdmin ? requestArchiveProject : undefined
                     }
                     onUnarchiveProject={
                       isOwnerOrAdmin ? handleUnarchiveProject : undefined
@@ -1321,7 +1427,7 @@ export function WorkspaceView() {
                         : undefined
                     }
                     onOpenNewProjectModal={
-                      isOwnerOrAdmin
+                      !isMobile && isOwnerOrAdmin
                         ? () => setIsCreateProjectModalOpen(true)
                         : undefined
                     }
@@ -1335,7 +1441,7 @@ export function WorkspaceView() {
       </div>
 
       {/* Floating Help / Shortcuts Button in bottom-right corner */}
-      <div className="fixed right-5 bottom-5 z-30 hidden sm:block">
+      <div className="fixed right-5 bottom-5 z-30 hidden md:block">
         <button
           type="button"
           aria-label="Keyboard shortcuts and help"
@@ -1348,7 +1454,7 @@ export function WorkspaceView() {
       </div>
 
       {/* Modals */}
-      {isNewFileModalOpen && editableProjects.length > 0 && (
+      {!isMobile && isNewFileModalOpen && editableProjects.length > 0 && (
         <NewFileModal
           onClose={() => setIsNewFileModalOpen(false)}
           projects={editableProjects}
@@ -1360,7 +1466,7 @@ export function WorkspaceView() {
       )}
 
       <CreateProjectModal
-        isOpen={isCreateProjectModalOpen}
+        isOpen={!isMobile && isCreateProjectModalOpen}
         onClose={() => setIsCreateProjectModalOpen(false)}
         workspaceId={effectiveWorkspaceId}
         onCreateProject={handleCreateProject}
@@ -1378,6 +1484,44 @@ export function WorkspaceView() {
         workspace={workspaceToDelete}
         onDeleted={handleWorkspaceDeleted}
       />
+
+      <Dialog
+        open={Boolean(projectToArchive)}
+        onOpenChange={(open) => {
+          if (!open && !archiveProjectMutation.isPending) {
+            setProjectToArchive(null);
+          }
+        }}
+      >
+        <DialogContent showCloseButton={false}>
+          <DialogTitle>Archive project?</DialogTitle>
+          <DialogDescription className="wrap-anywhere">
+            “{projectToArchive?.name}” will be moved to Archived. Any public
+            links for this project or its canvases will stop working until it is
+            unarchived.
+          </DialogDescription>
+          <div className="flex flex-col-reverse gap-2.5 border-t border-dashed border-[var(--ink)]/25 pt-3 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={archiveProjectMutation.isPending}
+              onClick={() => setProjectToArchive(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={archiveProjectMutation.isPending}
+              onClick={() => void confirmArchiveProject()}
+            >
+              {archiveProjectMutation.isPending
+                ? "Archiving…"
+                : "Archive project"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={Boolean(canRename && renameTarget)}
@@ -1464,7 +1608,7 @@ export function WorkspaceView() {
       />
 
       <ShortcutsModal
-        isOpen={isShortcutsModalOpen}
+        isOpen={!isMobile && isShortcutsModalOpen}
         onClose={() => setIsShortcutsModalOpen(false)}
       />
 

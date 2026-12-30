@@ -452,6 +452,16 @@
   }
 }
 
+@media (max-width: 45rem) {
+  .desk:has(.panel[hidden]) {
+    padding: 0.5rem;
+  }
+
+  .panels:has(.panel[hidden]) .stage {
+    height: calc(100dvh - 7.5rem);
+  }
+}
+
 @media (max-width: 35rem) {
   .stage {
     height: clamp(16rem, 43dvh, 25rem);

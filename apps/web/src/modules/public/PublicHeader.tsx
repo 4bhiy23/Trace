@@ -58,7 +58,7 @@ export function PublicHeader({
                 backLabel ? `Back to ${backLabel}` : "Back to project"
               }
               title={backLabel ? `Back to ${backLabel}` : "Back to project"}
-              className="paper-btn paper-btn--white paper-btn--shadow inline-flex h-8 w-8 shrink-0 items-center justify-center p-0 font-mono text-xs font-bold text-[var(--ink)] sm:w-auto sm:gap-1.5 sm:px-2.5"
+              className="paper-btn paper-btn--white paper-btn--shadow inline-flex h-9 w-9 shrink-0 items-center justify-center p-0 font-mono text-xs font-bold text-[var(--ink)] sm:h-8 sm:w-auto sm:gap-1.5 sm:px-2.5"
             >
               <ArrowLeft className="h-4 w-4 shrink-0 stroke-[2.2] sm:h-3.5 sm:w-3.5" />
               <span className="hidden max-w-[160px] truncate sm:inline">
@@ -115,7 +115,7 @@ export function PublicHeader({
             onClick={() => void handleCopyLink()}
             aria-label={copied ? "Link copied" : "Copy public link"}
             title={copied ? "Link copied" : "Copy public link"}
-            className="paper-btn paper-btn--white paper-btn--shadow inline-flex h-8 w-8 items-center justify-center p-0 font-mono text-xs font-bold text-[var(--ink)] sm:w-auto sm:gap-1.5 sm:px-2.5"
+            className="paper-btn paper-btn--white paper-btn--shadow inline-flex h-9 w-9 items-center justify-center p-0 font-mono text-xs font-bold text-[var(--ink)] sm:h-8 sm:w-auto sm:gap-1.5 sm:px-2.5"
           >
             {copied ? (
               <Check className="h-3.5 w-3.5 stroke-[2.4] text-[#48601c] dark:text-[#e9ffa3]" />
@@ -128,7 +128,7 @@ export function PublicHeader({
           </button>
           <ThemeToggle
             aria-label="Toggle color theme"
-            className="paper-btn paper-btn--white paper-btn--shadow flex h-8 w-8 items-center justify-center p-0"
+            className="paper-btn paper-btn--white paper-btn--shadow flex h-9 w-9 items-center justify-center p-0 sm:h-8 sm:w-8"
           />
         </div>
       </div>
