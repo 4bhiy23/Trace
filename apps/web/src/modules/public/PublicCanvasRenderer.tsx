@@ -7,7 +7,9 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from "react";
+import Link from "next/link";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import {
   defaultHighlightStyle,
@@ -21,7 +23,6 @@ import { MermaidCanvasView } from "@visimer/dom";
 import {
   Background,
   BackgroundVariant,
-  Controls,
   Handle,
   MarkerType,
   Position,
@@ -31,9 +32,18 @@ import {
   type NodeProps,
   type ReactFlowInstance,
 } from "@xyflow/react";
-import { Focus, Minus, Plus } from "lucide-react";
+import { ArrowLeft, Check, Copy, Maximize2, Minimize2 } from "lucide-react";
 import mermaid from "mermaid";
 import type { PublicCanvasResponse, UmlSubtype } from "@trace/shared";
+import { cn } from "@/lib/utils";
+import {
+  CanvasZoomControls,
+  useVisimerZoom,
+} from "@/modules/canvas/CanvasZoomControls";
+import {
+  MobileSourceOverlay,
+  MobileSourceToggleButton,
+} from "@/modules/canvas/MobileSourceOverlay";
 import architectureStyles from "@/modules/canvas/architecture/ArchitectureCanvas.module.css";
 import { parseDbml, type DbmlTable } from "@/modules/canvas/dbml/dbml-model";
 import dbmlStyles from "@/modules/canvas/dbml/DbmlCanvas.module.css";
@@ -46,8 +56,128 @@ import "@xyflow/react/dist/style.css";
 
 type PublicCanvas = PublicCanvasResponse["canvas"];
 
-function PublicMarkdownView({ source }: { source: string }) {
+function useCopyText() {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard API unavailable
+    }
+  };
+
+  return { copied, copy };
+}
+
+function PublicDiagramFrame({
+  label,
+  source,
+  sourceLabel,
+  children,
+}: {
+  label: string;
+  source: string;
+  sourceLabel: string;
+  children: ReactNode;
+}) {
+  const [showSource, setShowSource] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setFullscreen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fullscreen]);
+
+  return (
+    <div
+      className={cn(
+        fullscreen
+          ? "fixed inset-0 z-50 flex h-dvh w-full flex-col bg-[var(--paper-desk)] p-2 sm:p-3"
+          : "mx-auto flex h-[calc(100dvh-3.5rem)] max-w-6xl flex-col p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4 md:p-6",
+      )}
+    >
+      <div className="canvas-pane flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ink)] bg-[var(--canvas-toolbar)] px-3 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="font-mono text-xs font-bold text-[var(--ink)]">
+              {label}
+            </span>
+            <span className="hidden font-mono text-[11px] text-[var(--ink-mute)] sm:inline">
+              · Drag to pan, scroll or pinch to zoom
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {source.trim() && (
+              <MobileSourceToggleButton
+                open={showSource}
+                onToggle={() => setShowSource((prev) => !prev)}
+              />
+            )}
+
+            <button
+              type="button"
+              onClick={() => setFullscreen((prev) => !prev)}
+              aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+              title={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen"}
+              className="paper-btn paper-btn--white hidden h-7.5 items-center gap-1.5 px-2.5 font-mono text-[11px] font-bold md:inline-flex"
+            >
+              {fullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5 stroke-[2.2]" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5 stroke-[2.2]" />
+              )}
+              <span>{fullscreen ? "Exit" : "Fullscreen"}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="relative min-h-0 flex-1">
+          <div
+            aria-hidden={showSource || undefined}
+            className={cn("h-full w-full", showSource && "invisible")}
+          >
+            {children}
+          </div>
+
+          <MobileSourceOverlay
+            open={showSource}
+            label={sourceLabel}
+            source={source}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PublicMarkdownView({
+  source,
+  backHref,
+  backLabel,
+}: {
+  source: string;
+  backHref?: string;
+  backLabel?: string;
+}) {
   const mount = useRef<HTMLDivElement>(null);
+  const { copied, copy } = useCopyText();
+
+  const stats = useMemo(() => {
+    const words = source.trim() ? source.trim().split(/\s+/).length : 0;
+    const minutes = Math.max(1, Math.ceil(words / 220));
+    return { words, minutes };
+  }, [source]);
 
   useEffect(() => {
     if (!mount.current) return;
@@ -80,10 +210,45 @@ function PublicMarkdownView({ source }: { source: string }) {
   }, [source]);
 
   return (
-    <div className={`${markdownStyles.desk} grid-paper`}>
+    <div className={markdownStyles.desk}>
       <div className={`${markdownStyles.notebook} canvas-pane`}>
+        {source.trim() && (
+          <div className={markdownStyles.sheetBar}>
+            <span className="font-mono text-[11px] text-[var(--ink-mute)]">
+              {stats.words.toLocaleString()}{" "}
+              {stats.words === 1 ? "word" : "words"} · {stats.minutes} min read
+            </span>
+            <button
+              type="button"
+              onClick={() => void copy(source)}
+              className="paper-btn paper-btn--white h-7.5 px-2.5 font-mono text-[11px] font-bold text-[var(--ink)]"
+            >
+              {copied ? (
+                <Check className="h-3.5 w-3.5 stroke-[2.4]" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 stroke-[2.2]" />
+              )}
+              <span className="sm:hidden">{copied ? "Copied" : "Copy"}</span>
+              <span className="hidden sm:inline">
+                {copied ? "Copied Markdown" : "Copy Markdown"}
+              </span>
+            </button>
+          </div>
+        )}
         <div className={markdownStyles.sheet} ref={mount} />
       </div>
+
+      {backHref && (
+        <div className="mt-6 hidden justify-center sm:flex">
+          <Link
+            href={backHref}
+            className="paper-btn paper-btn--white paper-btn--shadow inline-flex h-9 items-center gap-1.5 px-4 font-mono text-xs font-bold text-[var(--ink)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 stroke-[2.2]" />
+            <span>Back to {backLabel ?? "project"}</span>
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
@@ -139,10 +304,15 @@ const ReadOnlyDbmlTable = memo(function ReadOnlyDbmlTable({
 });
 
 const dbmlNodeTypes = { dbmlTable: ReadOnlyDbmlTable };
+const dbmlFitOptions = { padding: 0.18 };
 
 function PublicDbmlView({ canvas }: { canvas: PublicCanvas }) {
   const source = canvas.draft.source ?? "";
   const layout = canvas.draft.layout ?? {};
+  const [flow, setFlow] = useState<ReactFlowInstance<ReadOnlyTableNode> | null>(
+    null,
+  );
+  const [zoom, setZoom] = useState(1);
 
   const { nodes, edges, parseError } = useMemo<{
     nodes: ReadOnlyTableNode[];
@@ -217,7 +387,7 @@ function PublicDbmlView({ canvas }: { canvas: PublicCanvas }) {
 
   if (parseError) {
     return (
-      <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center p-6">
+      <div className="flex min-h-[calc(100dvh-5rem)] items-center justify-center p-6">
         <p className="paper-box paper-box--white px-5 py-3 font-mono text-xs text-[var(--ink-mute)]">
           {parseError}
         </p>
@@ -227,7 +397,7 @@ function PublicDbmlView({ canvas }: { canvas: PublicCanvas }) {
 
   if (!nodes.length) {
     return (
-      <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center p-6">
+      <div className="flex min-h-[calc(100dvh-5rem)] items-center justify-center p-6">
         <p className="paper-box paper-box--white px-5 py-3 font-mono text-xs text-[var(--ink-mute)]">
           This DBML diagram has no tables yet.
         </p>
@@ -236,13 +406,19 @@ function PublicDbmlView({ canvas }: { canvas: PublicCanvas }) {
   }
 
   return (
-    <div className="mx-auto h-[calc(100dvh-4.5rem)] max-w-6xl p-4 sm:p-6">
+    <PublicDiagramFrame
+      label={`Schema · ${nodes.length} ${nodes.length === 1 ? "table" : "tables"}`}
+      source={source}
+      sourceLabel="DBML Source"
+    >
       <div
-        className={`${dbmlStyles.shell} ${dbmlStyles.diagram} canvas-pane relative !h-full w-full overflow-hidden`}
+        className={`${dbmlStyles.shell} ${dbmlStyles.diagram} relative w-full overflow-hidden`}
         style={
           {
-            background: "#ffffff",
-            "--xy-background-color": "#ffffff",
+            height: "100%",
+            minHeight: 0,
+            background: "var(--canvas-paper, #ffffff)",
+            "--xy-background-color": "var(--canvas-paper, #ffffff)",
           } as CSSProperties
         }
       >
@@ -250,18 +426,35 @@ function PublicDbmlView({ canvas }: { canvas: PublicCanvas }) {
           nodes={nodes}
           edges={edges}
           nodeTypes={dbmlNodeTypes}
+          onInit={setFlow}
+          onMove={(_, viewport) => setZoom(viewport.zoom)}
           fitView
+          fitViewOptions={dbmlFitOptions}
+          minZoom={0.15}
+          maxZoom={2.5}
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable={false}
           proOptions={{ hideAttribution: true }}
-          style={{ background: "#ffffff" }}
+          style={{ background: "var(--canvas-paper, #ffffff)" }}
         >
-          <Background bgColor="#ffffff" gap={20} size={1.2} color="#d1c5b5" />
-          <Controls showInteractive={false} />
+          <Background
+            bgColor="var(--canvas-paper, #ffffff)"
+            gap={20}
+            size={1.2}
+            color="var(--canvas-rule, #d1c5b5)"
+          />
         </ReactFlow>
+        <CanvasZoomControls
+          zoom={zoom}
+          minZoom={0.15}
+          maxZoom={2.5}
+          onZoomOut={() => void flow?.zoomOut()}
+          onZoomIn={() => void flow?.zoomIn()}
+          onFit={() => void flow?.fitView(dbmlFitOptions)}
+        />
       </div>
-    </div>
+    </PublicDiagramFrame>
   );
 }
 
@@ -345,9 +538,14 @@ function PublicArchitectureView({ source }: { source: string }) {
   }
 
   return (
-    <div className="mx-auto h-[calc(100dvh-4.5rem)] max-w-6xl p-4 sm:p-6">
+    <PublicDiagramFrame
+      label="Architecture diagram"
+      source={source}
+      sourceLabel="Mermaid Architecture Source"
+    >
       <div
-        className={`${architectureStyles.panel} ${architectureStyles.diagram} ${architectureStyles.stage} canvas-pane relative !h-full w-full overflow-hidden`}
+        className={`${architectureStyles.panel} ${architectureStyles.diagram} ${architectureStyles.stage} relative w-full overflow-hidden`}
+        style={{ height: "100%" }}
       >
         {svg ? (
           <>
@@ -376,42 +574,14 @@ function PublicArchitectureView({ source }: { source: string }) {
                 color="var(--diagram-dot)"
               />
             </ReactFlow>
-            <div
-              className={`${architectureStyles.zoomTools} paper-box paper-box--sm paper-box--white paper-box--shadow`}
-              role="group"
-              aria-label="Zoom controls"
-            >
-              <button
-                type="button"
-                className={architectureStyles.iconTool}
-                title="Zoom out"
-                aria-label="Zoom out"
-                disabled={zoom <= 0.04}
-                onClick={() => void flow?.zoomOut()}
-              >
-                <Minus size={16} aria-hidden="true" />
-              </button>
-              <output aria-label="Zoom level">{Math.round(zoom * 100)}%</output>
-              <button
-                type="button"
-                className={architectureStyles.iconTool}
-                title="Zoom in"
-                aria-label="Zoom in"
-                disabled={zoom >= 4}
-                onClick={() => void flow?.zoomIn()}
-              >
-                <Plus size={16} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={architectureStyles.fitTool}
-                title="Fit diagram"
-                aria-label="Fit diagram"
-                onClick={() => void flow?.fitView(architectureFitOptions)}
-              >
-                <Focus size={16} aria-hidden="true" /> <span>Fit</span>
-              </button>
-            </div>
+            <CanvasZoomControls
+              zoom={zoom}
+              minZoom={0.04}
+              maxZoom={4}
+              onZoomOut={() => void flow?.zoomOut()}
+              onZoomIn={() => void flow?.zoomIn()}
+              onFit={() => void flow?.fitView(architectureFitOptions)}
+            />
           </>
         ) : (
           <div className="flex h-full items-center justify-center">
@@ -424,7 +594,7 @@ function PublicArchitectureView({ source }: { source: string }) {
           </div>
         )}
       </div>
-    </div>
+    </PublicDiagramFrame>
   );
 }
 
@@ -436,6 +606,8 @@ function PublicVisimerView({
   umlSubtype?: UmlSubtype | null;
 }) {
   const mount = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<MermaidCanvasView | null>(null);
+  const zoom = useVisimerZoom(mount);
   const [invalid, setInvalid] = useState(false);
 
   useEffect(() => {
@@ -481,37 +653,72 @@ function PublicVisimerView({
       },
     });
 
+    viewRef.current = view;
     const offRender = view.on("render", ({ ok }) => {
       setInvalid(!ok);
     });
 
     return () => {
+      viewRef.current = null;
       offRender();
       view.destroy();
     };
   }, [source, umlSubtype]);
 
+  const label =
+    umlSubtype === "sequence"
+      ? "Sequence diagram"
+      : umlSubtype === "class"
+        ? "Class diagram"
+        : "Flowchart";
+
   return (
-    <div className="mx-auto h-[calc(100dvh-4.5rem)] max-w-6xl p-4 sm:p-6">
+    <PublicDiagramFrame
+      label={label}
+      source={source}
+      sourceLabel="Mermaid Source"
+    >
       <div
-        className={`${flowStyles.diagram} ${umlSubtype ? umlStyles.diagram : ""} canvas-pane relative h-full w-full overflow-hidden`}
+        className={`${flowStyles.diagram} ${umlSubtype ? umlStyles.diagram : ""} relative h-full w-full overflow-hidden`}
       >
         <div ref={mount} className="h-full w-full" />
+        <CanvasZoomControls
+          zoom={zoom}
+          minZoom={0.1}
+          maxZoom={4}
+          onZoomOut={() => viewRef.current?.zoomBy(1 / 1.25)}
+          onZoomIn={() => viewRef.current?.zoomBy(1.25)}
+          onFit={() => viewRef.current?.fitView()}
+        />
         {invalid && (
           <p className="paper-box paper-box--white absolute bottom-4 left-4 px-3 py-1.5 font-mono text-xs text-[var(--ink-mute)]">
             Diagram source has a syntax error and cannot be rendered yet.
           </p>
         )}
       </div>
-    </div>
+    </PublicDiagramFrame>
   );
 }
 
-export function PublicCanvasRenderer({ canvas }: { canvas: PublicCanvas }) {
+export function PublicCanvasRenderer({
+  canvas,
+  backHref,
+  backLabel,
+}: {
+  canvas: PublicCanvas;
+  backHref?: string;
+  backLabel?: string;
+}) {
   const source = canvas.draft.source ?? "";
 
   if (canvas.type === "markdown") {
-    return <PublicMarkdownView source={source} />;
+    return (
+      <PublicMarkdownView
+        source={source}
+        backHref={backHref}
+        backLabel={backLabel}
+      />
+    );
   }
 
   if (canvas.type === "dbml") {

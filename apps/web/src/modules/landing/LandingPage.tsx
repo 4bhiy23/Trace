@@ -978,7 +978,7 @@ export function LandingPage({
     <div className="grid-paper min-h-screen w-full text-[var(--ink)] selection:bg-[#e9ffa3] selection:text-[#111111]">
       {/* Sticky Notebook Header */}
       <header className="ink-divider-bottom grid-paper sticky top-0 z-40 bg-[var(--paper-cream)]/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+        <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-2.5 px-4 sm:gap-4 sm:px-8">
           <div className="flex items-center gap-6">
             <Link
               href="/"
@@ -1013,7 +1013,7 @@ export function LandingPage({
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <ThemeToggle
               aria-label="Toggle color theme"
               className="paper-btn paper-btn--white flex h-8 w-8 items-center justify-center p-0"
@@ -1021,24 +1021,26 @@ export function LandingPage({
             {isAuthenticated ? (
               <Link
                 href="/workspace"
-                className="paper-btn paper-btn--lime paper-btn--shadow h-8.5 px-3.5 text-xs uppercase tracking-wider"
+                className="paper-btn paper-btn--lime paper-btn--shadow h-8.5 px-3 text-xs uppercase tracking-wider sm:px-3.5"
               >
-                <span>Open workspace</span>
+                <span className="sm:hidden">Workspace</span>
+                <span className="hidden sm:inline">Open workspace</span>
                 <ArrowRight className="h-3.5 w-3.5 stroke-[2.4]" />
               </Link>
             ) : (
               <>
                 <Link
                   href="/login"
-                  className="paper-btn paper-btn--ghost h-8.5 px-3 text-xs uppercase tracking-wider"
+                  className="paper-btn paper-btn--ghost h-8.5 px-2.5 text-xs uppercase tracking-wider sm:px-3"
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/signup"
-                  className="paper-btn paper-btn--lime paper-btn--shadow h-8.5 px-3.5 text-xs uppercase tracking-wider"
+                  className="paper-btn paper-btn--lime paper-btn--shadow h-8.5 px-2.5 text-xs uppercase tracking-wider sm:px-3.5"
                 >
-                  <span>Start drafting</span>
+                  <span className="sm:hidden">Start</span>
+                  <span className="hidden sm:inline">Start drafting</span>
                   <ArrowRight className="h-3.5 w-3.5 stroke-[2.4]" />
                 </Link>
               </>
@@ -1437,7 +1439,7 @@ export function LandingPage({
             marginRule={true}
             className="w-full"
           >
-            <div className="my-7 mr-4 ml-[52px] sm:mr-6 sm:ml-[58px]">
+            <div className="mx-3 my-4 sm:my-7 sm:mr-6 sm:ml-[58px]">
               <div className="paper-box paper-box--sm paper-box--tan hidden grid-cols-12 items-center gap-3 px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider md:grid">
                 <span className="col-span-2">Role</span>
                 <span className="col-span-4">
@@ -1464,12 +1466,21 @@ export function LandingPage({
                       </span>
                     </div>
                     <div className="font-semibold text-[var(--ink)] md:col-span-4">
+                      <span className="mr-1.5 text-[10px] font-bold uppercase text-[var(--ink-faint)] md:hidden">
+                        Scope:
+                      </span>
                       {row.scope}
                     </div>
                     <div className="text-[var(--ink-mute)] md:col-span-3">
+                      <span className="mr-1.5 text-[10px] font-bold uppercase text-[var(--ink-faint)] md:hidden">
+                        Drafts:
+                      </span>
                       {row.drafts}
                     </div>
                     <div className="text-[var(--ink-mute)] md:col-span-3">
+                      <span className="mr-1.5 text-[10px] font-bold uppercase text-[var(--ink-faint)] md:hidden">
+                        Versions:
+                      </span>
                       {row.versions}
                     </div>
                   </div>

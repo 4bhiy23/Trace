@@ -60,6 +60,8 @@ import { renderMermaid } from "../render-mermaid";
 import { useCanvasRoom } from "../use-canvas-room";
 import { useOfflineTextDraft } from "../use-offline-text-draft";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
+import { useIsMobile } from "@/lib/use-is-mobile";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import canvas from "../CanvasView.module.css";
 import styles from "./ArchitectureCanvas.module.css";
 
@@ -124,6 +126,7 @@ export function ArchitectureCanvas({
   local?: OfflineDraft;
 }) {
   const router = useRouter();
+  const isMobile = useIsMobile();
   const [joining, setJoining] = useState(!initial.pending.length);
   const [joined, setJoined] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -157,7 +160,7 @@ export function ArchitectureCanvas({
     item.access === "viewer" ||
     status === "Access changed",
   );
-  const readOnly = accessReadOnly || locked;
+  const readOnly = accessReadOnly || locked || isMobile;
   const [liveSource, setLiveSource] = useState<{
     document: Y.Doc;
     source: string;
@@ -342,6 +345,7 @@ export function ArchitectureCanvas({
       <header className={canvas.toolbar}>
         <button
           type="button"
+          aria-label="Back to project"
           className={`${canvas.back} paper-btn paper-btn--white paper-btn--shadow`}
           onClick={() => {
             if (
@@ -358,7 +362,7 @@ export function ArchitectureCanvas({
           }}
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          Back to project
+          <span className="hidden sm:inline">Back to project</span>
         </button>
         <h1 className={canvas.title}>
           <Layers size={17} aria-hidden="true" /> <span>{item.name}</span>
@@ -370,9 +374,15 @@ export function ArchitectureCanvas({
               selfId={collaboration.selfId}
             />
           )}
-          <span className={canvas.status} role="status">
-            {status}
-          </span>
+          {!isMobile && (
+            <span className={canvas.status} role="status">
+              {status}
+            </span>
+          )}
+          <ThemeToggle
+            aria-label="Toggle color theme"
+            className="paper-btn paper-btn--white paper-btn--shadow flex h-9 w-9 shrink-0 items-center justify-center p-0 sm:h-8 sm:w-8"
+          />
         </div>
       </header>
       <div className={styles.desk}>
@@ -463,22 +473,9 @@ export function ArchitectureCanvas({
               </div>
             )}
             <div className={styles.panels} data-fullscreen={fullscreen}>
-              <ArchitectureDiagram
-                preview={preview}
-                paused={!canEdit}
-                invalid={error?.source === source}
-                readOnly={readOnly}
-                locked={locked}
-                canLock={!accessReadOnly}
-                onToggleLock={() => setLocked((prev) => !prev)}
-                fullscreen={fullscreen}
-                onToggleFullscreen={() => setFullscreen((prev) => !prev)}
-                error={error?.source === source ? error.message : undefined}
-                applyEdit={applyEdit}
-              />
               <section
                 className={`${styles.panel} ${fullscreen ? "" : "canvas-pane"}`}
-                hidden={fullscreen}
+                hidden={fullscreen || isMobile}
                 aria-label="Source pane"
               >
                 <h2>Mermaid source</h2>
@@ -487,6 +484,23 @@ export function ArchitectureCanvas({
                   ref={mount}
                 />
               </section>
+              <ArchitectureDiagram
+                preview={preview}
+                source={source}
+                paused={!canEdit}
+                invalid={error?.source === source}
+                readOnly={readOnly}
+                locked={locked}
+                viewOnlyMobile={isMobile}
+                canLock={!accessReadOnly && !isMobile}
+                onToggleLock={() => setLocked((prev) => !prev)}
+                fullscreen={fullscreen}
+                onToggleFullscreen={
+                  isMobile ? undefined : () => setFullscreen((prev) => !prev)
+                }
+                error={error?.source === source ? error.message : undefined}
+                applyEdit={applyEdit}
+              />
             </div>
           </>
         )}

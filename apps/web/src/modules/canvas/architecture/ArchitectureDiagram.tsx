@@ -10,17 +10,16 @@ import {
 import {
   ArrowRight,
   Box,
-  Focus,
   FolderPlus,
   Link2,
   Lock,
   LockOpen,
   Maximize2,
   Minimize2,
-  Minus,
   Plus,
   X,
 } from "lucide-react";
+import { CanvasZoomControls } from "../CanvasZoomControls";
 import type { ChangeSpec } from "@codemirror/state";
 import {
   addArchitectureItem,
@@ -33,6 +32,10 @@ import {
   type DiagramTarget,
 } from "./architecture-geometry";
 import "@xyflow/react/dist/style.css";
+import {
+  MobileSourceOverlay,
+  MobileSourceToggleButton,
+} from "../MobileSourceOverlay";
 import styles from "./ArchitectureCanvas.module.css";
 
 type Item = ReturnType<typeof architectureItems>[number];
@@ -97,10 +100,12 @@ const fitOptions = { padding: 0.2, maxZoom: 1.25 };
 
 export function ArchitectureDiagram({
   preview,
+  source = "",
   paused,
   invalid,
   readOnly,
   locked = false,
+  viewOnlyMobile = false,
   canLock = false,
   onToggleLock,
   fullscreen = false,
@@ -109,10 +114,12 @@ export function ArchitectureDiagram({
   applyEdit,
 }: {
   preview?: { svg: string; source: string };
+  source?: string;
   paused: boolean;
   invalid: boolean;
   readOnly: boolean;
   locked?: boolean;
+  viewOnlyMobile?: boolean;
   canLock?: boolean;
   onToggleLock?: () => void;
   fullscreen?: boolean;
@@ -121,6 +128,7 @@ export function ArchitectureDiagram({
   applyEdit: (change: (source: string) => ChangeSpec) => boolean;
 }) {
   const [mode, setMode] = useState<Mode>();
+  const [showMobileSource, setShowMobileSource] = useState(false);
   const [message, setMessage] = useState("");
   const [actionError, setActionError] = useState("");
   const [connectionLabel, setConnectionLabel] = useState("");
@@ -262,9 +270,9 @@ export function ArchitectureDiagram({
       <header className={styles.diagramHeader}>
         <div className={styles.diagramTitleGroup}>
           <h2>Architecture diagram</h2>
-          {locked && (
+          {(viewOnlyMobile || locked) && (
             <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-              Locked
+              {viewOnlyMobile ? "View only" : "Locked"}
             </span>
           )}
         </div>
@@ -350,6 +358,13 @@ export function ArchitectureDiagram({
             </button>
           )}
 
+          {viewOnlyMobile && (
+            <MobileSourceToggleButton
+              open={showMobileSource}
+              onToggle={() => setShowMobileSource((prev) => !prev)}
+            />
+          )}
+
           {onToggleFullscreen && (
             <button
               type="button"
@@ -386,249 +401,237 @@ export function ArchitectureDiagram({
         aria-label="Diagram viewport. Arrow keys pan. Plus or minus zoom. Zero fits the diagram."
         onKeyDown={navigate}
       >
-        <ReactFlow<DiagramNode>
-          nodes={nodes}
-          nodeTypes={nodeTypes}
-          onInit={setFlow}
-          onMove={(_, viewport) => setZoom(viewport.zoom)}
-          onPaneClick={() => {
-            if (activeMode?.type === "inspect") open();
-          }}
-          fitView
-          fitViewOptions={fitOptions}
-          minZoom={0.04}
-          maxZoom={4}
-          zoomOnDoubleClick={false}
-          nodesConnectable={false}
-          elementsSelectable={false}
-          deleteKeyCode={null}
-        >
-          <Background
-            variant={BackgroundVariant.Dots}
-            gap={20}
-            size={1.2}
-            color="var(--diagram-dot)"
-          />
-        </ReactFlow>
-        {!geometry && preview && (
-          <div className={styles.fallback}>
-            <img
-              alt="Architecture diagram"
-              src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`}
-            />
-          </div>
-        )}
-        {!preview && (
-          <div className={styles.fallback} role="status">
-            {invalid
-              ? "Fix the Mermaid source to show the diagram."
-              : "Rendering diagram…"}
-          </div>
-        )}
         <div
-          className={`${styles.zoomTools} paper-box paper-box--sm paper-box--white paper-box--shadow`}
-          role="group"
-          aria-label="Zoom controls"
+          aria-hidden={(viewOnlyMobile && showMobileSource) || undefined}
+          className={
+            viewOnlyMobile && showMobileSource
+              ? "invisible h-full w-full"
+              : "h-full w-full"
+          }
         >
-          <button
-            type="button"
-            className={styles.iconTool}
-            title="Zoom out"
-            aria-label="Zoom out"
-            disabled={!geometry || zoom <= 0.04}
-            onClick={() => void flow?.zoomOut()}
-          >
-            <Minus size={16} aria-hidden="true" />
-          </button>
-          <output aria-label="Zoom level">{Math.round(zoom * 100)}%</output>
-          <button
-            type="button"
-            className={styles.iconTool}
-            title="Zoom in"
-            aria-label="Zoom in"
-            disabled={!geometry || zoom >= 4}
-            onClick={() => void flow?.zoomIn()}
-          >
-            <Plus size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={styles.fitTool}
-            title="Fit diagram"
-            aria-label="Fit diagram"
-            disabled={!geometry}
-            onClick={() => void flow?.fitView(fitOptions)}
-          >
-            <Focus size={16} aria-hidden="true" /> <span>Fit</span>
-          </button>
-        </div>
-      </div>
-      <div className={styles.dock} aria-live="polite">
-        {paused && !readOnly ? (
-          <p>
-            {invalid
-              ? "Visual editing paused. Fix the Mermaid source to continue."
-              : "Updating the diagram…"}
-          </p>
-        ) : connecting ? (
-          <>
-            <div className={styles.connectPrompt}>
-              <Link2 size={17} aria-hidden="true" />
-              <div>
-                <strong>
-                  {active
-                    ? `From ${active.label || active.id}`
-                    : "Connect two services"}
-                </strong>
-                <p>
-                  {active
-                    ? "Choose the destination service on the diagram."
-                    : "Choose the starting service on the diagram."}
-                </p>
-              </div>
-            </div>
-            {active && (
-              <label className={styles.connectionLabel}>
-                <span>
-                  Connection label <small>(optional)</small>
-                </span>
-                <input
-                  value={connectionLabel}
-                  placeholder="e.g. HTTPS"
-                  onChange={(event) => {
-                    setConnectionLabel(event.target.value);
-                    setActionError("");
-                  }}
-                />
-              </label>
-            )}
-            <button
-              type="button"
-              className={styles.tool}
-              onClick={() => open()}
-            >
-              Cancel
-            </button>
-          </>
-        ) : canEdit && activeMode?.type === "add" ? (
-          <AddItemForm
-            key={`${activeMode.kind}/${activeMode.parent}`}
-            mode={activeMode}
-            groups={groups}
-            close={() => open()}
-            submit={(name, icon, parent) => {
-              let added: Item | undefined;
-              if (
-                apply((source) => {
-                  const change = addArchitectureItem(
-                    source,
-                    activeMode.kind,
-                    name,
-                    parent,
-                    icon,
-                  );
-                  added = architectureItems(change.insert)[0];
-                  return change;
-                }) &&
-                added
-              ) {
-                open({ type: "inspect", id: added.id });
-                setMessage(`${added.label} added.`);
-              }
+          <ReactFlow<DiagramNode>
+            nodes={nodes}
+            nodeTypes={nodeTypes}
+            onInit={setFlow}
+            onMove={(_, viewport) => setZoom(viewport.zoom)}
+            onPaneClick={() => {
+              if (activeMode?.type === "inspect") open();
             }}
-          />
-        ) : canEdit && active ? (
-          <div className={styles.inspect} key={active.id}>
-            <div className={styles.itemType}>
-              {active.kind === "group" ? (
-                <FolderPlus size={16} aria-hidden="true" />
-              ) : (
-                <Box size={16} aria-hidden="true" />
-              )}
-              <span>{active.kind === "group" ? "Group" : "Service"}</span>
+            fitView
+            fitViewOptions={fitOptions}
+            minZoom={0.04}
+            maxZoom={4}
+            zoomOnDoubleClick={false}
+            nodesConnectable={false}
+            elementsSelectable={false}
+            deleteKeyCode={null}
+          >
+            <Background
+              variant={BackgroundVariant.Dots}
+              gap={20}
+              size={1.2}
+              color="var(--diagram-dot)"
+            />
+          </ReactFlow>
+          {!geometry && preview && (
+            <div className={styles.fallback}>
+              <img
+                alt="Architecture diagram"
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(preview.svg)}`}
+              />
             </div>
-            <form
-              className={styles.fields}
-              aria-label="Edit label"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const name = String(
-                  new FormData(event.currentTarget).get("label"),
-                );
-                if (
-                  apply(() => ({
-                    from: active.from,
-                    to: active.to,
-                    insert: `[${architectureLabel(name)}]`,
-                  }))
-                )
-                  setMessage("Label updated.");
-              }}
-            >
-              <label>
-                Label
-                <input
-                  key={active.label}
-                  name="label"
-                  defaultValue={active.label}
-                  placeholder={active.id}
-                  required
-                />
-              </label>
-              <button className={styles.primary} type="submit">
-                Apply label
-              </button>
-            </form>
-            {active.kind === "group" ? (
-              <button
-                type="button"
-                className={styles.tool}
-                onClick={() => add("service", active.id)}
-              >
-                <Plus size={15} aria-hidden="true" /> Add service inside
-              </button>
-            ) : (
-              <button
-                type="button"
-                className={styles.tool}
-                disabled={services.length < 2}
-                title={
-                  services.length < 2
-                    ? "Add two services to connect"
-                    : undefined
-                }
-                onClick={() => open({ type: "connect", from: active.id })}
-              >
-                <Link2 size={15} aria-hidden="true" /> Connect from here
-              </button>
-            )}
-            <button
-              type="button"
-              className={styles.iconTool}
-              aria-label="Clear selection"
-              title="Clear selection"
-              onClick={() => open()}
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
-        ) : (
-          <p>
-            {message ||
-              (readOnly
-                ? "Drag to pan. Scroll or pinch to zoom."
-                : items.length
-                  ? "Select an item to edit its label. Drag the canvas to pan."
-                  : "Add a service to start drawing.")}
-          </p>
-        )}
-        {message && activeMode && <span className="sr-only">{message}</span>}
-        {actionError && canEdit && (
-          <p className={styles.actionError} role="alert">
-            {actionError}
-          </p>
-        )}
+          )}
+          {!preview && (
+            <div className={styles.fallback} role="status">
+              {invalid
+                ? "Fix the Mermaid source to show the diagram."
+                : "Rendering diagram…"}
+            </div>
+          )}
+          <CanvasZoomControls
+            zoom={zoom}
+            minZoom={0.04}
+            maxZoom={4}
+            disabled={!geometry}
+            onZoomOut={() => void flow?.zoomOut()}
+            onZoomIn={() => void flow?.zoomIn()}
+            onFit={() => void flow?.fitView(fitOptions)}
+          />
+        </div>
+        <MobileSourceOverlay
+          open={viewOnlyMobile && showMobileSource}
+          label="Mermaid Architecture Source"
+          source={source}
+        />
       </div>
+      {!viewOnlyMobile && (
+        <div className={styles.dock} aria-live="polite">
+          {paused && !readOnly ? (
+            <p>
+              {invalid
+                ? "Visual editing paused. Fix the Mermaid source to continue."
+                : "Updating the diagram…"}
+            </p>
+          ) : connecting ? (
+            <>
+              <div className={styles.connectPrompt}>
+                <Link2 size={17} aria-hidden="true" />
+                <div>
+                  <strong>
+                    {active
+                      ? `From ${active.label || active.id}`
+                      : "Connect two services"}
+                  </strong>
+                  <p>
+                    {active
+                      ? "Choose the destination service on the diagram."
+                      : "Choose the starting service on the diagram."}
+                  </p>
+                </div>
+              </div>
+              {active && (
+                <label className={styles.connectionLabel}>
+                  <span>
+                    Connection label <small>(optional)</small>
+                  </span>
+                  <input
+                    value={connectionLabel}
+                    placeholder="e.g. HTTPS"
+                    onChange={(event) => {
+                      setConnectionLabel(event.target.value);
+                      setActionError("");
+                    }}
+                  />
+                </label>
+              )}
+              <button
+                type="button"
+                className={styles.tool}
+                onClick={() => open()}
+              >
+                Cancel
+              </button>
+            </>
+          ) : canEdit && activeMode?.type === "add" ? (
+            <AddItemForm
+              key={`${activeMode.kind}/${activeMode.parent}`}
+              mode={activeMode}
+              groups={groups}
+              close={() => open()}
+              submit={(name, icon, parent) => {
+                let added: Item | undefined;
+                if (
+                  apply((source) => {
+                    const change = addArchitectureItem(
+                      source,
+                      activeMode.kind,
+                      name,
+                      parent,
+                      icon,
+                    );
+                    added = architectureItems(change.insert)[0];
+                    return change;
+                  }) &&
+                  added
+                ) {
+                  open({ type: "inspect", id: added.id });
+                  setMessage(`${added.label} added.`);
+                }
+              }}
+            />
+          ) : canEdit && active ? (
+            <div className={styles.inspect} key={active.id}>
+              <div className={styles.itemType}>
+                {active.kind === "group" ? (
+                  <FolderPlus size={16} aria-hidden="true" />
+                ) : (
+                  <Box size={16} aria-hidden="true" />
+                )}
+                <span>{active.kind === "group" ? "Group" : "Service"}</span>
+              </div>
+              <form
+                className={styles.fields}
+                aria-label="Edit label"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const name = String(
+                    new FormData(event.currentTarget).get("label"),
+                  );
+                  if (
+                    apply(() => ({
+                      from: active.from,
+                      to: active.to,
+                      insert: `[${architectureLabel(name)}]`,
+                    }))
+                  )
+                    setMessage("Label updated.");
+                }}
+              >
+                <label>
+                  Label
+                  <input
+                    key={active.label}
+                    name="label"
+                    defaultValue={active.label}
+                    placeholder={active.id}
+                    required
+                  />
+                </label>
+                <button className={styles.primary} type="submit">
+                  Apply label
+                </button>
+              </form>
+              {active.kind === "group" ? (
+                <button
+                  type="button"
+                  className={styles.tool}
+                  onClick={() => add("service", active.id)}
+                >
+                  <Plus size={15} aria-hidden="true" /> Add service inside
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.tool}
+                  disabled={services.length < 2}
+                  title={
+                    services.length < 2
+                      ? "Add two services to connect"
+                      : undefined
+                  }
+                  onClick={() => open({ type: "connect", from: active.id })}
+                >
+                  <Link2 size={15} aria-hidden="true" /> Connect from here
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.iconTool}
+                aria-label="Clear selection"
+                title="Clear selection"
+                onClick={() => open()}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <p>
+              {message ||
+                (readOnly
+                  ? "Drag to pan. Scroll or pinch to zoom."
+                  : items.length
+                    ? "Select an item to edit its label. Drag the canvas to pan."
+                    : "Add a service to start drawing.")}
+            </p>
+          )}
+          {message && activeMode && <span className="sr-only">{message}</span>}
+          {actionError && canEdit && (
+            <p className={styles.actionError} role="alert">
+              {actionError}
+            </p>
+          )}
+        </div>
+      )}
       {error && (
         <pre role="alert" className={styles.error}>
           {error}

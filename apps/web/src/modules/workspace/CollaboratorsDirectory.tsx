@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { canWorkspace } from "@trace/shared";
 import {
@@ -26,7 +26,15 @@ import type {
 } from "@/features/workspaces/types/workspace.types";
 import { RoughBox } from "./RoughBox";
 import { SpiralBinding } from "./SpiralBinding";
+import { useAuth } from "@/modules/auth/AuthGuard";
+import { useIsMobile } from "@/lib/use-is-mobile";
 import { cn } from "@/lib/utils";
+
+const ROLE_ORDER: Record<WorkspaceRole, number> = {
+  owner: 0,
+  admin: 1,
+  member: 2,
+};
 
 const roleLabel = (role: "owner" | "admin" | "member") =>
   role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Member";
@@ -54,6 +62,8 @@ export function CollaboratorsDirectory({
   isDefaultWorkspace?: boolean;
   onOpenInvite?: () => void;
 }) {
+  const { user } = useAuth();
+  const isMobile = useIsMobile();
   const [pendingRole, setPendingRole] = useState<{
     userId: string;
     role: InviteRole;
@@ -78,10 +88,17 @@ export function CollaboratorsDirectory({
     : false;
 
   const {
-    data: members = [],
+    data: rawMembers = [],
     isPending,
     isError,
   } = useQuery(workspaceQueries.members(workspaceId));
+  const members = useMemo(() => {
+    return [...rawMembers].sort((a, b) => {
+      const roleDiff = ROLE_ORDER[a.role] - ROLE_ORDER[b.role];
+      if (roleDiff !== 0) return roleDiff;
+      return (a.name || a.email).localeCompare(b.name || b.email);
+    });
+  }, [rawMembers]);
   const {
     data: invites = [],
     isPending: isInvitesPending,
@@ -234,19 +251,13 @@ export function CollaboratorsDirectory({
       <RoughBox
         seed={23}
         fill="var(--paper-sheet)"
-        rings="full"
+        rings={isMobile ? "none" : "full"}
         tape="none"
         ruled={false}
-        marginRule={true}
+        marginRule={!isMobile}
         className="w-full"
       >
-        <div className="relative my-[30px] mr-[10px] ml-[52px] sm:my-[34px] sm:mr-[16px] sm:ml-[58px]">
-          <div className="paper-box paper-box--sm paper-box--tan grid min-h-[44px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 font-mono text-xs font-bold uppercase tracking-[0.5px] text-[var(--ink)]">
-            <span>Collaborator</span>
-            <span>Role</span>
-            <span className="sr-only">Actions</span>
-          </div>
-
+        <div className="relative mx-3 my-3 sm:my-[22px] sm:mr-[16px] sm:ml-[58px]">
           {error && (
             <p className="paper-box paper-box--sm paper-box--danger mt-2 px-4 py-2.5 font-mono text-xs font-bold">
               {error}
@@ -266,100 +277,115 @@ export function CollaboratorsDirectory({
               No collaborators yet.
             </p>
           ) : (
-            members.map((member) => (
-              <div
-                key={member.userId}
-                className="grid min-h-[74px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-dashed border-[var(--ink)]/20 px-4 py-3 transition-colors hover:bg-[#e9ffa3]/20 dark:hover:bg-white/[0.04]"
-              >
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#111111] bg-[#111111] font-mono text-xs font-bold text-[#E9FFA3]">
-                    {(member.name || member.email)[0]?.toUpperCase()}
+            members.map((member) => {
+              const isCurrentUser = Boolean(
+                user?.id && member.userId === user.id,
+              );
+              return (
+                <div
+                  key={member.userId}
+                  className={cn(
+                    "flex min-h-[64px] items-center justify-between gap-2 border-b border-dashed border-[var(--ink)]/20 px-2 py-3 transition-colors last:border-b-0 sm:min-h-[74px] sm:gap-3 sm:px-4",
+                    isCurrentUser
+                      ? "bg-[#e9ffa3]/28 dark:bg-[#e9ffa3]/10"
+                      : "hover:bg-[#e9ffa3]/20 dark:hover:bg-white/[0.04]",
+                  )}
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3.5">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-[#111111] bg-[#111111] font-mono text-[11px] font-bold text-[#E9FFA3] sm:h-10 sm:w-10 sm:text-xs">
+                      {(member.name || member.email)[0]?.toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-notebook-title flex items-center gap-1.5 truncate text-sm leading-tight font-bold text-[var(--ink)] sm:text-base">
+                        <span className="truncate">{member.name}</span>
+                        {isCurrentUser && (
+                          <span className="paper-box paper-box--sm paper-box--lime shrink-0 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider">
+                            You
+                          </span>
+                        )}
+                      </p>
+                      <p className="truncate font-mono text-[11px] text-[var(--ink-mute)] sm:text-xs">
+                        {member.email}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="font-notebook-title truncate text-base font-bold text-[var(--ink)]">
-                      {member.name}
-                    </p>
-                    <p className="truncate font-mono text-xs text-[var(--ink-mute)]">
-                      {member.email}
-                    </p>
+
+                  <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                    {workspaceRole === "owner" && member.role !== "owner" ? (
+                      <div className="paper-box paper-box--sm paper-box--white px-1">
+                        <select
+                          aria-label={`Change ${member.name}'s role`}
+                          value={
+                            pendingRole?.userId === member.userId
+                              ? pendingRole.role
+                              : member.role
+                          }
+                          onChange={(event) =>
+                            void changeRole(
+                              member.userId,
+                              event.target.value as InviteRole,
+                            )
+                          }
+                          disabled={updateMemberRole.isPending}
+                          className="h-7 cursor-pointer bg-transparent px-1 font-mono text-[10px] font-bold uppercase tracking-wide text-[var(--ink)] outline-none disabled:cursor-wait disabled:opacity-60 sm:text-[11px]"
+                        >
+                          <option value="admin">Admin</option>
+                          <option value="member">Member</option>
+                        </select>
+                      </div>
+                    ) : (
+                      <span
+                        className={cn(
+                          "paper-box paper-box--sm px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wide sm:px-2.5 sm:text-[11px]",
+                          member.role === "owner"
+                            ? "paper-box--lime"
+                            : "paper-box--tan",
+                        )}
+                      >
+                        {roleLabel(member.role)}
+                      </span>
+                    )}
+
+                    {workspaceRole === "owner" && member.role !== "owner" && (
+                      <>
+                        {!isDefaultWorkspace && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTransferTarget({
+                                userId: member.userId,
+                                name: member.name || member.email,
+                              });
+                              setTransferError(null);
+                            }}
+                            className="paper-btn paper-btn--white paper-btn--shadow flex h-8 w-8 items-center justify-center p-0 sm:h-7.5 sm:w-7.5"
+                            aria-label={`Transfer ownership to ${member.name}`}
+                            title="Transfer ownership"
+                          >
+                            <Crown className="h-3.5 w-3.5 stroke-[2.2]" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAction({
+                              userId: member.userId,
+                              name: member.name || member.email,
+                            });
+                            setActionError(null);
+                          }}
+                          className="paper-btn paper-btn--white paper-btn--shadow flex h-8 w-8 items-center justify-center p-0 text-[var(--danger-ink)] sm:h-7.5 sm:w-7.5"
+                          aria-label={`Remove ${member.name} from workspace`}
+                          title="Remove collaborator"
+                        >
+                          <UserMinus className="h-3.5 w-3.5 stroke-[2.2]" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
-
-                {workspaceRole === "owner" && member.role !== "owner" ? (
-                  <div className="paper-box paper-box--sm paper-box--white px-1">
-                    <select
-                      aria-label={`Change ${member.name}'s role`}
-                      value={
-                        pendingRole?.userId === member.userId
-                          ? pendingRole.role
-                          : member.role
-                      }
-                      onChange={(event) =>
-                        void changeRole(
-                          member.userId,
-                          event.target.value as InviteRole,
-                        )
-                      }
-                      disabled={updateMemberRole.isPending}
-                      className="cursor-pointer bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--ink)] outline-none disabled:cursor-wait disabled:opacity-60"
-                    >
-                      <option value="admin">Admin</option>
-                      <option value="member">Member</option>
-                    </select>
-                  </div>
-                ) : (
-                  <span
-                    className={cn(
-                      "paper-box paper-box--sm px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide",
-                      member.role === "owner"
-                        ? "paper-box--lime"
-                        : "paper-box--tan",
-                    )}
-                  >
-                    {roleLabel(member.role)}
-                  </span>
-                )}
-
-                {workspaceRole === "owner" && member.role !== "owner" ? (
-                  <div className="flex items-center gap-2">
-                    {!isDefaultWorkspace && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTransferTarget({
-                            userId: member.userId,
-                            name: member.name || member.email,
-                          });
-                          setTransferError(null);
-                        }}
-                        className="paper-btn paper-btn--white paper-btn--shadow flex h-7.5 w-7.5 items-center justify-center p-0"
-                        aria-label={`Transfer ownership to ${member.name}`}
-                        title="Transfer ownership"
-                      >
-                        <Crown className="h-3.5 w-3.5 stroke-[2.2]" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAction({
-                          userId: member.userId,
-                          name: member.name || member.email,
-                        });
-                        setActionError(null);
-                      }}
-                      className="paper-btn paper-btn--white paper-btn--shadow flex h-7.5 w-7.5 items-center justify-center p-0 text-[var(--danger-ink)]"
-                      aria-label={`Remove ${member.name} from workspace`}
-                      title="Remove collaborator"
-                    >
-                      <UserMinus className="h-3.5 w-3.5 stroke-[2.2]" />
-                    </button>
-                  </div>
-                ) : (
-                  <span aria-hidden="true" />
-                )}
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </RoughBox>
@@ -381,19 +407,13 @@ export function CollaboratorsDirectory({
           <RoughBox
             seed={29}
             fill="var(--paper-sheet)"
-            rings="full"
+            rings={isMobile ? "none" : "full"}
             tape="none"
             ruled={false}
-            marginRule={true}
+            marginRule={!isMobile}
             className="w-full"
           >
-            <div className="relative my-[30px] mr-[10px] ml-[52px] sm:my-[34px] sm:mr-[16px] sm:ml-[58px]">
-              <div className="paper-box paper-box--sm paper-box--tan grid min-h-[44px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 font-mono text-xs font-bold uppercase tracking-[0.5px] text-[var(--ink)]">
-                <span>Invited email</span>
-                <span>Role</span>
-                <span className="sr-only">Actions</span>
-              </div>
-
+            <div className="relative mx-3 my-3 sm:my-[22px] sm:mr-[16px] sm:ml-[58px]">
               {isInvitesPending ? (
                 <p className="px-4 py-10 text-center font-mono text-xs text-[var(--ink-mute)]">
                   Loading invitations…
@@ -421,49 +441,49 @@ export function CollaboratorsDirectory({
                   return (
                     <div
                       key={invite.id}
-                      className="grid min-h-[74px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-dashed border-[var(--ink)]/20 px-4 py-3 transition-colors hover:bg-[#e9ffa3]/20 dark:hover:bg-white/[0.04]"
+                      className="flex min-h-[64px] items-center justify-between gap-2 border-b border-dashed border-[var(--ink)]/20 px-2 py-3 transition-colors last:border-b-0 hover:bg-[#e9ffa3]/20 sm:min-h-[74px] sm:gap-3 sm:px-4 dark:hover:bg-white/[0.04]"
                     >
-                      <div className="flex min-w-0 items-center gap-3.5">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[var(--ink)]/50 bg-[var(--paper-notepad)] text-[var(--ink)]">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3.5">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[var(--ink)]/50 bg-[var(--paper-notepad)] text-[var(--ink)] sm:h-10 sm:w-10">
                           <Mail
                             aria-hidden="true"
-                            className="h-4 w-4 stroke-[2.2]"
+                            className="h-3.5 w-3.5 stroke-[2.2] sm:h-4 sm:w-4"
                           />
                         </div>
-                        <div className="min-w-0">
-                          <p className="font-notebook-title truncate text-base font-bold text-[var(--ink)]">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-notebook-title truncate text-sm leading-tight font-bold text-[var(--ink)] sm:text-base">
                             {invite.email}
                           </p>
-                          <p className="truncate font-mono text-xs text-[var(--ink-mute)]">
+                          <p className="truncate font-mono text-[11px] text-[var(--ink-mute)] sm:text-xs">
                             {sentDate ? `Sent ${sentDate}` : "Pending"}
                           </p>
                         </div>
                       </div>
 
-                      <span className="paper-box paper-box--sm paper-box--tan px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide">
-                        {roleLabel(invite.role)}
-                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                        <span className="paper-box paper-box--sm paper-box--tan px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wide sm:px-2.5 sm:text-[11px]">
+                          {roleLabel(invite.role)}
+                        </span>
 
-                      {canRevoke ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRevokeTarget(invite);
-                            setRevokeError(null);
-                          }}
-                          className="paper-btn paper-btn--white paper-btn--shadow flex h-8 items-center gap-1.5 px-2.5 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--danger-ink)]"
-                          aria-label={`Revoke invitation for ${invite.email}`}
-                          title="Revoke invitation"
-                        >
-                          <Ban
-                            aria-hidden="true"
-                            className="h-3.5 w-3.5 stroke-[2.2]"
-                          />
-                          <span>Revoke</span>
-                        </button>
-                      ) : (
-                        <span aria-hidden="true" />
-                      )}
+                        {canRevoke && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRevokeTarget(invite);
+                              setRevokeError(null);
+                            }}
+                            className="paper-btn paper-btn--white paper-btn--shadow flex h-8 w-8 items-center justify-center p-0 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--danger-ink)] sm:w-auto sm:gap-1.5 sm:px-2.5"
+                            aria-label={`Revoke invitation for ${invite.email}`}
+                            title="Revoke invitation"
+                          >
+                            <Ban
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 stroke-[2.2]"
+                            />
+                            <span className="hidden sm:inline">Revoke</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })
