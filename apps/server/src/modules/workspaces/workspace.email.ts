@@ -8,19 +8,14 @@ export interface WorkspaceInviteEmailOptions {
   inviterEmail?: string;
 }
 
-const ROLE_COPY: Record<
-  InviteRole,
-  { badge: string; fill: string; description: string }
-> = {
+const ROLE_COPY: Record<InviteRole, { badge: string; fill: string }> = {
   admin: {
     badge: "ADMIN",
     fill: "#E9FFA3",
-    description: "Manage projects, canvases, and members",
   },
   member: {
     badge: "MEMBER",
     fill: "#ECE7E0",
-    description: "View workspace projects and collaborate on assigned canvases",
   },
 };
 
@@ -86,8 +81,8 @@ export function renderWorkspaceInviteEmail(
     : `You're invited to join ${subjectWorkspace} as ${roleInfo.badge} on Trace.`;
 
   const introHtml = inviterPrimary
-    ? `<strong style="color:#111111;">${safeInviterPrimary}</strong> invited you to collaborate in <strong style="color:#111111;">${safeWorkspace}</strong> on Trace &mdash; one workspace for Markdown docs, UML, Flow, Architecture, and DBML diagrams.`
-    : `You've been invited to collaborate in <strong style="color:#111111;">${safeWorkspace}</strong> on Trace &mdash; one workspace for Markdown docs, UML, Flow, Architecture, and DBML diagrams.`;
+    ? `<strong style="color:#111111;">${safeInviterPrimary}</strong> shared <strong style="color:#111111;">${safeWorkspace}</strong> with you on Trace. Accept the invite to view the workspace&#39;s projects and canvases.`
+    : `<strong style="color:#111111;">${safeWorkspace}</strong> was shared with you on Trace. Accept the invite to view the workspace&#39;s projects and canvases.`;
 
   const invitedByRowHtml = inviterPrimary
     ? `<tr>
@@ -177,9 +172,6 @@ export function renderWorkspaceInviteEmail(
                           </td>
                           <td style="padding:12px 16px;border-bottom:1px dashed #E4DCCF;vertical-align:top;">
                             <span style="display:inline-block;background-color:${roleInfo.fill};border:1.5px solid #111111;padding:2px 8px;font-family:${FONT_MONO};font-size:11px;font-weight:700;letter-spacing:0.06em;color:#111111;text-transform:uppercase;">${roleInfo.badge}</span>
-                            <div style="margin-top:6px;font-family:${FONT_SANS};font-size:13px;line-height:1.45;color:#524F46;">
-                              ${escapeHtml(roleInfo.description)}
-                            </div>
                           </td>
                         </tr>
                         <tr>
@@ -252,14 +244,13 @@ export function renderWorkspaceInviteEmail(
 </html>`;
 
   const invitedByLine = inviterPrimary
-    ? `${inviterPrimary}${showInviterEmailInParens ? ` (${trimmedInviterEmail})` : ""} invited you to collaborate in "${workspaceName}" on Trace.`
-    : `You've been invited to collaborate in "${workspaceName}" on Trace.`;
+    ? `${inviterPrimary}${showInviterEmailInParens ? ` (${trimmedInviterEmail})` : ""} shared "${workspaceName}" with you on Trace. Accept the invite to view the workspace's projects and canvases.`
+    : `"${workspaceName}" was shared with you on Trace. Accept the invite to view the workspace's projects and canvases.`;
 
   const textLines = [
     `You're invited to ${workspaceName} on Trace`,
     "",
     invitedByLine,
-    "Trace brings Markdown docs, UML, Flow, Architecture, and DBML diagrams into one collaborative workspace.",
     "",
     `Workspace: ${workspaceName}`,
     ...(inviterPrimary
@@ -267,7 +258,7 @@ export function renderWorkspaceInviteEmail(
           `Invited by: ${inviterPrimary}${showInviterEmailInParens ? ` (${trimmedInviterEmail})` : ""}`,
         ]
       : []),
-    `Role: ${roleInfo.badge} — ${roleInfo.description}`,
+    `Role: ${roleInfo.badge}`,
     `Invited email: ${email}`,
     "",
     `Accept your invitation: ${acceptUrl}`,
