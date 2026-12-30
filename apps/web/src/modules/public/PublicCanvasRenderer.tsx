@@ -1,6 +1,13 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import {
   defaultHighlightStyle,
@@ -13,6 +20,7 @@ import { MermaidWysiwygEditor } from "@visimer/core";
 import { MermaidCanvasView } from "@visimer/dom";
 import {
   Background,
+  BackgroundVariant,
   Controls,
   Handle,
   MarkerType,
@@ -21,10 +29,11 @@ import {
   type Edge,
   type Node,
   type NodeProps,
+  type ReactFlowInstance,
 } from "@xyflow/react";
+import { Focus, Minus, Plus } from "lucide-react";
 import mermaid from "mermaid";
 import type { PublicCanvasResponse, UmlSubtype } from "@trace/shared";
-import { ArchitectureDiagram } from "@/modules/canvas/architecture/ArchitectureDiagram";
 import architectureStyles from "@/modules/canvas/architecture/ArchitectureCanvas.module.css";
 import { parseDbml, type DbmlTable } from "@/modules/canvas/dbml/dbml-model";
 import dbmlStyles from "@/modules/canvas/dbml/DbmlCanvas.module.css";
@@ -214,42 +223,74 @@ function PublicDbmlView({ canvas }: { canvas: PublicCanvas }) {
   }
 
   return (
-    <div className={`${dbmlStyles.diagram} h-[calc(100dvh-4rem)] w-full`}>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={dbmlNodeTypes}
-        fitView
-        nodesDraggable={false}
-        nodesConnectable={false}
-        elementsSelectable={false}
-        proOptions={{ hideAttribution: true }}
+    <div className="mx-auto h-[calc(100dvh-4.5rem)] max-w-6xl p-4 sm:p-6">
+      <div
+        className={`${dbmlStyles.shell} ${dbmlStyles.diagram} canvas-pane relative !h-full w-full overflow-hidden`}
+        style={
+          {
+            background: "#ffffff",
+            "--xy-background-color": "#ffffff",
+          } as CSSProperties
+        }
       >
-        <Background />
-        <Controls showInteractive={false} />
-      </ReactFlow>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={dbmlNodeTypes}
+          fitView
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable={false}
+          proOptions={{ hideAttribution: true }}
+          style={{ background: "#ffffff" }}
+        >
+          <Background bgColor="#ffffff" gap={20} size={1.2} color="#d1c5b5" />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+      </div>
     </div>
   );
 }
 
+type ArchitectureSvgNode = Node<{ svg: string }, "architectureSvg">;
+
+const ReadOnlyArchitectureArtwork = memo(function ReadOnlyArchitectureArtwork({
+  data,
+}: NodeProps<ArchitectureSvgNode>) {
+  return (
+    <div className={architectureStyles.artwork}>
+      <img
+        alt="Architecture diagram"
+        draggable={false}
+        src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(data.svg)}`}
+      />
+    </div>
+  );
+});
+
+const architectureNodeTypes = { architectureSvg: ReadOnlyArchitectureArtwork };
+const architectureFitOptions = { padding: 0.16 };
+
 function PublicArchitectureView({ source }: { source: string }) {
-  const [preview, setPreview] = useState<{ source: string; svg: string }>();
+  const [svg, setSvg] = useState<string>();
   const [error, setError] = useState<string>();
-  const [fullscreen, setFullscreen] = useState(false);
+  const [flow, setFlow] =
+    useState<ReactFlowInstance<ArchitectureSvgNode> | null>(null);
+  const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
     let active = true;
+    setSvg(undefined);
+    setError(undefined);
     if (!source.trim()) {
-      setPreview(undefined);
       setError("This diagram is empty.");
       return;
     }
 
     renderMermaid(source, "architecture")
-      .then((svg) => {
+      .then((rendered) => {
         if (!active) return;
-        setPreview({ source, svg });
-        setError(undefined);
+        setSvg(rendered);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -263,27 +304,112 @@ function PublicArchitectureView({ source }: { source: string }) {
     };
   }, [source]);
 
+  const nodes = useMemo<ArchitectureSvgNode[]>(
+    () =>
+      svg
+        ? [
+            {
+              id: "architecture",
+              type: "architectureSvg",
+              position: { x: 0, y: 0 },
+              draggable: false,
+              selectable: false,
+              data: { svg },
+            },
+          ]
+        : [],
+    [svg],
+  );
+
+  if (error) {
+    return (
+      <div className="flex min-h-[calc(100dvh-5rem)] items-center justify-center p-6">
+        <p className="paper-box paper-box--white px-5 py-3 font-mono text-xs text-[var(--ink-mute)]">
+          {error}
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={`${architectureStyles.desk} mx-auto h-[calc(100dvh-4.5rem)] max-w-6xl p-4 sm:p-6`}
-    >
+    <div className="mx-auto h-[calc(100dvh-4.5rem)] max-w-6xl p-4 sm:p-6">
       <div
-        className="h-full"
-        style={{ display: "grid", gridTemplateColumns: "1fr" }}
+        className={`${architectureStyles.panel} ${architectureStyles.diagram} ${architectureStyles.stage} canvas-pane relative !h-full w-full overflow-hidden`}
       >
-        <ArchitectureDiagram
-          preview={preview}
-          paused={true}
-          invalid={Boolean(error)}
-          readOnly={true}
-          locked={false}
-          canLock={false}
-          onToggleLock={() => {}}
-          fullscreen={fullscreen}
-          onToggleFullscreen={() => setFullscreen((prev) => !prev)}
-          error={error}
-          applyEdit={() => false}
-        />
+        {svg ? (
+          <>
+            <ReactFlow<ArchitectureSvgNode>
+              nodes={nodes}
+              nodeTypes={architectureNodeTypes}
+              onInit={setFlow}
+              onMove={(_, viewport) => setZoom(viewport.zoom)}
+              fitView
+              fitViewOptions={architectureFitOptions}
+              minZoom={0.04}
+              maxZoom={4}
+              zoomOnDoubleClick={false}
+              nodesDraggable={false}
+              nodesConnectable={false}
+              elementsSelectable={false}
+              deleteKeyCode={null}
+              proOptions={{ hideAttribution: true }}
+              style={{ background: "var(--diagram-ground)" }}
+            >
+              <Background
+                variant={BackgroundVariant.Dots}
+                bgColor="var(--diagram-ground)"
+                gap={20}
+                size={1.2}
+                color="var(--diagram-dot)"
+              />
+            </ReactFlow>
+            <div
+              className={`${architectureStyles.zoomTools} paper-box paper-box--sm paper-box--white paper-box--shadow`}
+              role="group"
+              aria-label="Zoom controls"
+            >
+              <button
+                type="button"
+                className={architectureStyles.iconTool}
+                title="Zoom out"
+                aria-label="Zoom out"
+                disabled={zoom <= 0.04}
+                onClick={() => void flow?.zoomOut()}
+              >
+                <Minus size={16} aria-hidden="true" />
+              </button>
+              <output aria-label="Zoom level">{Math.round(zoom * 100)}%</output>
+              <button
+                type="button"
+                className={architectureStyles.iconTool}
+                title="Zoom in"
+                aria-label="Zoom in"
+                disabled={zoom >= 4}
+                onClick={() => void flow?.zoomIn()}
+              >
+                <Plus size={16} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={architectureStyles.fitTool}
+                title="Fit diagram"
+                aria-label="Fit diagram"
+                onClick={() => void flow?.fitView(architectureFitOptions)}
+              >
+                <Focus size={16} aria-hidden="true" /> <span>Fit</span>
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="flex h-full items-center justify-center">
+            <p
+              role="status"
+              className="paper-box paper-box--white px-5 py-3 font-mono text-xs font-bold text-[var(--ink)]"
+            >
+              Rendering diagram…
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

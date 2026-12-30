@@ -60,8 +60,6 @@ import {
 import {
   ArrowLeft,
   Check,
-  ChevronLeft,
-  Code2,
   Database,
   Lock,
   LockOpen,
@@ -97,6 +95,7 @@ import {
 import { analyzeDbml, type DbmlAnalysis } from "./dbml-analysis";
 import { dbmlCompletions, dbmlIndent, dbmlLanguage } from "./dbml-editor";
 import "@xyflow/react/dist/style.css";
+import canvasStyles from "../CanvasView.module.css";
 import styles from "./DbmlCanvas.module.css";
 
 type Layout = CanvasDetail["draft"]["layout"];
@@ -347,7 +346,6 @@ export function DbmlCanvas({
   >({});
   const [form, setForm] = useState<EditForm | null>(null);
   const [actionError, setActionError] = useState("");
-  const [panelOpen, setPanelOpen] = useState(true);
   const [inlineEdit, setInlineEdit] = useState<InlineEdit | null>(null);
   const editorElement = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
@@ -871,7 +869,7 @@ export function DbmlCanvas({
 
   return (
     <section className={styles.shell} data-fullscreen={fullscreen}>
-      <header className={styles.header}>
+      <header className={canvasStyles.toolbar} hidden={fullscreen}>
         <Link
           href={`/workspace/${canvas.workspaceId}/project/${canvas.projectId}`}
           onNavigate={(event) => {
@@ -881,36 +879,23 @@ export function DbmlCanvas({
             )
               event.preventDefault();
           }}
-          className={`${styles.back} paper-btn paper-btn--white paper-btn--shadow`}
-          aria-label="Back to project"
+          className={`${canvasStyles.back} paper-btn paper-btn--white paper-btn--shadow`}
         >
-          <ArrowLeft size={17} aria-hidden="true" />
+          <ArrowLeft size={16} aria-hidden="true" />
+          Project
         </Link>
-        <div className={styles.title}>
+        <h1 className={canvasStyles.title}>
           <Database size={18} aria-hidden="true" />
-          <h1>{canvas.name}</h1>
-        </div>
-        <span className={styles.status} role="status">
-          {status}
-        </span>
-        {people.length > 0 && (
-          <CanvasParticipants people={people} selfId={selfId} />
-        )}
-        <button
-          type="button"
-          className={`${styles.panelToggle} paper-btn paper-btn--white`}
-          disabled={!room}
-          aria-controls="dbml-source-pane"
-          aria-expanded={panelOpen}
-          onClick={() => setPanelOpen((o) => !o)}
-          aria-label={panelOpen ? "Hide editor" : "Show editor"}
-        >
-          {panelOpen ? (
-            <ChevronLeft size={16} aria-hidden="true" />
-          ) : (
-            <Code2 size={16} aria-hidden="true" />
+          <span>{canvas.name}</span>
+        </h1>
+        <div className={canvasStyles.activity}>
+          {people.length > 0 && (
+            <CanvasParticipants people={people} selfId={selfId} />
           )}
-        </button>
+          <span className={canvasStyles.status} role="status">
+            {status}
+          </span>
+        </div>
       </header>
 
       {status === "Draft unsaved" && (
@@ -940,14 +925,11 @@ export function DbmlCanvas({
             : "Connecting to the DBML canvas…"}
         </p>
       ) : (
-        <div
-          className={styles.panes}
-          data-editor-open={panelOpen && !fullscreen}
-        >
+        <div className={styles.panes} data-editor-open={!fullscreen}>
           <section
             id="dbml-source-pane"
-            className={styles.panel}
-            hidden={fullscreen || !panelOpen}
+            className={`${styles.panel} ${fullscreen ? "" : "canvas-pane"}`}
+            hidden={fullscreen}
             aria-label="DBML source pane"
           >
             <div className={styles.paneHeading}>
@@ -998,7 +980,7 @@ export function DbmlCanvas({
             )}
           </section>
           <section
-            className={styles.diagram}
+            className={`${styles.diagram} ${fullscreen ? "" : "canvas-pane"}`}
             aria-label="Entity relationship diagram"
           >
             {/* ── Diagram header & actions toolbar ── */}
@@ -1306,7 +1288,12 @@ export function DbmlCanvas({
                   onConnect={connect}
                   onNodesChange={updateNodes}
                 >
-                  <Background gap={22} />
+                  <Background
+                    bgColor="var(--sheet)"
+                    color="var(--line)"
+                    gap={20}
+                    size={1.2}
+                  />
                   <Controls showInteractive={false} />
                 </ReactFlow>
               )}

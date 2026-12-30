@@ -1,10 +1,10 @@
 /* ── Tokens ── */
 .shell {
-  --sheet: #fffcf5;
-  --bar: #f0e9dc;
-  --ink: #292720;
-  --muted: #665f53;
-  --line: #d8cdb9;
+  --sheet: var(--canvas-paper, #ffffff);
+  --bar: var(--canvas-toolbar, #faf7f2);
+  --ink: #171714;
+  --muted: #5f5a52;
+  --line: var(--canvas-rule, #dad1c5);
   --accent: #e9ffa3;
   --panel-w: 26rem;
   position: relative;
@@ -13,20 +13,26 @@
   height: 100dvh;
   overflow: hidden;
   color: var(--ink);
-  background: var(--sheet);
-  font-family: var(--font-brand-sans), sans-serif;
+  background: transparent;
+  font-family: var(--font-sans), sans-serif;
 }
 
 :global(.dark) .shell {
-  --sheet: #211f1b;
-  --bar: #2c2822;
-  --ink: #f6eddb;
-  --muted: #c8bca7;
-  --line: #534a3c;
+  --sheet: var(--canvas-paper, #18191c);
+  --bar: var(--canvas-toolbar, #141416);
+  --ink: #faf7f2;
+  --muted: #a69f95;
+  --line: var(--canvas-rule, #3b3935);
 }
 
 .shell[data-fullscreen="true"] .header {
   display: none;
+}
+
+.shell[data-fullscreen="true"] .panes {
+  width: 100%;
+  margin: 0;
+  gap: 0;
 }
 
 .header {
@@ -42,7 +48,7 @@
 .paneHeading,
 .diagramHeader,
 .form {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ink);
 }
 
 .back {
@@ -83,6 +89,9 @@
   display: grid;
   flex: 1;
   min-height: 0;
+  width: min(calc(100% - 2 * var(--canvas-gutter, 1.5rem)), 90rem);
+  margin: 1.1rem auto;
+  gap: 1.15rem;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -96,16 +105,9 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-}
-
-.panel {
   position: relative;
   background: var(--sheet);
   overflow: hidden;
-}
-
-.panel {
-  border-right: 1px solid var(--line);
 }
 
 .panel[hidden] {
