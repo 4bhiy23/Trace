@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { HocuspocusProvider } from "@hocuspocus/provider";
+import { HocuspocusProvider, WebSocketStatus } from "@hocuspocus/provider";
 import {
   canvasCollaboration,
   canvasDragSchema,
@@ -254,6 +254,14 @@ export function useCanvasRoom(
         else {
           connected = synced = false;
           clearPresence();
+          if (
+            navigator.onLine &&
+            provider.configuration.websocketProvider.status ===
+              WebSocketStatus.Connected
+          ) {
+            resetSocket();
+            void provider.connect();
+          }
           refreshStatus();
         }
       },
@@ -337,15 +345,26 @@ export function useCanvasRoom(
       }
     };
     window.addEventListener("beforeunload", beforeUnload);
+    function resetSocket() {
+      const socket = provider.configuration.websocketProvider;
+      socket.clearReconnectTimeout();
+      socket.cleanupWebSocket();
+      socket.status = WebSocketStatus.Disconnected;
+      provider.onClose();
+    }
+
     const offline = () => {
       synced = connected = false;
       clearPresence();
       provider.disconnect();
+      resetSocket();
       cacheDraft();
       refreshStatus();
     };
     const online = () => {
-      if (!denied) void provider.connect();
+      if (denied) return;
+      resetSocket();
+      void provider.connect();
     };
     window.addEventListener("offline", offline);
     window.addEventListener("online", online);
