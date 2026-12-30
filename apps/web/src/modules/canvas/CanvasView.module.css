@@ -178,7 +178,12 @@
 
 @media (max-width: 40rem) {
   .toolbar {
-    column-gap: 0.625rem;
+    padding: 0.625rem var(--canvas-gutter);
+    gap: 0.5rem 0.625rem;
+  }
+
+  .title {
+    font-size: 1.05rem;
   }
 
   .activity:has(.participants) {

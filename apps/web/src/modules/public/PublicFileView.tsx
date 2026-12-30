@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { ApiClientError } from "@/lib/api-client";
@@ -18,7 +19,7 @@ const PublicCanvasRenderer = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center p-6">
+      <div className="flex min-h-[calc(100dvh-5rem)] items-center justify-center p-6">
         <p
           role="status"
           className="paper-box paper-box--white px-5 py-3 font-mono text-xs font-bold text-[var(--ink)]"
@@ -41,7 +42,7 @@ export function PublicFileView({ canvasId }: { canvasId: string }) {
 
   if (isPending) {
     return (
-      <main className="grid-paper flex min-h-screen items-center justify-center p-6">
+      <main className="grid-paper flex min-h-dvh items-center justify-center p-6">
         <p
           role="status"
           className="paper-box paper-box--white paper-box--shadow px-5 py-3 font-mono text-xs font-bold text-[var(--ink)]"
@@ -57,13 +58,13 @@ export function PublicFileView({ canvasId }: { canvasId: string }) {
       error instanceof ApiClientError &&
       (error.status === 404 || error.status === 400);
     return (
-      <main className="grid-paper flex min-h-screen items-center justify-center p-6">
+      <main className="grid-paper flex min-h-dvh items-center justify-center p-4 sm:p-6">
         <RoughBox
           seed={19}
           fill="var(--paper-sheet)"
           rings="none"
           className="w-full max-w-md"
-          bodyClassName="p-8 text-center"
+          bodyClassName="p-6 text-center sm:p-8"
         >
           <Lock className="mx-auto mb-3 h-7 w-7 stroke-[1.8] text-[var(--ink-mute)]" />
           <h1 className="font-notebook-title text-2xl font-bold text-[var(--ink)]">
@@ -74,15 +75,23 @@ export function PublicFileView({ canvasId }: { canvasId: string }) {
               ? "The link may have been made private, archived, or removed."
               : "Please check your connection and try refreshing the page."}
           </p>
-          {!isNotFound && (
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              className="paper-btn paper-btn--lime paper-btn--shadow mt-5 h-9 px-4 font-mono text-xs font-bold uppercase"
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            {!isNotFound && (
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="paper-btn paper-btn--lime paper-btn--shadow h-9 px-4 font-mono text-xs font-bold uppercase"
+              >
+                Retry
+              </button>
+            )}
+            <Link
+              href="/"
+              className="paper-btn paper-btn--white paper-btn--shadow h-9 px-4 font-mono text-xs font-bold uppercase"
             >
-              Retry
-            </button>
-          )}
+              Go to Trace
+            </Link>
+          </div>
         </RoughBox>
       </main>
     );
@@ -92,23 +101,28 @@ export function PublicFileView({ canvasId }: { canvasId: string }) {
     data.canvas.type === "uml" && data.canvas.subtype === "sequence"
       ? "SEQUENCE"
       : data.canvas.type.toUpperCase();
+  const backHref = data.isProjectPublic
+    ? publicProjectHref(data.canvas.projectId)
+    : undefined;
 
   return (
-    <div className={`grid-paper ${canvasStyles.canvas}`}>
+    <div
+      className={`grid-paper flex min-h-dvh flex-col ${canvasStyles.canvas}`}
+    >
       <PublicHeader
         workspaceName={data.workspaceName}
         title={data.canvas.name}
         badge={badge}
-        backHref={
-          data.isProjectPublic
-            ? publicProjectHref(data.canvas.projectId)
-            : undefined
-        }
+        backHref={backHref}
         backLabel={data.projectName}
       />
 
-      <main>
-        <PublicCanvasRenderer canvas={data.canvas} />
+      <main className="flex-1">
+        <PublicCanvasRenderer
+          canvas={data.canvas}
+          backHref={backHref}
+          backLabel={data.projectName}
+        />
       </main>
     </div>
   );

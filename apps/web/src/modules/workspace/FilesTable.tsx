@@ -686,7 +686,15 @@ export function FilesTable({
                       Edited {editedDate}
                     </span>
 
-                    {!readOnly && (
+                    {readOnly ? (
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-bold text-[var(--ink-mute)] transition-colors group-hover:text-[var(--ink)]"
+                      >
+                        <span>View</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 stroke-[2.2] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      </span>
+                    ) : (
                       <div className="relative z-20 shrink-0">
                         <button
                           type="button"
@@ -697,7 +705,7 @@ export function FilesTable({
                           onClick={() =>
                             setActiveMenuId(isMenuOpen ? null : file.id)
                           }
-                          className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)]"
+                          className="paper-btn paper-btn--ghost flex h-8 w-8 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)] sm:h-7 sm:w-7"
                         >
                           <MoreHorizontal className="h-4 w-4 stroke-[2.2]" />
                         </button>

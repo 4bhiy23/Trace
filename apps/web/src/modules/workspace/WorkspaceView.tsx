@@ -144,6 +144,7 @@ export function WorkspaceView() {
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   const [isWorkspaceMenuOpen, setIsWorkspaceMenuOpen] = useState(false);
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isProjectHeaderMenuOpen, setIsProjectHeaderMenuOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<{
     kind: "project" | "canvas";
@@ -506,6 +507,12 @@ export function WorkspaceView() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat) return;
 
+      if (e.key === "Escape" && isMobileNavOpen) {
+        e.preventDefault();
+        setIsMobileNavOpen(false);
+        return;
+      }
+
       if (e.key === "Escape" && isProjectHeaderMenuOpen) {
         e.preventDefault();
         setIsProjectHeaderMenuOpen(false);
@@ -635,6 +642,7 @@ export function WorkspaceView() {
     currentView,
     handleSelectView,
     hasOpenModal,
+    isMobileNavOpen,
     isOwnerOrAdmin,
     isProjectHeaderMenuOpen,
     isWorkspaceMenuOpen,
@@ -866,7 +874,7 @@ export function WorkspaceView() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[var(--paper-desk)] text-[var(--ink)] transition-colors duration-200 font-brand-sans">
+    <div className="flex h-dvh w-full overflow-hidden bg-[var(--paper-desk)] text-[var(--ink)] transition-colors duration-200 font-brand-sans">
       <a
         href="#workspace-main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:border-2 focus:border-[#111111] focus:bg-[#e9ffa3] focus:px-3.5 focus:py-2 focus:font-mono focus:text-xs focus:font-bold focus:text-[#111111] focus:shadow-lg focus:outline-none"
@@ -874,39 +882,62 @@ export function WorkspaceView() {
         Skip to main content
       </a>
 
-      {/* Left Sidebar */}
+      {/* Left Sidebar (fixed drawer on mobile/tablet, static column on desktop) */}
       <WorkspaceSidebar
         currentView={effectiveSidebarView}
-        onSelectView={handleSelectView}
+        onSelectView={(view) => {
+          handleSelectView(view);
+          setIsMobileNavOpen(false);
+        }}
         projects={activeProjects}
         onOpenNewProjectModal={
-          isOwnerOrAdmin ? () => setIsCreateProjectModalOpen(true) : undefined
+          isOwnerOrAdmin
+            ? () => {
+                setIsMobileNavOpen(false);
+                setIsCreateProjectModalOpen(true);
+              }
+            : undefined
         }
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
-        onSelectWorkspace={handleSelectWorkspace}
-        onOpenNewWorkspaceModal={() => setIsCreateWorkspaceModalOpen(true)}
-        onDeleteWorkspace={(ws) => setWorkspaceToDelete(ws)}
-        onLeaveWorkspace={() => router.replace("/workspace")}
+        onSelectWorkspace={(wsId) => {
+          handleSelectWorkspace(wsId);
+          setIsMobileNavOpen(false);
+        }}
+        onOpenNewWorkspaceModal={() => {
+          setIsMobileNavOpen(false);
+          setIsCreateWorkspaceModalOpen(true);
+        }}
+        onDeleteWorkspace={(ws) => {
+          setIsMobileNavOpen(false);
+          setWorkspaceToDelete(ws);
+        }}
+        onLeaveWorkspace={() => {
+          setIsMobileNavOpen(false);
+          router.replace("/workspace");
+        }}
         workspaceMenuOpen={isWorkspaceMenuOpen}
         onWorkspaceMenuOpenChange={setIsWorkspaceMenuOpen}
+        mobileOpen={isMobileNavOpen}
+        onCloseMobile={() => setIsMobileNavOpen(false)}
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+      <div className="flex h-dvh min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Header Filter / Search bar */}
         <WorkspaceHeader
           currentTab={currentTab}
           onSelectTab={setCurrentTab}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
+          onOpenMobileNav={() => setIsMobileNavOpen(true)}
         />
 
         {/* Content Body with Technical Grid Paper */}
         <main
           id="workspace-main-content"
           tabIndex={-1}
-          className="grid-paper relative min-h-0 flex-1 overflow-y-auto p-6 outline-none md:p-8 animate-in fade-in-0 duration-200 ease-out"
+          className="grid-paper relative min-h-0 flex-1 overflow-y-auto p-4 outline-none sm:p-6 md:p-8 animate-in fade-in-0 duration-200 ease-out"
         >
           <div className="max-w-6xl mx-auto space-y-6 pb-20">
             {currentView === "collaborators" ? (
@@ -1304,7 +1335,7 @@ export function WorkspaceView() {
       </div>
 
       {/* Floating Help / Shortcuts Button in bottom-right corner */}
-      <div className="fixed bottom-5 right-5 z-30">
+      <div className="fixed right-5 bottom-5 z-30 hidden sm:block">
         <button
           type="button"
           aria-label="Keyboard shortcuts and help"
@@ -1439,7 +1470,7 @@ export function WorkspaceView() {
 
       {/* Action Toast */}
       {toastMessage && (
-        <div className="paper-box paper-box--ink paper-box--shadow fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 text-xs font-mono font-bold animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
+        <div className="paper-box paper-box--ink paper-box--shadow fixed bottom-5 left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 px-4 py-2.5 text-center font-mono text-xs font-bold sm:px-5 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
           {toastMessage}
         </div>
       )}

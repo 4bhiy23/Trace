@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Globe } from "lucide-react";
+import { ArrowLeft, Check, Globe, Link2 } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { TraceLogo } from "@/modules/auth/TraceLogo";
+import { cn } from "@/lib/utils";
 
 interface PublicHeaderProps {
   workspaceName: string;
@@ -20,63 +22,114 @@ export function PublicHeader({
   title,
   badge,
 }: PublicHeaderProps) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyLink = async () => {
+    if (typeof window === "undefined") return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard API unavailable
+    }
+  };
+
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--ink)]/20 bg-[var(--paper-cream)]/95 backdrop-blur-xs">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
+    <header className="ink-divider-bottom sticky top-0 z-30 bg-[var(--paper-cream)]/95 backdrop-blur-xs">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2.5 px-3 sm:gap-3 sm:px-6">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+          {/* On mobile canvas views with a back link, prioritize the back button over the logo */}
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2 text-[var(--ink)]"
+            className={cn(
+              "shrink-0 items-center text-[var(--ink)] transition-opacity hover:opacity-80",
+              backHref ? "hidden sm:flex" : "flex",
+            )}
             aria-label="Trace home"
           >
-            <TraceLogo size={24} />
+            <TraceLogo size={22} className="dark:invert" />
           </Link>
 
-          <span
-            className="h-5 w-px shrink-0 bg-[var(--ink)]/20"
-            aria-hidden="true"
-          />
-
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="paper-box paper-box--sm paper-box--purple inline-flex items-center gap-1 px-2 py-0.5 font-mono text-[10px] font-bold uppercase whitespace-nowrap">
-              <Globe className="h-2.5 w-2.5 stroke-[2.2]" />
-              Public
-            </span>
-            <p className="font-notebook-title truncate text-base font-bold text-[var(--ink)] sm:text-lg">
-              From {workspaceName}
-            </p>
-            {title && (
-              <>
-                <span
-                  className="font-mono text-xs text-[var(--ink-faint)]"
-                  aria-hidden="true"
-                >
-                  /
-                </span>
-                <span className="truncate font-mono text-xs font-bold text-[var(--ink-mute)]">
-                  {title}
-                </span>
-              </>
-            )}
-            {badge && (
-              <span className="paper-box paper-box--sm paper-box--notepad px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-                {badge}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
           {backHref && (
             <Link
               href={backHref}
-              className="paper-btn paper-btn--white paper-btn--shadow inline-flex h-8 items-center gap-1.5 px-3 font-mono text-xs font-bold text-[var(--ink)]"
+              aria-label={
+                backLabel ? `Back to ${backLabel}` : "Back to project"
+              }
+              title={backLabel ? `Back to ${backLabel}` : "Back to project"}
+              className="paper-btn paper-btn--white paper-btn--shadow inline-flex h-8 w-8 shrink-0 items-center justify-center p-0 font-mono text-xs font-bold text-[var(--ink)] sm:w-auto sm:gap-1.5 sm:px-2.5"
             >
-              <ArrowLeft className="h-3.5 w-3.5 stroke-[2.2]" />
-              <span>{backLabel ?? "Back to project"}</span>
+              <ArrowLeft className="h-4 w-4 shrink-0 stroke-[2.2] sm:h-3.5 sm:w-3.5" />
+              <span className="hidden max-w-[160px] truncate sm:inline">
+                {backLabel ?? "Project"}
+              </span>
             </Link>
           )}
-          <ThemeToggle />
+
+          <span
+            className={cn(
+              "h-5 w-px shrink-0 bg-[var(--ink)]/20",
+              backHref ? "hidden sm:block" : "block",
+            )}
+            aria-hidden="true"
+          />
+
+          {title ? (
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="font-notebook-title truncate text-[15px] leading-tight font-bold text-[var(--ink)] sm:text-base">
+                  {title}
+                </h1>
+                {badge && (
+                  <span className="paper-box paper-box--sm paper-box--notepad hidden shrink-0 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase sm:inline-flex">
+                    {badge}
+                  </span>
+                )}
+              </div>
+              <p className="flex items-center gap-1 truncate font-mono text-[10.5px] text-[var(--ink-mute)]">
+                <Globe className="hidden h-2.5 w-2.5 shrink-0 stroke-[2.2] sm:inline" />
+                <span className="truncate">
+                  <span className="hidden sm:inline">Public · </span>
+                  {workspaceName}
+                </span>
+              </p>
+            </div>
+          ) : (
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="paper-box paper-box--sm paper-box--purple hidden shrink-0 items-center gap-1 px-2 py-0.5 font-mono text-[10px] font-bold uppercase whitespace-nowrap sm:inline-flex">
+                <Globe className="h-2.5 w-2.5 stroke-[2.2]" />
+                Public
+              </span>
+              <p className="font-notebook-title truncate text-[15px] font-bold text-[var(--ink)] sm:text-base">
+                <span className="hidden sm:inline">From </span>
+                {workspaceName}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleCopyLink()}
+            aria-label={copied ? "Link copied" : "Copy public link"}
+            title={copied ? "Link copied" : "Copy public link"}
+            className="paper-btn paper-btn--white paper-btn--shadow inline-flex h-8 w-8 items-center justify-center p-0 font-mono text-xs font-bold text-[var(--ink)] sm:w-auto sm:gap-1.5 sm:px-2.5"
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5 stroke-[2.4] text-[#48601c] dark:text-[#e9ffa3]" />
+            ) : (
+              <Link2 className="h-3.5 w-3.5 stroke-[2.2]" />
+            )}
+            <span className="hidden sm:inline">
+              {copied ? "Copied" : "Share"}
+            </span>
+          </button>
+          <ThemeToggle
+            aria-label="Toggle color theme"
+            className="paper-btn paper-btn--white paper-btn--shadow flex h-8 w-8 items-center justify-center p-0"
+          />
         </div>
       </div>
     </header>

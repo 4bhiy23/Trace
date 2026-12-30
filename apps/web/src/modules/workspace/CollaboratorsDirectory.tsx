@@ -240,8 +240,8 @@ export function CollaboratorsDirectory({
         marginRule={true}
         className="w-full"
       >
-        <div className="relative my-[30px] mr-[10px] ml-[52px] sm:my-[34px] sm:mr-[16px] sm:ml-[58px]">
-          <div className="paper-box paper-box--sm paper-box--tan grid min-h-[44px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 font-mono text-xs font-bold uppercase tracking-[0.5px] text-[var(--ink)]">
+        <div className="relative mx-3 my-4 sm:my-[34px] sm:mr-[16px] sm:ml-[58px]">
+          <div className="paper-box paper-box--sm paper-box--tan hidden min-h-[44px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 font-mono text-xs font-bold uppercase tracking-[0.5px] text-[var(--ink)] sm:grid">
             <span>Collaborator</span>
             <span>Role</span>
             <span className="sr-only">Actions</span>
@@ -269,10 +269,10 @@ export function CollaboratorsDirectory({
             members.map((member) => (
               <div
                 key={member.userId}
-                className="grid min-h-[74px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-dashed border-[var(--ink)]/20 px-4 py-3 transition-colors hover:bg-[#e9ffa3]/20 dark:hover:bg-white/[0.04]"
+                className="flex flex-col gap-3 border-b border-dashed border-[var(--ink)]/20 px-3 py-3.5 transition-colors hover:bg-[#e9ffa3]/20 sm:grid sm:min-h-[74px] sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-4 sm:py-3 dark:hover:bg-white/[0.04]"
               >
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#111111] bg-[#111111] font-mono text-xs font-bold text-[#E9FFA3]">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#111111] bg-[#111111] font-mono text-xs font-bold text-[#E9FFA3] sm:h-10 sm:w-10">
                     {(member.name || member.email)[0]?.toUpperCase()}
                   </div>
                   <div className="min-w-0">
@@ -285,79 +285,81 @@ export function CollaboratorsDirectory({
                   </div>
                 </div>
 
-                {workspaceRole === "owner" && member.role !== "owner" ? (
-                  <div className="paper-box paper-box--sm paper-box--white px-1">
-                    <select
-                      aria-label={`Change ${member.name}'s role`}
-                      value={
-                        pendingRole?.userId === member.userId
-                          ? pendingRole.role
-                          : member.role
-                      }
-                      onChange={(event) =>
-                        void changeRole(
-                          member.userId,
-                          event.target.value as InviteRole,
-                        )
-                      }
-                      disabled={updateMemberRole.isPending}
-                      className="cursor-pointer bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--ink)] outline-none disabled:cursor-wait disabled:opacity-60"
+                <div className="flex items-center justify-between gap-2 pl-12 sm:contents">
+                  {workspaceRole === "owner" && member.role !== "owner" ? (
+                    <div className="paper-box paper-box--sm paper-box--white px-1">
+                      <select
+                        aria-label={`Change ${member.name}'s role`}
+                        value={
+                          pendingRole?.userId === member.userId
+                            ? pendingRole.role
+                            : member.role
+                        }
+                        onChange={(event) =>
+                          void changeRole(
+                            member.userId,
+                            event.target.value as InviteRole,
+                          )
+                        }
+                        disabled={updateMemberRole.isPending}
+                        className="cursor-pointer bg-transparent px-1.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--ink)] outline-none disabled:cursor-wait disabled:opacity-60"
+                      >
+                        <option value="admin">Admin</option>
+                        <option value="member">Member</option>
+                      </select>
+                    </div>
+                  ) : (
+                    <span
+                      className={cn(
+                        "paper-box paper-box--sm px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide",
+                        member.role === "owner"
+                          ? "paper-box--lime"
+                          : "paper-box--tan",
+                      )}
                     >
-                      <option value="admin">Admin</option>
-                      <option value="member">Member</option>
-                    </select>
-                  </div>
-                ) : (
-                  <span
-                    className={cn(
-                      "paper-box paper-box--sm px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide",
-                      member.role === "owner"
-                        ? "paper-box--lime"
-                        : "paper-box--tan",
-                    )}
-                  >
-                    {roleLabel(member.role)}
-                  </span>
-                )}
+                      {roleLabel(member.role)}
+                    </span>
+                  )}
 
-                {workspaceRole === "owner" && member.role !== "owner" ? (
-                  <div className="flex items-center gap-2">
-                    {!isDefaultWorkspace && (
+                  {workspaceRole === "owner" && member.role !== "owner" ? (
+                    <div className="flex items-center gap-2">
+                      {!isDefaultWorkspace && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTransferTarget({
+                              userId: member.userId,
+                              name: member.name || member.email,
+                            });
+                            setTransferError(null);
+                          }}
+                          className="paper-btn paper-btn--white paper-btn--shadow flex h-8 w-8 items-center justify-center p-0 sm:h-7.5 sm:w-7.5"
+                          aria-label={`Transfer ownership to ${member.name}`}
+                          title="Transfer ownership"
+                        >
+                          <Crown className="h-3.5 w-3.5 stroke-[2.2]" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
-                          setTransferTarget({
+                          setAction({
                             userId: member.userId,
                             name: member.name || member.email,
                           });
-                          setTransferError(null);
+                          setActionError(null);
                         }}
-                        className="paper-btn paper-btn--white paper-btn--shadow flex h-7.5 w-7.5 items-center justify-center p-0"
-                        aria-label={`Transfer ownership to ${member.name}`}
-                        title="Transfer ownership"
+                        className="paper-btn paper-btn--white paper-btn--shadow flex h-8 w-8 items-center justify-center p-0 text-[var(--danger-ink)] sm:h-7.5 sm:w-7.5"
+                        aria-label={`Remove ${member.name} from workspace`}
+                        title="Remove collaborator"
                       >
-                        <Crown className="h-3.5 w-3.5 stroke-[2.2]" />
+                        <UserMinus className="h-3.5 w-3.5 stroke-[2.2]" />
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAction({
-                          userId: member.userId,
-                          name: member.name || member.email,
-                        });
-                        setActionError(null);
-                      }}
-                      className="paper-btn paper-btn--white paper-btn--shadow flex h-7.5 w-7.5 items-center justify-center p-0 text-[var(--danger-ink)]"
-                      aria-label={`Remove ${member.name} from workspace`}
-                      title="Remove collaborator"
-                    >
-                      <UserMinus className="h-3.5 w-3.5 stroke-[2.2]" />
-                    </button>
-                  </div>
-                ) : (
-                  <span aria-hidden="true" />
-                )}
+                    </div>
+                  ) : (
+                    <span aria-hidden="true" />
+                  )}
+                </div>
               </div>
             ))
           )}
@@ -387,8 +389,8 @@ export function CollaboratorsDirectory({
             marginRule={true}
             className="w-full"
           >
-            <div className="relative my-[30px] mr-[10px] ml-[52px] sm:my-[34px] sm:mr-[16px] sm:ml-[58px]">
-              <div className="paper-box paper-box--sm paper-box--tan grid min-h-[44px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 font-mono text-xs font-bold uppercase tracking-[0.5px] text-[var(--ink)]">
+            <div className="relative mx-3 my-4 sm:my-[34px] sm:mr-[16px] sm:ml-[58px]">
+              <div className="paper-box paper-box--sm paper-box--tan hidden min-h-[44px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 font-mono text-xs font-bold uppercase tracking-[0.5px] text-[var(--ink)] sm:grid">
                 <span>Invited email</span>
                 <span>Role</span>
                 <span className="sr-only">Actions</span>
@@ -421,10 +423,10 @@ export function CollaboratorsDirectory({
                   return (
                     <div
                       key={invite.id}
-                      className="grid min-h-[74px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-dashed border-[var(--ink)]/20 px-4 py-3 transition-colors hover:bg-[#e9ffa3]/20 dark:hover:bg-white/[0.04]"
+                      className="flex flex-col gap-3 border-b border-dashed border-[var(--ink)]/20 px-3 py-3.5 transition-colors hover:bg-[#e9ffa3]/20 sm:grid sm:min-h-[74px] sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-4 sm:py-3 dark:hover:bg-white/[0.04]"
                     >
-                      <div className="flex min-w-0 items-center gap-3.5">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[var(--ink)]/50 bg-[var(--paper-notepad)] text-[var(--ink)]">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[var(--ink)]/50 bg-[var(--paper-notepad)] text-[var(--ink)] sm:h-10 sm:w-10">
                           <Mail
                             aria-hidden="true"
                             className="h-4 w-4 stroke-[2.2]"
@@ -440,30 +442,32 @@ export function CollaboratorsDirectory({
                         </div>
                       </div>
 
-                      <span className="paper-box paper-box--sm paper-box--tan px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide">
-                        {roleLabel(invite.role)}
-                      </span>
+                      <div className="flex items-center justify-between gap-2 pl-12 sm:contents">
+                        <span className="paper-box paper-box--sm paper-box--tan px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide">
+                          {roleLabel(invite.role)}
+                        </span>
 
-                      {canRevoke ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRevokeTarget(invite);
-                            setRevokeError(null);
-                          }}
-                          className="paper-btn paper-btn--white paper-btn--shadow flex h-8 items-center gap-1.5 px-2.5 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--danger-ink)]"
-                          aria-label={`Revoke invitation for ${invite.email}`}
-                          title="Revoke invitation"
-                        >
-                          <Ban
-                            aria-hidden="true"
-                            className="h-3.5 w-3.5 stroke-[2.2]"
-                          />
-                          <span>Revoke</span>
-                        </button>
-                      ) : (
-                        <span aria-hidden="true" />
-                      )}
+                        {canRevoke ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRevokeTarget(invite);
+                              setRevokeError(null);
+                            }}
+                            className="paper-btn paper-btn--white paper-btn--shadow flex h-8 items-center gap-1.5 px-2.5 font-mono text-[11px] font-bold uppercase tracking-wide text-[var(--danger-ink)]"
+                            aria-label={`Revoke invitation for ${invite.email}`}
+                            title="Revoke invitation"
+                          >
+                            <Ban
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 stroke-[2.2]"
+                            />
+                            <span>Revoke</span>
+                          </button>
+                        ) : (
+                          <span aria-hidden="true" />
+                        )}
+                      </div>
                     </div>
                   );
                 })

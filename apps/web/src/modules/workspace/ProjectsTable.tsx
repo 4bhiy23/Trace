@@ -382,7 +382,7 @@ export function ProjectsTable({
                         onClick={() =>
                           setActiveMenuId(isMenuOpen ? null : project.id)
                         }
-                        className="paper-btn paper-btn--ghost flex h-7 w-7 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)]"
+                        className="paper-btn paper-btn--ghost flex h-8 w-8 items-center justify-center p-0 text-[var(--ink-mute)] hover:text-[var(--ink)] sm:h-7 sm:w-7"
                       >
                         <MoreHorizontal className="h-4 w-4 stroke-[2.2]" />
                       </button>
