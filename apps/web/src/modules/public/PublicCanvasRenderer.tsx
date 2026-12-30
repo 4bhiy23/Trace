@@ -172,23 +172,36 @@ function PublicDbmlView({ canvas }: { canvas: PublicCanvas }) {
         },
       );
 
-      const tableIds = new Set(builtNodes.map((n) => n.id));
-      const builtEdges: Edge[] = model.references.flatMap((ref, index) => {
-        const [from, to] = ref.endpoints;
+      const positions = new Map(
+        builtNodes.map((node) => [node.id, node.position.x]),
+      );
+      const builtEdges: Edge[] = model.references.flatMap((reference) => {
+        const [from, to] = reference.endpoints;
         if (!from || !to) return [];
-        if (!tableIds.has(from.table) || !tableIds.has(to.table)) return [];
-        const fromColumn = from.columns[0];
-        const toColumn = to.columns[0];
-        return [
-          {
-            id: `ref-${index}-${ref.key}`,
-            source: from.table,
-            sourceHandle: fromColumn ? handleId(fromColumn) : undefined,
-            target: to.table,
-            targetHandle: toColumn ? handleId(toColumn) : undefined,
-            markerEnd: { type: MarkerType.ArrowClosed },
-          },
-        ];
+        const fromX = positions.get(from.table);
+        const toX = positions.get(to.table);
+        if (fromX === undefined || toX === undefined) return [];
+        const reversed = fromX > toX;
+        return from.columns.flatMap((column, index) => {
+          const target = to.columns[index];
+          if (!target) return [];
+          return [
+            {
+              id: `${reference.key}-${index}`,
+              source: reversed ? to.table : from.table,
+              target: reversed ? from.table : to.table,
+              sourceHandle: handleId(reversed ? target : column),
+              targetHandle: handleId(reversed ? column : target),
+              label: reversed
+                ? `${to.relation} : ${from.relation}`
+                : `${from.relation} : ${to.relation}`,
+              type: "smoothstep",
+              ...(reversed
+                ? { markerStart: { type: MarkerType.Arrow } }
+                : { markerEnd: { type: MarkerType.Arrow } }),
+            },
+          ];
+        });
       });
 
       return { nodes: builtNodes, edges: builtEdges, parseError: null };
