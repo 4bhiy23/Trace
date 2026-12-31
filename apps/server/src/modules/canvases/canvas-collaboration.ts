@@ -11,6 +11,7 @@ import {
   markdownTabIdSchema,
   readCanvasLayout,
   resolveMarkdownTabs,
+  sanitizeTabIcon,
   sanitizeTabTitle,
   umlSubtypeSchema,
   type CanvasDraft,
@@ -103,6 +104,8 @@ export function seedMarkdownTabsInDoc(
       meta.set("title", sanitizeTabTitle(tab.title));
       meta.set("parentId", tab.parentId);
       meta.set("order", tab.order);
+      const icon = sanitizeTabIcon(tab.icon);
+      if (icon) meta.set("icon", icon);
       tabsMap.set(tab.id, meta);
 
       const text = new Y.Text();
@@ -142,6 +145,7 @@ export function readMarkdownTabsFromDoc(document: Y.Doc): {
     const rawTitle = meta.get("title");
     const rawParentId = meta.get("parentId");
     const rawOrder = meta.get("order");
+    const icon = sanitizeTabIcon(meta.get("icon"));
     const text = contentsMap.get(id);
     tabs.push({
       id,
@@ -154,6 +158,7 @@ export function readMarkdownTabsFromDoc(document: Y.Doc): {
         typeof rawOrder === "number" && Number.isFinite(rawOrder)
           ? rawOrder
           : 0,
+      ...(icon ? { icon } : {}),
       source: text instanceof Y.Text ? text.toString() : "",
     });
   }

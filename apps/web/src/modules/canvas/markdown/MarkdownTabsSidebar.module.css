@@ -1,23 +1,31 @@
 .sidebar {
+  position: fixed;
+  top: 4.5rem;
+  left: 0.75rem;
+  z-index: 30;
   width: 15.5rem;
-  flex: 0 0 15.5rem;
-  align-self: flex-start;
-  position: sticky;
-  top: 1rem;
-  max-height: calc(100dvh - 7.5rem);
+  max-height: calc(100dvh - 5.5rem);
   display: flex;
   flex-direction: column;
-  border: 1.5px solid var(--paper-ink, #1c1917);
-  border-radius: 0.5rem;
-  background: var(--paper-sheet, #fffdf9);
-  box-shadow: 3px 3px 0 var(--paper-ink, #1c1917);
   overflow: hidden;
+  transform: translateX(calc(-100% - 1.5rem));
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 220ms ease;
 }
 
-:global(.dark) .sidebar {
-  border-color: rgba(250, 247, 242, 0.22);
-  background: #1a1917;
-  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+.sidebar[data-open="true"] {
+  transform: translateX(0);
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.sidebar[data-fullscreen="true"] {
+  top: 3.75rem;
+  z-index: 60;
+  max-height: calc(100dvh - 4.75rem);
 }
 
 .header {
@@ -26,7 +34,8 @@
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.6rem 0.7rem;
-  border-bottom: 1px solid var(--canvas-rule);
+  border-bottom: 1px solid var(--ink);
+  background: var(--canvas-toolbar);
 }
 
 .headerTitle {
@@ -187,6 +196,20 @@
   cursor: pointer;
 }
 
+.tabIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 1rem;
+}
+
+.emojiIcon {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
 .tabTitle {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -239,10 +262,14 @@
   cursor: pointer;
 }
 
+.row[data-active="true"] .menuTrigger {
+  opacity: 0.55;
+}
+
 .row:hover .menuTrigger,
 .row:focus-within .menuTrigger,
 .menuTrigger[aria-expanded="true"] {
-  opacity: 0.85;
+  opacity: 0.95;
 }
 
 .menuTrigger:hover {
@@ -251,25 +278,141 @@
 }
 
 .menu {
-  position: absolute;
-  top: calc(100% + 2px);
-  right: 0.35rem;
-  z-index: 20;
-  min-width: 9.5rem;
+  position: fixed;
+  z-index: 70;
+  min-width: 10.5rem;
   padding: 0.25rem;
-  border: 1.5px solid var(--paper-ink, #1c1917);
-  border-radius: 0.4rem;
-  background: var(--paper-sheet, #fffdf9);
-  box-shadow: 2px 2px 0 var(--paper-ink, #1c1917);
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
 }
 
-:global(.dark) .menu {
-  border-color: rgba(250, 247, 242, 0.25);
-  background: #23211e;
-  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+.picker {
+  width: 16rem;
+  padding: 0.45rem;
+  gap: 0.45rem;
+}
+
+.pickerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.pickerTabs {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+
+.pickerTab {
+  border: 1px solid transparent;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.2rem 0.45rem;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.pickerTab[aria-pressed="true"] {
+  opacity: 1;
+  border-color: var(--paper-ink, #1c1917);
+  background: color-mix(in srgb, #c8e67e 45%, transparent);
+}
+
+:global(.dark) .pickerTab[aria-pressed="true"] {
+  border-color: rgba(250, 247, 242, 0.3);
+  background: color-mix(in srgb, #9dc644 26%, transparent);
+}
+
+.pickerGrid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.2rem;
+  max-height: 11.5rem;
+  overflow-y: auto;
+  padding-right: 0.1rem;
+}
+
+.pickerCell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.85rem;
+  border: 1px solid transparent;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.pickerCell:hover {
+  background: color-mix(in srgb, var(--canvas-rule) 65%, transparent);
+}
+
+.pickerCell[data-selected="true"] {
+  border-color: #2d57a5;
+  background: color-mix(in srgb, #2d57a5 12%, transparent);
+}
+
+:global(.dark) .pickerCell[data-selected="true"] {
+  border-color: #8ab4ff;
+  background: color-mix(in srgb, #8ab4ff 18%, transparent);
+}
+
+.pickerCustom {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.pickerInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--canvas-rule);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: inherit;
+}
+
+.pickerApply {
+  border: 1px solid var(--paper-ink, #1c1917);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.2rem 0.45rem;
+  cursor: pointer;
+}
+
+:global(.dark) .pickerApply {
+  border-color: rgba(250, 247, 242, 0.28);
+}
+
+.pickerReset {
+  border: none;
+  border-top: 1px solid var(--canvas-rule);
+  background: transparent;
+  color: inherit;
+  opacity: 0.75;
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 0.35rem 0.25rem 0.1rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.pickerReset:hover {
+  opacity: 1;
 }
 
 .menuItem {
@@ -313,29 +456,49 @@
   display: none;
 }
 
+@media (hover: none) {
+  .menuTrigger {
+    opacity: 0.75;
+  }
+}
+
 @media (max-width: 56rem) {
   .backdrop {
     display: block;
-    position: fixed;
+    position: absolute;
     inset: 0;
-    z-index: 39;
-    background: rgba(0, 0, 0, 0.35);
+    z-index: 19;
+    background: rgba(0, 0, 0, 0.18);
     border: none;
     padding: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease;
+  }
+
+  .backdrop[data-open="true"] {
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .sidebar {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 40;
-    width: min(17.5rem, 84vw);
-    max-height: none;
-    border-radius: 0;
-    border-left: none;
-    border-top: none;
-    border-bottom: none;
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 20;
+    width: calc(100% - 1rem);
+    max-height: calc(100% - 1rem);
+    overscroll-behavior: contain;
+    transform: translateX(calc(-100% - 1rem));
+  }
+
+  .sidebar[data-fullscreen="true"] {
+    top: 0.5rem;
+    max-height: calc(100% - 1rem);
+  }
+
+  .tree {
+    -webkit-overflow-scrolling: touch;
   }
 
   .mobileClose {

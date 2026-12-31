@@ -11,11 +11,14 @@ export const markdownTabIdSchema = z.string().trim().min(1).max(128);
 
 export const markdownTabTitleSchema = z.string().trim().min(1).max(120);
 
+export const markdownTabIconSchema = z.string().trim().min(1).max(32);
+
 export const markdownTabMetaSchema = z.object({
   id: markdownTabIdSchema,
   title: markdownTabTitleSchema,
   parentId: markdownTabIdSchema.nullable(),
   order: z.number().finite(),
+  icon: markdownTabIconSchema.nullable().optional(),
 });
 export type MarkdownTabMeta = z.infer<typeof markdownTabMetaSchema>;
 
@@ -39,15 +42,26 @@ export function sanitizeTabTitle(
   return trimmed.length > 0 ? trimmed : fallback;
 }
 
+export function sanitizeTabIcon(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > 32) return null;
+  return trimmed;
+}
+
 export function resolveMarkdownTabs(draft: {
   source?: string;
   tabs?: readonly MarkdownTab[];
 }): MarkdownTab[] {
   if (draft.tabs && draft.tabs.length > 0) {
-    return draft.tabs.map((tab) => ({
-      ...tab,
-      title: sanitizeTabTitle(tab.title),
-    }));
+    return draft.tabs.map((tab) => {
+      const icon = sanitizeTabIcon(tab.icon);
+      return {
+        ...tab,
+        title: sanitizeTabTitle(tab.title),
+        ...(icon ? { icon } : {}),
+      };
+    });
   }
   return [
     {

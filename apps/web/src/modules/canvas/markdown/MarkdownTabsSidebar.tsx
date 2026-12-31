@@ -2,14 +2,75 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
+  Archive,
+  ArrowLeft,
+  BarChart3,
+  BookOpen,
+  Bookmark,
+  Boxes,
+  Bug,
+  Calendar,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ClipboardList,
+  Clock,
+  Cloud,
+  Code2,
+  Compass,
+  Cpu,
+  Database,
+  FileCode,
   FileText,
+  Flag,
+  Flame,
+  Folder,
+  GitBranch,
+  GitPullRequest,
+  Globe,
+  Heart,
+  Image,
+  Inbox,
+  Info,
+  KeyRound,
+  Layers,
+  LayoutGrid,
+  Lightbulb,
+  Link,
+  Lock,
+  Mail,
+  Map as MapIcon,
+  MessageSquare,
   MoreHorizontal,
+  Network,
+  Palette,
   Pencil,
+  PieChart,
+  Pin,
   Plus,
+  Rocket,
+  Search,
+  Server,
+  Settings,
+  Shield,
+  Sliders,
+  Smile,
+  Sparkles,
+  Star,
+  Tag,
+  Terminal,
   Trash2,
+  TrendingUp,
+  User,
+  Users,
+  Video,
+  Webhook,
+  Workflow,
+  Wrench,
   X,
+  Zap,
+  type LucideIcon,
 } from "lucide-react";
 import {
   buildMarkdownTabTree,
@@ -29,10 +90,190 @@ type DropTarget = {
   position: TabDropPosition;
 };
 
+type OpenMenuState = {
+  tabId: string;
+  top: number;
+  left: number;
+  mode: "actions" | "picker";
+  pickerTab: "emoji" | "icon";
+};
+
+const TAB_EMOJIS = [
+  "📄",
+  "📝",
+  "📘",
+  "📗",
+  "📙",
+  "📕",
+  "📚",
+  "📓",
+  "🗒️",
+  "📋",
+  "📌",
+  "📍",
+  "📎",
+  "🔖",
+  "🏷️",
+  "🗂️",
+  "📁",
+  "📂",
+  "🗄️",
+  "📦",
+  "🚀",
+  "⚡",
+  "🔥",
+  "✨",
+  "💡",
+  "🧠",
+  "🎯",
+  "🏆",
+  "🎉",
+  "🧭",
+  "🗺️",
+  "🌐",
+  "🔗",
+  "🔒",
+  "🔑",
+  "🛡️",
+  "🔧",
+  "🛠️",
+  "⚙️",
+  "🔩",
+  "🧩",
+  "🧪",
+  "🔬",
+  "🧬",
+  "💻",
+  "🖥️",
+  "⌨️",
+  "📡",
+  "☁️",
+  "📊",
+  "📈",
+  "📉",
+  "🔍",
+  "🔎",
+  "✅",
+  "☑️",
+  "⚠️",
+  "🚨",
+  "🐞",
+  "❌",
+  "❓",
+  "❗",
+  "💬",
+  "💭",
+  "📣",
+  "📧",
+  "📅",
+  "⏱️",
+  "🎨",
+  "🎬",
+  "⭐",
+  "❤️",
+] as const;
+
+const TAB_ICONS: ReadonlyArray<{
+  key: string;
+  label: string;
+  Icon: LucideIcon;
+}> = [
+  { key: "icon:file", label: "Document", Icon: FileText },
+  { key: "icon:file-code", label: "Code file", Icon: FileCode },
+  { key: "icon:book", label: "Book", Icon: BookOpen },
+  { key: "icon:bookmark", label: "Bookmark", Icon: Bookmark },
+  { key: "icon:clipboard", label: "Checklist", Icon: ClipboardList },
+  { key: "icon:folder", label: "Folder", Icon: Folder },
+  { key: "icon:archive", label: "Archive", Icon: Archive },
+  { key: "icon:inbox", label: "Inbox", Icon: Inbox },
+  { key: "icon:code", label: "Code", Icon: Code2 },
+  { key: "icon:terminal", label: "Terminal", Icon: Terminal },
+  { key: "icon:database", label: "Database", Icon: Database },
+  { key: "icon:server", label: "Server", Icon: Server },
+  { key: "icon:cpu", label: "CPU", Icon: Cpu },
+  { key: "icon:cloud", label: "Cloud", Icon: Cloud },
+  { key: "icon:layers", label: "Layers", Icon: Layers },
+  { key: "icon:grid", label: "Grid", Icon: LayoutGrid },
+  { key: "icon:boxes", label: "Modules", Icon: Boxes },
+  { key: "icon:git-branch", label: "Git branch", Icon: GitBranch },
+  { key: "icon:git-pr", label: "Pull request", Icon: GitPullRequest },
+  { key: "icon:workflow", label: "Workflow", Icon: Workflow },
+  { key: "icon:network", label: "Network", Icon: Network },
+  { key: "icon:webhook", label: "Webhook", Icon: Webhook },
+  { key: "icon:globe", label: "Globe", Icon: Globe },
+  { key: "icon:link", label: "Link", Icon: Link },
+  { key: "icon:lock", label: "Lock", Icon: Lock },
+  { key: "icon:key", label: "Key", Icon: KeyRound },
+  { key: "icon:shield", label: "Shield", Icon: Shield },
+  { key: "icon:bug", label: "Bug", Icon: Bug },
+  { key: "icon:wrench", label: "Wrench", Icon: Wrench },
+  { key: "icon:settings", label: "Settings", Icon: Settings },
+  { key: "icon:sliders", label: "Controls", Icon: Sliders },
+  { key: "icon:zap", label: "Lightning", Icon: Zap },
+  { key: "icon:flame", label: "Flame", Icon: Flame },
+  { key: "icon:rocket", label: "Rocket", Icon: Rocket },
+  { key: "icon:sparkles", label: "Sparkles", Icon: Sparkles },
+  { key: "icon:star", label: "Star", Icon: Star },
+  { key: "icon:heart", label: "Heart", Icon: Heart },
+  { key: "icon:flag", label: "Flag", Icon: Flag },
+  { key: "icon:pin", label: "Pin", Icon: Pin },
+  { key: "icon:tag", label: "Tag", Icon: Tag },
+  { key: "icon:check", label: "Check", Icon: CheckCircle2 },
+  { key: "icon:warning", label: "Warning", Icon: AlertTriangle },
+  { key: "icon:info", label: "Info", Icon: Info },
+  { key: "icon:lightbulb", label: "Idea", Icon: Lightbulb },
+  { key: "icon:compass", label: "Compass", Icon: Compass },
+  { key: "icon:map", label: "Map", Icon: MapIcon },
+  { key: "icon:search", label: "Search", Icon: Search },
+  { key: "icon:bar-chart", label: "Bar chart", Icon: BarChart3 },
+  { key: "icon:pie-chart", label: "Pie chart", Icon: PieChart },
+  { key: "icon:trending", label: "Metrics", Icon: TrendingUp },
+  { key: "icon:users", label: "Team", Icon: Users },
+  { key: "icon:user", label: "User", Icon: User },
+  { key: "icon:chat", label: "Discussion", Icon: MessageSquare },
+  { key: "icon:mail", label: "Mail", Icon: Mail },
+  { key: "icon:calendar", label: "Calendar", Icon: Calendar },
+  { key: "icon:clock", label: "Clock", Icon: Clock },
+  { key: "icon:palette", label: "Design", Icon: Palette },
+  { key: "icon:image", label: "Image", Icon: Image },
+  { key: "icon:video", label: "Video", Icon: Video },
+];
+
+const TAB_ICON_MAP = new Map<string, LucideIcon>(
+  TAB_ICONS.map(({ key, Icon }) => [key, Icon]),
+);
+
+export function TabGlyph({ icon }: { icon?: string | null }) {
+  if (icon) {
+    const Preset = TAB_ICON_MAP.get(icon);
+    if (Preset) {
+      return (
+        <span className={styles.tabIcon} aria-hidden="true">
+          <Preset size={13} />
+        </span>
+      );
+    }
+    return (
+      <span
+        className={`${styles.tabIcon} ${styles.emojiIcon}`}
+        aria-hidden="true"
+      >
+        {icon}
+      </span>
+    );
+  }
+  return (
+    <span className={styles.tabIcon} aria-hidden="true">
+      <FileText size={13} />
+    </span>
+  );
+}
+
 export function MarkdownTabsSidebar({
   tabs,
   activeTabId,
   open,
+  fullscreen = false,
   readOnly,
   peersByTab,
   selfId,
@@ -40,12 +281,14 @@ export function MarkdownTabsSidebar({
   onSelectTab,
   onCreateTab,
   onRenameTab,
+  onSetTabIcon,
   onDeleteTab,
   onMoveTab,
 }: {
   tabs: readonly MarkdownTabMeta[];
   activeTabId: string;
   open: boolean;
+  fullscreen?: boolean;
   readOnly: boolean;
   peersByTab?: ReadonlyMap<string, readonly CanvasParticipant[]>;
   selfId?: string;
@@ -53,6 +296,7 @@ export function MarkdownTabsSidebar({
   onSelectTab: (tabId: string) => void;
   onCreateTab?: (parentId: string | null) => string | void;
   onRenameTab?: (tabId: string, title: string) => void;
+  onSetTabIcon?: (tabId: string, icon: string | null) => void;
   onDeleteTab?: (tabId: string) => void;
   onMoveTab?: (
     draggedId: string,
@@ -62,7 +306,9 @@ export function MarkdownTabsSidebar({
 }) {
   const tree = useMemo(() => buildMarkdownTabTree(tabs), [tabs]);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-  const [menuTabId, setMenuTabId] = useState<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<OpenMenuState | null>(null);
+  const [customEmoji, setCustomEmoji] = useState("");
+  const [iconFilter, setIconFilter] = useState("");
   const [editingTabId, setEditingTabId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -81,30 +327,55 @@ export function MarkdownTabsSidebar({
     });
   }, [activeTabId, tabs]);
 
-  // Close action menu on outside click or Escape.
+  // Close action menu on outside click, Escape, or viewport resize.
   useEffect(() => {
-    if (!menuTabId) return;
+    if (!openMenu) return;
     const onPointerDown = (event: PointerEvent) => {
       if (
         menuRef.current &&
         event.target instanceof Node &&
         !menuRef.current.contains(event.target)
       ) {
-        setMenuTabId(null);
+        setOpenMenu(null);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuTabId(null);
+      if (event.key === "Escape") setOpenMenu(null);
     };
+    const onResize = () => setOpenMenu(null);
     window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", onResize);
     };
-  }, [menuTabId]);
+  }, [openMenu]);
 
-  if (!open) return null;
+  // Close floating action menu when sidebar closes.
+  useEffect(() => {
+    if (!open) setOpenMenu(null);
+  }, [open]);
+
+  // Close mobile drawer on Escape when no action menu is open.
+  useEffect(() => {
+    if (!open || !onClose || openMenu) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && window.innerWidth <= 896) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose, openMenu]);
+
+  const activeMenuTab = openMenu
+    ? tabs.find((tab) => tab.id === openMenu.tabId)
+    : undefined;
+  const activeMenuDepth = activeMenuTab
+    ? getTabAncestors(tabs, activeMenuTab.id).length
+    : 0;
 
   function toggleCollapse(tabId: string) {
     setCollapsed((previous) => {
@@ -115,9 +386,29 @@ export function MarkdownTabsSidebar({
     });
   }
 
+  function openMenuForTrigger(tabId: string, button: HTMLButtonElement) {
+    setOpenMenu((current) => {
+      if (current?.tabId === tabId) return null;
+      const rect = button.getBoundingClientRect();
+      const menuWidth = 236;
+      const menuHeight = 250;
+      const left = Math.max(
+        8,
+        Math.min(rect.left, window.innerWidth - menuWidth - 8),
+      );
+      const top =
+        rect.bottom + 4 + menuHeight > window.innerHeight
+          ? Math.max(8, rect.top - 150)
+          : rect.bottom + 4;
+      return { tabId, top, left, mode: "actions", pickerTab: "emoji" };
+    });
+    setCustomEmoji("");
+    setIconFilter("");
+  }
+
   function startRename(tab: MarkdownTabMeta) {
     if (readOnly) return;
-    setMenuTabId(null);
+    setOpenMenu(null);
     setEditingTabId(tab.id);
     setEditingTitle(tab.title);
   }
@@ -132,7 +423,7 @@ export function MarkdownTabsSidebar({
 
   function handleCreate(parentId: string | null) {
     if (readOnly || !onCreateTab) return;
-    setMenuTabId(null);
+    setOpenMenu(null);
     if (parentId) {
       setCollapsed((previous) => {
         if (!previous.has(parentId)) return previous;
@@ -148,6 +439,13 @@ export function MarkdownTabsSidebar({
     }
   }
 
+  function applyIcon(tabId: string, icon: string | null) {
+    onSetTabIcon?.(tabId, icon);
+    setOpenMenu(null);
+    setCustomEmoji("");
+    setIconFilter("");
+  }
+
   function computeDropZone(
     event: React.DragEvent<HTMLDivElement>,
   ): TabDropPosition {
@@ -161,7 +459,7 @@ export function MarkdownTabsSidebar({
   function renderNode(node: MarkdownTabNode) {
     const isActive = node.id === activeTabId;
     const isEditing = editingTabId === node.id;
-    const isMenuOpen = menuTabId === node.id;
+    const isMenuOpen = openMenu?.tabId === node.id;
     const hasChildren = node.children.length > 0;
     const isExpanded = !collapsed.has(node.id);
     const drop = dropTarget?.tabId === node.id ? dropTarget.position : null;
@@ -288,10 +586,19 @@ export function MarkdownTabsSidebar({
               type="button"
               className={styles.tabButton}
               aria-current={isActive ? "page" : undefined}
-              onClick={() => onSelectTab(node.id)}
+              onClick={() => {
+                onSelectTab(node.id);
+                if (
+                  onClose &&
+                  typeof window !== "undefined" &&
+                  window.innerWidth <= 896
+                ) {
+                  onClose();
+                }
+              }}
               onDoubleClick={() => startRename(node)}
             >
-              <FileText size={13} aria-hidden="true" />
+              <TabGlyph icon={node.icon} />
               <span className={styles.tabTitle}>{node.title}</span>
             </button>
           )}
@@ -321,53 +628,11 @@ export function MarkdownTabsSidebar({
               aria-haspopup="menu"
               onClick={(event) => {
                 event.stopPropagation();
-                setMenuTabId((current) =>
-                  current === node.id ? null : node.id,
-                );
+                openMenuForTrigger(node.id, event.currentTarget);
               }}
             >
               <MoreHorizontal size={14} aria-hidden="true" />
             </button>
-          )}
-
-          {isMenuOpen && !readOnly && (
-            <div ref={menuRef} className={styles.menu} role="menu">
-              {node.depth < MAX_MARKDOWN_TAB_DEPTH && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={styles.menuItem}
-                  onClick={() => handleCreate(node.id)}
-                >
-                  <Plus size={13} aria-hidden="true" />
-                  Add sub-tab
-                </button>
-              )}
-              <button
-                type="button"
-                role="menuitem"
-                className={styles.menuItem}
-                onClick={() => startRename(node)}
-              >
-                <Pencil size={13} aria-hidden="true" />
-                Rename
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className={`${styles.menuItem} ${styles.menuDanger}`}
-                disabled={
-                  collectSubtreeIds(tabs, node.id).length >= tabs.length
-                }
-                onClick={() => {
-                  setMenuTabId(null);
-                  onDeleteTab?.(node.id);
-                }}
-              >
-                <Trash2 size={13} aria-hidden="true" />
-                Delete
-              </button>
-            </div>
           )}
         </div>
 
@@ -386,11 +651,20 @@ export function MarkdownTabsSidebar({
         <button
           type="button"
           className={styles.backdrop}
+          data-open={open}
+          tabIndex={open ? 0 : -1}
+          aria-hidden={!open}
           aria-label="Close document tabs"
           onClick={onClose}
         />
       )}
-      <aside className={styles.sidebar} aria-label="Document tabs">
+      <aside
+        className={`${styles.sidebar} canvas-pane`}
+        data-open={open}
+        data-fullscreen={fullscreen}
+        aria-hidden={!open}
+        aria-label="Document tabs"
+      >
         <div className={styles.header}>
           <span className={styles.headerTitle}>Document tabs</span>
           <div className={styles.headerActions}>
@@ -419,6 +693,200 @@ export function MarkdownTabsSidebar({
         </div>
         <ul className={styles.tree}>{tree.map((node) => renderNode(node))}</ul>
       </aside>
+
+      {openMenu && activeMenuTab && !readOnly && (
+        <div
+          ref={menuRef}
+          className={`${styles.menu} canvas-pane ${openMenu.mode === "picker" ? styles.picker : ""}`}
+          style={{ top: openMenu.top, left: openMenu.left }}
+          role={openMenu.mode === "actions" ? "menu" : "dialog"}
+          aria-label={
+            openMenu.mode === "actions"
+              ? `Actions for ${activeMenuTab.title}`
+              : `Choose emoji or icon for ${activeMenuTab.title}`
+          }
+        >
+          {openMenu.mode === "actions" ? (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.menuItem}
+                onClick={() => startRename(activeMenuTab)}
+              >
+                <Pencil size={13} aria-hidden="true" />
+                Rename
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.menuItem}
+                onClick={() =>
+                  setOpenMenu((current) =>
+                    current ? { ...current, mode: "picker" } : null,
+                  )
+                }
+              >
+                <Smile size={13} aria-hidden="true" />
+                Set emoji or icon
+              </button>
+              {activeMenuDepth < MAX_MARKDOWN_TAB_DEPTH && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.menuItem}
+                  onClick={() => handleCreate(activeMenuTab.id)}
+                >
+                  <Plus size={13} aria-hidden="true" />
+                  Add sub-tab
+                </button>
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                className={`${styles.menuItem} ${styles.menuDanger}`}
+                disabled={
+                  collectSubtreeIds(tabs, activeMenuTab.id).length >=
+                  tabs.length
+                }
+                onClick={() => {
+                  setOpenMenu(null);
+                  onDeleteTab?.(activeMenuTab.id);
+                }}
+              >
+                <Trash2 size={13} aria-hidden="true" />
+                Delete
+              </button>
+            </>
+          ) : (
+            <>
+              <div className={styles.pickerHeader}>
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  aria-label="Back to actions"
+                  onClick={() =>
+                    setOpenMenu((current) =>
+                      current ? { ...current, mode: "actions" } : null,
+                    )
+                  }
+                >
+                  <ArrowLeft size={13} aria-hidden="true" />
+                </button>
+                <div className={styles.pickerTabs}>
+                  <button
+                    type="button"
+                    className={styles.pickerTab}
+                    aria-pressed={openMenu.pickerTab === "emoji"}
+                    onClick={() =>
+                      setOpenMenu((current) =>
+                        current ? { ...current, pickerTab: "emoji" } : null,
+                      )
+                    }
+                  >
+                    Emoji
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.pickerTab}
+                    aria-pressed={openMenu.pickerTab === "icon"}
+                    onClick={() =>
+                      setOpenMenu((current) =>
+                        current ? { ...current, pickerTab: "icon" } : null,
+                      )
+                    }
+                  >
+                    Icon
+                  </button>
+                </div>
+              </div>
+
+              {openMenu.pickerTab === "emoji" ? (
+                <>
+                  <div className={styles.pickerGrid}>
+                    {TAB_EMOJIS.map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        className={styles.pickerCell}
+                        data-selected={activeMenuTab.icon === emoji}
+                        aria-label={`Set emoji ${emoji}`}
+                        onClick={() => applyIcon(activeMenuTab.id, emoji)}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                  <form
+                    className={styles.pickerCustom}
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const value = customEmoji.trim();
+                      if (value) applyIcon(activeMenuTab.id, value);
+                    }}
+                  >
+                    <input
+                      type="text"
+                      className={styles.pickerInput}
+                      value={customEmoji}
+                      maxLength={16}
+                      placeholder="Any emoji…"
+                      aria-label="Custom emoji"
+                      onChange={(event) => setCustomEmoji(event.target.value)}
+                    />
+                    <button type="submit" className={styles.pickerApply}>
+                      Set
+                    </button>
+                  </form>
+                </>
+              ) : (
+                <>
+                  <input
+                    type="text"
+                    className={styles.pickerInput}
+                    value={iconFilter}
+                    placeholder="Filter icons…"
+                    aria-label="Filter icons"
+                    onChange={(event) => setIconFilter(event.target.value)}
+                  />
+                  <div className={styles.pickerGrid}>
+                    {TAB_ICONS.filter(({ label, key }) => {
+                      const q = iconFilter.trim().toLowerCase();
+                      return (
+                        !q ||
+                        label.toLowerCase().includes(q) ||
+                        key.toLowerCase().includes(q)
+                      );
+                    }).map(({ key, label, Icon }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={styles.pickerCell}
+                        data-selected={activeMenuTab.icon === key}
+                        aria-label={`Set icon ${label}`}
+                        title={label}
+                        onClick={() => applyIcon(activeMenuTab.id, key)}
+                      >
+                        <Icon size={14} aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {activeMenuTab.icon && (
+                <button
+                  type="button"
+                  className={styles.pickerReset}
+                  onClick={() => applyIcon(activeMenuTab.id, null)}
+                >
+                  Reset to default icon
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </>
   );
 }

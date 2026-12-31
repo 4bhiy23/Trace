@@ -39,6 +39,7 @@ import {
   DEFAULT_MARKDOWN_TAB_TITLE,
   getFirstRootTabId,
   nextSiblingTabOrder,
+  sanitizeTabIcon,
   sanitizeTabTitle,
   UNTITLED_MARKDOWN_TAB_TITLE,
   type MarkdownTabMeta,
@@ -120,6 +121,7 @@ function readTabsMetaFromDoc(document: Y.Doc): {
     const rawTitle = meta.get("title");
     const rawParentId = meta.get("parentId");
     const rawOrder = meta.get("order");
+    const icon = sanitizeTabIcon(meta.get("icon"));
     tabs.push({
       id,
       title: sanitizeTabTitle(typeof rawTitle === "string" ? rawTitle : ""),
@@ -131,6 +133,7 @@ function readTabsMetaFromDoc(document: Y.Doc): {
         typeof rawOrder === "number" && Number.isFinite(rawOrder)
           ? rawOrder
           : 0,
+      ...(icon ? { icon } : {}),
     });
   }
   return { tabs, usesLegacyText: false };
@@ -152,7 +155,9 @@ export function MarkdownCanvas({
   const isMobile = useIsMobile();
   const [locked, setLocked] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth > 896 : true,
+  );
   const [tabsState, setTabsState] = useState<{
     tabs: MarkdownTabMeta[];
     usesLegacyText: boolean;
@@ -385,6 +390,25 @@ export function MarkdownCanvas({
     [ensureMaterializedTabs, readOnly, room],
   );
 
+  const handleSetTabIcon = useCallback(
+    (tabId: string, icon: string | null) => {
+      if (!room || readOnly) return;
+      ensureMaterializedTabs();
+      const tabsMap = room.document.getMap<Y.Map<unknown>>(
+        canvasCollaboration.tabs,
+      );
+      const meta = tabsMap.get(tabId);
+      if (!(meta instanceof Y.Map)) return;
+      const next = sanitizeTabIcon(icon);
+      if ((meta.get("icon") ?? null) === next) return;
+      room.document.transact(() => {
+        if (next) meta.set("icon", next);
+        else meta.delete("icon");
+      });
+    },
+    [ensureMaterializedTabs, readOnly, room],
+  );
+
   const handleDeleteTab = useCallback(
     (tabId: string) => {
       if (!room || readOnly) return;
@@ -515,115 +539,108 @@ export function MarkdownCanvas({
           </p>
         )}
 
-        <div className={styles.workspace}>
-          <MarkdownTabsSidebar
-            tabs={tabsState.tabs}
-            activeTabId={boundTabId}
-            open={sidebarOpen}
-            readOnly={readOnly}
-            peersByTab={peersByTab}
-            selfId={selfId}
-            onClose={() => setSidebarOpen(false)}
-            onSelectTab={setActiveTabId}
-            onCreateTab={handleCreateTab}
-            onRenameTab={handleRenameTab}
-            onDeleteTab={handleDeleteTab}
-            onMoveTab={handleMoveTab}
-          />
-          <div className={styles.notebookWrap}>
-            <div className={`${styles.notebook} canvas-pane`}>
-              <div className={styles.sheetBar}>
-                <div className={styles.sheetBarTitle}>
+        <div className={`${styles.notebook} canvas-pane`}>
+          <div className={styles.sheetBar}>
+            <div className={styles.sheetBarTitle}>
+              <button
+                type="button"
+                aria-pressed={sidebarOpen}
+                aria-label={
+                  sidebarOpen ? "Hide document tabs" : "Show document tabs"
+                }
+                title={
+                  sidebarOpen ? "Hide document tabs" : "Show document tabs"
+                }
+                onClick={() => setSidebarOpen((prev) => !prev)}
+                className={styles.tabsToggle}
+              >
+                <PanelLeft size={17} aria-hidden="true" />
+              </button>
+              {!isMobile && (
+                <span>{fullscreen ? canvas.name : "Markdown"}</span>
+              )}
+              {(locked || fullscreen) && (
+                <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                  {locked ? "Locked" : "Preview"}
+                </span>
+              )}
+            </div>
+
+            {!isMobile && (
+              <div className={styles.sheetBarActions}>
+                {!accessReadOnly && (
                   <button
                     type="button"
-                    aria-pressed={sidebarOpen}
+                    aria-pressed={locked}
                     aria-label={
-                      sidebarOpen ? "Hide document tabs" : "Show document tabs"
+                      locked ? "Unlock canvas editing" : "Lock canvas editing"
                     }
                     title={
-                      sidebarOpen ? "Hide document tabs" : "Show document tabs"
+                      locked ? "Unlock editing" : "Lock document & diagrams"
                     }
-                    onClick={() => setSidebarOpen((prev) => !prev)}
+                    onClick={() => setLocked((prev) => !prev)}
                     className={`paper-btn h-7.5 px-2.5 text-xs ${
-                      sidebarOpen ? "paper-btn--lime" : "paper-btn--white"
+                      locked ? "paper-btn--lime" : "paper-btn--white"
                     }`}
                   >
-                    <PanelLeft size={13} aria-hidden="true" />
-                    <span>Tabs</span>
-                  </button>
-                  {!isMobile && (
-                    <span>{fullscreen ? canvas.name : "Markdown"}</span>
-                  )}
-                  {(locked || fullscreen) && (
-                    <span className="paper-box paper-box--sm paper-box--tan px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-                      {locked ? "Locked" : "Preview"}
-                    </span>
-                  )}
-                </div>
-
-                {!isMobile && (
-                  <div className={styles.sheetBarActions}>
-                    {!accessReadOnly && (
-                      <button
-                        type="button"
-                        aria-pressed={locked}
-                        aria-label={
-                          locked
-                            ? "Unlock canvas editing"
-                            : "Lock canvas editing"
-                        }
-                        title={
-                          locked ? "Unlock editing" : "Lock document & diagrams"
-                        }
-                        onClick={() => setLocked((prev) => !prev)}
-                        className={`paper-btn h-7.5 px-2.5 text-xs ${
-                          locked ? "paper-btn--lime" : "paper-btn--white"
-                        }`}
-                      >
-                        {locked ? (
-                          <Lock size={13} aria-hidden="true" />
-                        ) : (
-                          <LockOpen size={13} aria-hidden="true" />
-                        )}
-                        <span>{locked ? "Locked" : "Lock"}</span>
-                      </button>
+                    {locked ? (
+                      <Lock size={13} aria-hidden="true" />
+                    ) : (
+                      <LockOpen size={13} aria-hidden="true" />
                     )}
-
-                    <button
-                      type="button"
-                      aria-pressed={fullscreen}
-                      aria-label={
-                        fullscreen
-                          ? "Exit rendered full screen"
-                          : "Enter rendered full screen"
-                      }
-                      title={
-                        fullscreen
-                          ? "Exit full screen (Esc)"
-                          : "Full screen rendered view"
-                      }
-                      onClick={() => setFullscreen((prev) => !prev)}
-                      className={`paper-btn h-7.5 px-2.5 text-xs ${
-                        fullscreen ? "paper-btn--lime" : "paper-btn--white"
-                      }`}
-                    >
-                      {fullscreen ? (
-                        <Minimize2 size={13} aria-hidden="true" />
-                      ) : (
-                        <Maximize2 size={13} aria-hidden="true" />
-                      )}
-                      <span>
-                        {fullscreen ? "Exit full screen" : "Full screen"}
-                      </span>
-                    </button>
-                  </div>
+                    <span>{locked ? "Locked" : "Lock"}</span>
+                  </button>
                 )}
+
+                <button
+                  type="button"
+                  aria-pressed={fullscreen}
+                  aria-label={
+                    fullscreen
+                      ? "Exit rendered full screen"
+                      : "Enter rendered full screen"
+                  }
+                  title={
+                    fullscreen
+                      ? "Exit full screen (Esc)"
+                      : "Full screen rendered view"
+                  }
+                  onClick={() => setFullscreen((prev) => !prev)}
+                  className={`paper-btn h-7.5 px-2.5 text-xs ${
+                    fullscreen ? "paper-btn--lime" : "paper-btn--white"
+                  }`}
+                >
+                  {fullscreen ? (
+                    <Minimize2 size={13} aria-hidden="true" />
+                  ) : (
+                    <Maximize2 size={13} aria-hidden="true" />
+                  )}
+                  <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
+                </button>
               </div>
-              <div
-                className={`${styles.sheet} ${canvasStyles.remoteCursors}`}
-                ref={mount}
-              />
-            </div>
+            )}
+          </div>
+          <div className={styles.sheetStage}>
+            <MarkdownTabsSidebar
+              tabs={tabsState.tabs}
+              activeTabId={boundTabId}
+              open={sidebarOpen}
+              fullscreen={fullscreen}
+              readOnly={readOnly}
+              peersByTab={peersByTab}
+              selfId={selfId}
+              onClose={() => setSidebarOpen(false)}
+              onSelectTab={setActiveTabId}
+              onCreateTab={handleCreateTab}
+              onRenameTab={handleRenameTab}
+              onSetTabIcon={handleSetTabIcon}
+              onDeleteTab={handleDeleteTab}
+              onMoveTab={handleMoveTab}
+            />
+            <div
+              className={`${styles.sheet} ${canvasStyles.remoteCursors}`}
+              ref={mount}
+            />
           </div>
         </div>
       </div>

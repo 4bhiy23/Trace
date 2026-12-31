@@ -132,6 +132,7 @@ test("seedMarkdownTabsInDoc preserves multi-tab hierarchy and mirrors first root
         title: "First",
         parentId: null,
         order: 0,
+        icon: "🚀",
         source: "Body 1",
       },
       {
@@ -139,6 +140,7 @@ test("seedMarkdownTabsInDoc preserves multi-tab hierarchy and mirrors first root
         title: "Child",
         parentId: "first",
         order: 0,
+        icon: "icon:code",
         source: "Child body",
       },
     ],
@@ -147,4 +149,6 @@ test("seedMarkdownTabsInDoc preserves multi-tab hierarchy and mirrors first root
   const state = readMarkdownTabsFromDoc(doc);
   assert.equal(state.tabs.length, 3);
   assert.equal(state.primarySource, "Body 1");
+  assert.equal(state.tabs.find((tab) => tab.id === "first")?.icon, "🚀");
+  assert.equal(state.tabs.find((tab) => tab.id === "child")?.icon, "icon:code");
 });

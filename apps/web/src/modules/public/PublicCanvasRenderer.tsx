@@ -191,7 +191,11 @@ function PublicMarkdownView({
   const mount = useRef<HTMLDivElement>(null);
   const { copied, copy } = useCopyText();
   const tabs = useMemo(() => resolveMarkdownTabs(draft), [draft]);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    setSidebarOpen(window.innerWidth > 896);
+  }, []);
   const [activeTabId, setActiveTabId] = useState<string>(() => {
     const requested = readTabUrlParam();
     if (requested && tabs.some((tab) => tab.id === requested)) return requested;
@@ -252,63 +256,57 @@ function PublicMarkdownView({
 
   return (
     <div className={markdownStyles.desk}>
-      <div className={markdownStyles.workspace}>
-        <MarkdownTabsSidebar
-          tabs={tabs}
-          activeTabId={resolvedTabId}
-          open={sidebarOpen}
-          readOnly
-          onClose={() => setSidebarOpen(false)}
-          onSelectTab={setActiveTabId}
-        />
-        <div className={markdownStyles.notebookWrap}>
-          <div className={`${markdownStyles.notebook} canvas-pane`}>
-            <div className={markdownStyles.sheetBar}>
-              <div className={markdownStyles.sheetBarTitle}>
-                <button
-                  type="button"
-                  aria-pressed={sidebarOpen}
-                  aria-label={
-                    sidebarOpen ? "Hide document tabs" : "Show document tabs"
-                  }
-                  onClick={() => setSidebarOpen((prev) => !prev)}
-                  className={`paper-btn h-7.5 px-2.5 text-xs ${
-                    sidebarOpen ? "paper-btn--lime" : "paper-btn--white"
-                  }`}
-                >
-                  <PanelLeft size={13} aria-hidden="true" />
-                  <span>Tabs</span>
-                </button>
-                {source.trim() && (
-                  <span className="font-mono text-[11px] font-normal text-[var(--ink-mute)]">
-                    {stats.words.toLocaleString()}{" "}
-                    {stats.words === 1 ? "word" : "words"} · {stats.minutes} min
-                    read
-                  </span>
-                )}
-              </div>
-              {source.trim() && (
-                <button
-                  type="button"
-                  onClick={() => void copy(source)}
-                  className="paper-btn paper-btn--white h-7.5 px-2.5 font-mono text-[11px] font-bold text-[var(--ink)]"
-                >
-                  {copied ? (
-                    <Check className="h-3.5 w-3.5 stroke-[2.4]" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5 stroke-[2.2]" />
-                  )}
-                  <span className="sm:hidden">
-                    {copied ? "Copied" : "Copy"}
-                  </span>
-                  <span className="hidden sm:inline">
-                    {copied ? "Copied Markdown" : "Copy Markdown"}
-                  </span>
-                </button>
-              )}
-            </div>
-            <div className={markdownStyles.sheet} ref={mount} />
+      <div className={`${markdownStyles.notebook} canvas-pane`}>
+        <div className={markdownStyles.sheetBar}>
+          <div className={markdownStyles.sheetBarTitle}>
+            <button
+              type="button"
+              aria-pressed={sidebarOpen}
+              aria-label={
+                sidebarOpen ? "Hide document tabs" : "Show document tabs"
+              }
+              title={sidebarOpen ? "Hide document tabs" : "Show document tabs"}
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              className={markdownStyles.tabsToggle}
+            >
+              <PanelLeft size={17} aria-hidden="true" />
+            </button>
+            {source.trim() && (
+              <span className="hidden font-mono text-[11px] font-normal text-[var(--ink-mute)] sm:inline">
+                {stats.words.toLocaleString()}{" "}
+                {stats.words === 1 ? "word" : "words"} · {stats.minutes} min
+                read
+              </span>
+            )}
           </div>
+          {source.trim() && (
+            <button
+              type="button"
+              onClick={() => void copy(source)}
+              className="paper-btn paper-btn--white h-7.5 px-2.5 font-mono text-[11px] font-bold text-[var(--ink)]"
+            >
+              {copied ? (
+                <Check className="h-3.5 w-3.5 stroke-[2.4]" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 stroke-[2.2]" />
+              )}
+              <span className="sm:hidden">{copied ? "Copied" : "Copy"}</span>
+              <span className="hidden sm:inline">
+                {copied ? "Copied Markdown" : "Copy Markdown"}
+              </span>
+            </button>
+          )}
+        </div>
+        <div className={markdownStyles.sheetStage}>
+          <MarkdownTabsSidebar
+            tabs={tabs}
+            activeTabId={resolvedTabId}
+            open={sidebarOpen}
+            readOnly
+            onClose={() => setSidebarOpen(false)}
+            onSelectTab={setActiveTabId}
+          />
+          <div className={markdownStyles.sheet} ref={mount} />
         </div>
       </div>
 
