@@ -110,6 +110,7 @@
 :global(.dark) .diagram {
   --diagram-line: #4a453c;
   --diagram-dot: #655c4e;
+  --diagram-ground: var(--canvas-paper, #18191c);
   --diagram-accent: #c9eb81;
 }
 
@@ -282,7 +283,7 @@
   right: 0.85rem;
   bottom: 0.85rem;
   padding: 0.2rem 0.3rem;
-  color: #26241d;
+  color: var(--ink);
 }
 
 .zoomTools output {
@@ -293,7 +294,7 @@
 }
 
 .zoomTools button:hover:enabled {
-  background: #f3ede1;
+  background: var(--paper-tan);
 }
 
 .iconTool {

@@ -56,6 +56,7 @@ import type {
 import { useCanvasRoom } from "../use-canvas-room";
 import { useOfflineTextDraft } from "../use-offline-text-draft";
 import { flowCompletions, flowIndent, flowLanguage } from "./flow-editor";
+import { useIsDarkTheme } from "@/lib/use-is-dark-theme";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
@@ -80,6 +81,7 @@ export function FlowCanvas({
   cacheKey?: string;
 }) {
   const isMobile = useIsMobile();
+  const isDark = useIsDarkTheme();
   const [showMobileSource, setShowMobileSource] = useState(false);
   const [joining, setJoining] = useState(!initial.pending.length);
   const [joined, setJoined] = useState(false);
@@ -248,6 +250,7 @@ export function FlowCanvas({
           },
         },
         mermaidConfig: {
+          theme: isDark ? "dark" : "default",
           securityLevel: "strict",
           htmlLabels: false,
           suppressErrorRendering: true,
@@ -301,7 +304,7 @@ export function FlowCanvas({
     if (editorMount.current && diagramMount.current && !denied) {
       return openEditor(editorMount.current, diagramMount.current);
     }
-  }, [denied, accessReadOnly, room]);
+  }, [denied, accessReadOnly, isDark, room]);
 
   // Dynamically toggle lock without resetting editor scroll or diagram pan/zoom
   useEffect(() => {

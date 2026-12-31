@@ -358,6 +358,12 @@
   overflow-wrap: anywhere;
 }
 
+:global(.dark) .error {
+  border-color: rgba(229, 72, 77, 0.45);
+  background: var(--danger-fill, #2c1616);
+  color: var(--danger-ink, #ff8a80);
+}
+
 .sourceError {
   border-top: 1px solid #d3a399;
   border-bottom: 0;

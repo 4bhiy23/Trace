@@ -340,7 +340,7 @@ export function NewFileModal({
                         )}
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <div className="paper-box paper-box--sm paper-box--white flex h-9 w-9 shrink-0 items-center justify-center text-[#111111]">
+                          <div className="paper-box paper-box--sm paper-box--white flex h-9 w-9 shrink-0 items-center justify-center text-[var(--ink)]">
                             <IconComponent className="h-4 w-4 stroke-[2.2]" />
                           </div>
 
@@ -363,10 +363,10 @@ export function NewFileModal({
 
                         <div
                           className={cn(
-                            "ml-3 h-5 w-5 shrink-0 rounded-full border-2 border-[#111111] transition-colors",
+                            "ml-3 h-5 w-5 shrink-0 rounded-full border-2 transition-colors",
                             isSelected
-                              ? "bg-[#111111] shadow-[inset_0_0_0_3px_#e9ffa3]"
-                              : "bg-white",
+                              ? "border-[#111111] bg-[#111111] shadow-[inset_0_0_0_3px_#e9ffa3]"
+                              : "border-[var(--ink)] bg-[var(--paper-sheet)]",
                           )}
                         />
                       </button>
@@ -454,10 +454,10 @@ export function NewFileModal({
                         </div>
                         <div
                           className={cn(
-                            "ml-2 h-4 w-4 shrink-0 rounded-full border-2 border-[#111111] transition-colors",
+                            "ml-2 h-4 w-4 shrink-0 rounded-full border-2 transition-colors",
                             isSubSelected
-                              ? "bg-[#111111] shadow-[inset_0_0_0_2.5px_#e9ffa3]"
-                              : "bg-white",
+                              ? "border-[#111111] bg-[#111111] shadow-[inset_0_0_0_2.5px_#e9ffa3]"
+                              : "border-[var(--ink)] bg-[var(--paper-sheet)]",
                           )}
                         />
                       </button>

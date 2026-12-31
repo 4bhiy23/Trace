@@ -48,6 +48,7 @@ import {
   type PublicCanvasResponse,
   type UmlSubtype,
 } from "@trace/shared";
+import { useIsDarkTheme } from "@/lib/use-is-dark-theme";
 import { cn } from "@/lib/utils";
 import {
   CanvasZoomControls,
@@ -555,6 +556,7 @@ function PublicArchitectureView({ source }: { source: string }) {
   const [flow, setFlow] =
     useState<ReactFlowInstance<ArchitectureSvgNode> | null>(null);
   const [zoom, setZoom] = useState(1);
+  const isDark = useIsDarkTheme();
 
   useEffect(() => {
     let active = true;
@@ -580,7 +582,7 @@ function PublicArchitectureView({ source }: { source: string }) {
     return () => {
       active = false;
     };
-  }, [source]);
+  }, [isDark, source]);
 
   const nodes = useMemo<ArchitectureSvgNode[]>(
     () =>
@@ -681,6 +683,7 @@ function PublicVisimerView({
   const viewRef = useRef<MermaidCanvasView | null>(null);
   const zoom = useVisimerZoom(mount);
   const [invalid, setInvalid] = useState(false);
+  const isDark = useIsDarkTheme();
 
   useEffect(() => {
     const container = mount.current;
@@ -719,6 +722,7 @@ function PublicVisimerView({
         },
       },
       mermaidConfig: {
+        theme: isDark ? "dark" : "default",
         securityLevel: "strict",
         htmlLabels: false,
         suppressErrorRendering: true,
@@ -735,7 +739,7 @@ function PublicVisimerView({
       offRender();
       view.destroy();
     };
-  }, [source, umlSubtype]);
+  }, [isDark, source, umlSubtype]);
 
   const label =
     umlSubtype === "sequence"

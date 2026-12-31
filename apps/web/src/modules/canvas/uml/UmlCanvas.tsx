@@ -41,6 +41,7 @@ import type {
 import { useCanvasRoom } from "../use-canvas-room";
 import { useOfflineTextDraft } from "../use-offline-text-draft";
 import { previewUmlBoxResizing } from "./uml-box-preview";
+import { useIsDarkTheme } from "@/lib/use-is-dark-theme";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import {
@@ -69,6 +70,7 @@ export function UmlCanvas({
   cacheKey?: string;
 }) {
   const isMobile = useIsMobile();
+  const isDark = useIsDarkTheme();
   const [showMobileSource, setShowMobileSource] = useState(false);
   const isClass = subtype === "class";
   const heading = isClass ? "Class diagram" : "Sequence diagram";
@@ -224,6 +226,7 @@ export function UmlCanvas({
           },
         },
         mermaidConfig: {
+          theme: isDark ? "dark" : "default",
           securityLevel: "strict",
           htmlLabels: false,
           suppressErrorRendering: true,
@@ -297,7 +300,7 @@ export function UmlCanvas({
   useEffect(() => {
     if (denied || readOnly || !diagramMount.current) return;
     return previewUmlBoxResizing(diagramMount.current, subtype);
-  }, [denied, readOnly, subtype]);
+  }, [denied, isDark, readOnly, subtype]);
 
   useEffect(() => {
     if (!fullscreen) return;

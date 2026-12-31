@@ -60,6 +60,7 @@ import { renderMermaid } from "../render-mermaid";
 import { useCanvasRoom } from "../use-canvas-room";
 import { useOfflineTextDraft } from "../use-offline-text-draft";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
+import { useIsDarkTheme } from "@/lib/use-is-dark-theme";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import canvas from "../CanvasView.module.css";
@@ -127,6 +128,7 @@ export function ArchitectureCanvas({
 }) {
   const router = useRouter();
   const isMobile = useIsMobile();
+  const isDark = useIsDarkTheme();
   const [joining, setJoining] = useState(!initial.pending.length);
   const [joined, setJoined] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -314,7 +316,7 @@ export function ArchitectureCanvas({
       active = false;
       clearTimeout(timer);
     };
-  }, [denied, source]);
+  }, [denied, isDark, source]);
 
   const previewSettled = hasPreview || Boolean(error);
   useEffect(() => {

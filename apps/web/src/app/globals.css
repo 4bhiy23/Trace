@@ -12,11 +12,15 @@
 }
 
 :root {
+  color-scheme: light;
   /* Trace Notebook Paper Canonical Palette (Current Color Scheme) */
   --paper-desk: #fffefc;
   --paper-cream: #faf7f2;
   --paper-notepad: #faf5ec;
   --paper-sheet: #ffffff;
+  --canvas-paper: #ffffff;
+  --canvas-toolbar: #faf7f2;
+  --canvas-rule: #dad1c5;
   --paper-tan: #ece7e0;
   --paper-stack: #e6d6a2;
   --paper-rule: #e4dccf;
@@ -83,10 +87,14 @@
 }
 
 .dark {
+  color-scheme: dark;
   --paper-desk: #0c0d0e;
   --paper-cream: #141416;
   --paper-notepad: #18191c;
   --paper-sheet: #18191c;
+  --canvas-paper: #18191c;
+  --canvas-toolbar: #141416;
+  --canvas-rule: #3b3935;
   --paper-tan: #22242a;
   --paper-stack: #2c2920;
   --paper-rule: rgba(255, 255, 255, 0.09);
@@ -750,4 +758,57 @@ html.dark body::before,
 /* Replaced by Trace's unified CanvasZoomControls across Flow and UML canvases */
 .mw-canvas .mw-zoom-controls {
   display: none !important;
+}
+
+/* Dark mode baseline for CodeMirror editors, tooltips, search panels, and selections */
+.dark .cm-editor {
+  color: var(--ink);
+  background: transparent;
+}
+
+.dark .cm-cursor,
+.dark .cm-dropCursor {
+  border-left-color: var(--ink);
+}
+
+.dark .cm-editor .cm-selectionBackground,
+.dark .cm-editor.cm-focused .cm-selectionBackground {
+  background: rgba(233, 255, 163, 0.24) !important;
+}
+
+.dark .cm-activeLine {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.dark .cm-activeLineGutter {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.dark .cm-gutters {
+  background: var(--canvas-toolbar);
+  color: var(--ink-mute);
+  border-right-color: var(--canvas-rule);
+}
+
+.dark .cm-tooltip,
+.dark .cm-panels {
+  background: var(--paper-cream);
+  color: var(--ink);
+  border-color: var(--canvas-rule);
+}
+
+.dark .cm-tooltip-autocomplete ul li[aria-selected] {
+  background: var(--brand-lime);
+  color: #111111;
+}
+
+.dark .cm-panel.cm-search input,
+.dark .cm-panel.cm-search button {
+  background: var(--paper-sheet);
+  color: var(--ink);
+  border-color: var(--canvas-rule);
+}
+
+.dark .cm-selectionMatch {
+  background: rgba(233, 255, 163, 0.18);
 }
