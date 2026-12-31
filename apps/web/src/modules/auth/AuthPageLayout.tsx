@@ -39,7 +39,7 @@ export function AuthPageLayout({
               className="flex items-center gap-2 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
               aria-label="Trace home"
             >
-              <TraceLogo size={25} className="dark:invert" />
+              <TraceLogo size={25} />
             </Link>
             <span
               aria-hidden="true"

@@ -815,7 +815,7 @@ export function LandingPage({
               className="flex items-center outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]"
               aria-label="Trace home"
             >
-              <TraceLogo size={24} className="dark:invert" />
+              <TraceLogo size={24} />
             </Link>
 
             <nav
@@ -1086,7 +1086,7 @@ export function LandingPage({
       <footer className="border-t border-[var(--line-soft)]">
         <div className="mx-auto flex max-w-5xl flex-col items-start justify-between gap-4 px-5 py-8 text-sm text-[var(--ink-mute)] sm:flex-row sm:items-center sm:px-8">
           <div className="flex items-center gap-3">
-            <TraceLogo size={18} className="dark:invert" />
+            <TraceLogo size={18} />
             <span>Collaborative technical documentation and diagrams.</span>
           </div>
           <div className="flex items-center gap-5 text-[var(--ink)]">

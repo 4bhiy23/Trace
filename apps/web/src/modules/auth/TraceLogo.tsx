@@ -1,7 +1,5 @@
 "use client";
 
-import Image from "next/image";
-
 interface TraceLogoProps {
   size?: number;
   showWordmark?: boolean;
@@ -17,41 +15,38 @@ export function TraceLogo({
   variant,
   textColor,
 }: TraceLogoProps = {}) {
-  // If variant is explicitly atelier and showWordmark is false, keep circular mark for backward compatibility
+  const fontSize = Math.max(15, Math.round(size * 0.92));
+
   if (variant === "atelier" && !showWordmark) {
     return (
-      <div
-        className={`inline-flex items-center justify-center select-none ${className}`}
-        style={textColor ? { color: textColor } : undefined}
+      <span
+        className={`inline-flex items-center justify-center tracking-[-0.03em] text-[var(--ink)] select-none ${className}`}
+        style={{
+          fontFamily: "var(--font-logo), sans-serif",
+          width: size,
+          height: size,
+          fontSize: `${Math.round(size * 0.65)}px`,
+          lineHeight: 1,
+          ...(textColor ? { color: textColor } : {}),
+        }}
+        aria-label="TRACE"
       >
-        <div
-          style={{ width: size, height: size }}
-          className="shrink-0 rounded-full border-[1.5px] border-current flex items-center justify-center font-serif italic font-medium leading-none text-base"
-        >
-          T
-        </div>
-      </div>
+        T
+      </span>
     );
   }
 
-  // Calculate width proportional to the 2168 x 725 image aspect ratio (~2.99:1)
-  const height = size;
-  const width = Math.round(size * 2.99);
-
   return (
-    <div
-      className={`inline-flex items-center select-none ${className}`}
-      style={textColor ? { color: textColor } : undefined}
+    <span
+      className={`inline-flex items-center uppercase tracking-[0.02em] text-[var(--ink)] select-none ${className}`}
+      style={{
+        fontFamily: "var(--font-logo), sans-serif",
+        fontSize: `${fontSize}px`,
+        lineHeight: 1,
+        ...(textColor ? { color: textColor } : {}),
+      }}
     >
-      <Image
-        src="/trace_logo.png"
-        alt="Trace"
-        width={width}
-        height={height}
-        priority
-        className="h-auto w-auto object-contain select-none"
-        style={{ height: `${height}px`, width: "auto" }}
-      />
-    </div>
+      TRACE
+    </span>
   );
 }

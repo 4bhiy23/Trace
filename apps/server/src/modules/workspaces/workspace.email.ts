@@ -53,7 +53,6 @@ export function renderWorkspaceInviteEmail(
 
   const baseUrl = webUrl.replace(/\/+$/, "");
   const acceptUrl = `${baseUrl}/join/workspace?token=${encodeURIComponent(token)}`;
-  const logoUrl = `${baseUrl}/trace_logo.png`;
 
   const subjectWorkspace = sanitizeHeaderValue(workspaceName);
   const subject = `Join ${subjectWorkspace} on Trace`;
@@ -70,7 +69,6 @@ export function renderWorkspaceInviteEmail(
   const safeWorkspace = escapeHtml(workspaceName);
   const safeEmail = escapeHtml(email);
   const safeAcceptUrl = escapeHtml(acceptUrl);
-  const safeLogoUrl = escapeHtml(logoUrl);
   const safeInviterPrimary = escapeHtml(inviterPrimary);
   const safeInviterEmail = trimmedInviterEmail
     ? escapeHtml(trimmedInviterEmail)
@@ -138,7 +136,7 @@ export function renderWorkspaceInviteEmail(
                       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-bottom:1px dashed #BFB8AC;padding-bottom:18px;">
                         <tr>
                           <td align="left" valign="middle" style="padding-bottom:18px;">
-                            <img src="${safeLogoUrl}" alt="Trace" height="26" style="display:block;height:26px;width:auto;border:0;font-family:${FONT_SERIF};font-size:20px;font-weight:700;color:#111111;" />
+                            <span style="display:inline-block;font-family:'Archivo Black','Arial Black',Impact,sans-serif;font-size:22px;line-height:1;font-weight:900;letter-spacing:0.02em;text-transform:uppercase;color:#111111;">TRACE</span>
                           </td>
                           <td align="right" valign="middle" style="padding-bottom:18px;">
                             <span style="display:inline-block;background-color:#ECE7E0;border:1.5px solid #111111;padding:3px 9px;font-family:${FONT_MONO};font-size:10px;font-weight:700;letter-spacing:0.1em;color:#524F46;text-transform:uppercase;white-space:nowrap;">Workspace Invitation</span>

@@ -70,7 +70,7 @@ export function WorkspaceHeader({
         aria-label="Trace home"
         className="flex cursor-pointer items-center transition-opacity hover:opacity-80 focus:outline-none active:opacity-60 lg:hidden"
       >
-        <TraceLogo size={24} className="dark:invert" />
+        <TraceLogo size={24} />
       </button>
 
       <div className="flex shrink-0 items-center justify-end gap-2">

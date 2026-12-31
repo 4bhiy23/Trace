@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import {
+  Archivo_Black,
   Inter,
   Inter_Tight,
   JetBrains_Mono,
@@ -30,6 +31,12 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+const archivoBlack = Archivo_Black({
+  variable: "--font-logo",
+  weight: "400",
+  subsets: ["latin"],
+});
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -57,6 +64,7 @@ export default function RootLayout({
         interTight.variable,
         playfairDisplay.variable,
         jetbrainsMono.variable,
+        archivoBlack.variable,
         "font-sans",
       )}
       suppressHydrationWarning

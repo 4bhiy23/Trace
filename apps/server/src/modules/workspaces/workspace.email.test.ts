@@ -59,10 +59,7 @@ test("renderWorkspaceInviteEmail includes branded HTML, text, role stamp, and en
   });
 
   assert.equal(adminEmail.subject, "Join Core Platform on Trace");
-  assert.match(
-    adminEmail.html,
-    /https:\/\/trace\.example\.com\/trace_logo\.png/,
-  );
+  assert.match(adminEmail.html, />TRACE<\/span>/);
   assert.match(
     adminEmail.html,
     /https:\/\/trace\.example\.com\/join\/workspace\?token=abc%2Bdef%2F123%3D/,

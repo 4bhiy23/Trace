@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import {
   LayoutGrid,
   Folder,
@@ -16,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/modules/auth/AuthGuard";
+import { TraceLogo } from "@/modules/auth/TraceLogo";
 import { useLeaveWorkspace } from "@/features/workspaces/queries/workspace.mutations";
 import { WorkspaceProject, WorkspaceItem } from "./types";
 import { RoughBox } from "./RoughBox";
@@ -156,14 +156,7 @@ export function WorkspaceSidebar({
             className="flex cursor-pointer items-center transition-opacity hover:opacity-80 focus:outline-none active:opacity-60"
             aria-label="Trace Home"
           >
-            <Image
-              src="/trace_logo.png"
-              alt="Trace"
-              width={100}
-              height={33}
-              priority
-              className="h-7 w-auto object-contain dark:invert"
-            />
+            <TraceLogo size={26} />
           </button>
           {onCloseMobile && (
             <button

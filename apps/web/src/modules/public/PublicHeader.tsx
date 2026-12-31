@@ -75,7 +75,7 @@ export function PublicHeader({
               className="inline-flex shrink-0 items-center text-[var(--ink)] transition-opacity hover:opacity-80"
               aria-label="Trace home"
             >
-              <TraceLogo size={30} className="dark:invert" />
+              <TraceLogo size={30} />
             </Link>
           )}
         </div>
